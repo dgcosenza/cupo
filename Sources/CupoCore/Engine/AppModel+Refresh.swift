@@ -1,9 +1,13 @@
 import Foundation
+import os
 
 extension AppModel {
     /// The most provider reads in flight at once, across every kind of refresh: a pass, the scheduler, a wake and the
     /// Refresh commands all share these read slots.
     static let maximumConcurrentRefreshes = 3
+
+    private static let refreshSignposter = OSSignposter(subsystem: "net.fnxlabs.cupo", category: "refresh")
+    private static let providerSignposter = OSSignposter(subsystem: "net.fnxlabs.cupo", category: "provider")
 
     // MARK: Scheduling
 
@@ -78,6 +82,9 @@ extension AppModel {
     /// Runs one refresh per id, with at most `maximumConcurrentRefreshes` in flight, and returns when all have finished.
     private func runRefreshes(_ ids: [UUID], userInitiated: Bool) async {
         guard !ids.isEmpty else { return }
+        let signpostID = Self.refreshSignposter.makeSignpostID()
+        let state = Self.refreshSignposter.beginInterval("refresh.pass", id: signpostID)
+        defer { Self.refreshSignposter.endInterval("refresh.pass", state) }
         await withTaskGroup(of: Void.self) { group in
             var pending = ids.makeIterator()
             for _ in 0..<Swift.min(Self.maximumConcurrentRefreshes, ids.count) {
@@ -131,6 +138,8 @@ extension AppModel {
         setRefreshing(id, true)
         lastAttemptAt[id] = startedAt
 
+        CupoLog.refresh.event(.debug, "refresh.start", provider: target.provider)
+
         let outcome: Result<ProviderReading, ProviderError>
         do {
             let reading = try await readUnderSlot(for: target)
@@ -148,6 +157,15 @@ extension AppModel {
         } catch {
             outcome = .failure(.invalidResponse(String(localized: "Unexpected error.")))
         }
+
+        let durationMs = Int((self.now.timeIntervalSince(startedAt) * 1000).rounded())
+        switch outcome {
+        case .success:
+            CupoLog.refresh.event(.debug, "refresh.finish", provider: target.provider, durationMs: durationMs)
+        case .failure(let error):
+            CupoLog.refresh.event(.error, "refresh.finish", provider: target.provider, errorCase: error.caseName, durationMs: durationMs)
+        }
+
         completeAttempt(id: id, token: token, revision: revision, outcome: outcome)
     }
 
@@ -207,6 +225,9 @@ extension AppModel {
     /// hold the account, and with it the schedule: the abandoned call is cancelled, and whatever it answers later is
     /// ignored because the attempt has already ended. Cancelling the caller cancels the call too.
     func fetchWithDeadline(for account: AgentAccount) async throws -> ProviderReading {
+        let signpostID = Self.providerSignposter.makeSignpostID()
+        let state = Self.providerSignposter.beginInterval("provider.read", id: signpostID)
+        defer { Self.providerSignposter.endInterval("provider.read", state) }
         let outcome = CompletionGate<Result<ProviderReading, Error>>()
         let fetch = Task {
             do {

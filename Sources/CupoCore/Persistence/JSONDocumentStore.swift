@@ -52,6 +52,7 @@ struct JSONDocumentStore: Sendable {
         do {
             decoded = try decode(data)
         } catch {
+            CupoLog.storage.event(.fault, "storage.decodeFailed", detail: url.lastPathComponent)
             guard mayChangeFiles else { throw PersistenceError.unreadable(url.lastPathComponent) }
             try quarantine(url)
             report(ReadReport(skippedEntries: 0, quarantined: true))
