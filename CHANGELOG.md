@@ -75,3 +75,4 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - The editor shows “—” for a window with no current reading instead of 0%, the demo never asks for notification permission, and the File and Agent commands open the main window before acting.
 - Warning levels can be edited at their current value, the Reset All Settings confirmation names what is kept, and the sidebar explains that reordering waits until the search is cleared.
 - The three Overview summary tiles share a width and the height of the tallest, and “Need attention” is a real button when it has a count.
+- Hardened the OpenRouter and DeepSeek providers: usage fractions are clamped to 0...1, missing or invalid limits produce no window, and no request header or error message carries the API key.

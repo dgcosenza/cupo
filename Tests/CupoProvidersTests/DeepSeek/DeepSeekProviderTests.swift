@@ -40,7 +40,7 @@ import CupoTestSupport
         } catch let error as ProviderError {
             #expect(error.message.contains("unavailable") || error.message.contains("balance"))
         } catch {
-            Issue.record("Unexpected error: \\(error)")
+            Issue.record("Unexpected error: \(error)")
         }
     }
 }

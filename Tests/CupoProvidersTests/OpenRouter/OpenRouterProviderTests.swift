@@ -40,7 +40,7 @@ import CupoTestSupport
         } catch let error as ProviderError {
             #expect(error.message.contains("key"))
         } catch {
-            Issue.record("Unexpected error: \\(error)")
+            Issue.record("Unexpected error: \(error)")
         }
     }
 }
