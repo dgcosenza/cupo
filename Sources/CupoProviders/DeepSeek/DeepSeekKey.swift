@@ -3,7 +3,7 @@ import CupoCore
 
 /// Reads the DeepSeek API key from the macOS keychain, read only.
 enum DeepSeekKey {
-    static let defaultService = "DeepSeek"
+    static let defaultService = "Cupo DeepSeek API key"
 
     static func read(for account: AgentAccount, in environment: ProviderEnvironment) async throws -> String {
         let service = account.setting(ProviderSettingKey.keychainService) ?? defaultService
@@ -16,17 +16,14 @@ enum DeepSeekKey {
     }
 
     static func detect(in environment: ProviderEnvironment) async -> DetectionResult {
-        do {
-            let present: Bool
-            if let presence = environment.keychain as? any KeychainPresenceChecking {
-                present = (try? await presence.hasGenericPassword(service: defaultService, account: nil)) ?? false
-            } else {
-                present = (try? await environment.keychain.genericPassword(service: defaultService, account: nil)) != nil
-            }
-            if present {
-                return .found(DeepSeekMessage.detected)
-            }
-        } catch {
+        let present: Bool
+        if let presence = environment.keychain as? any KeychainPresenceChecking {
+            present = (try? await presence.hasGenericPassword(service: defaultService, account: nil)) ?? false
+        } else {
+            present = (try? await environment.keychain.genericPassword(service: defaultService, account: nil)) != nil
+        }
+        if present {
+            return .found(DeepSeekMessage.detected)
         }
         return .notFound(DeepSeekMessage.notInstalled)
     }

@@ -86,6 +86,8 @@ public enum ProviderSettingKey {
     /// On a hand-maintained account: the identifier of the `AgentTemplate` it was created from. The interface
     /// uses it to show the tool’s own icon and its usage page. Never shown as an editable field.
     public static let templateID = "templateID"
+    /// The team identifier required by some declarative providers, such as xAI prepaid credit.
+    public static let teamID = "teamId"
 }
 
 public enum ProviderCatalog {
@@ -93,6 +95,7 @@ public enum ProviderCatalog {
     public static let all: [ProviderDescriptor] = [
         claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, openRouter, deepSeek,
         moonshot, siliconFlow,
+        synthetic, deepInfra, stepFun, resembleAI, vercelAIGateway, zai, hyperbolic, xaiPrepaidBalance, novita,
         manual,
     ]
 
@@ -111,6 +114,15 @@ public enum ProviderCatalog {
         case .deepSeek: return deepSeek
         case .moonshot: return moonshot
         case .siliconFlow: return siliconFlow
+        case .synthetic: return synthetic
+        case .deepInfra: return deepInfra
+        case .stepFun: return stepFun
+        case .resembleAI: return resembleAI
+        case .vercelAIGateway: return vercelAIGateway
+        case .zai: return zai
+        case .hyperbolic: return hyperbolic
+        case .xaiPrepaidBalance: return xaiPrepaidBalance
+        case .novita: return novita
         case .manual: return manual
         }
     }
@@ -378,19 +390,19 @@ public enum ProviderCatalog {
         kind: .openRouter,
         displayName: "OpenRouter",
         vendor: "OpenRouter",
-        summary: "Spending limit, usage and credit of an OpenRouter API key.",
+        summary: "Experimental. Spending limit, usage and credit of an OpenRouter API key.",
         windowSummary: "Key limit",
         fallbackSymbol: "key",
         tintHex: "#6366F1",
         appBundleIdentifiers: [],
-        dataSourceNote: "Reads an OpenRouter API key from the macOS keychain and asks openrouter.ai what that key has left. The key is used in memory only. Nothing else is read or sent.",
+        dataSourceNote: "Experimental. Reads an OpenRouter API key from the macOS keychain and asks openrouter.ai what that key has left. The key is used in memory only. Nothing else is read or sent.",
         signInHint: "Save an OpenRouter API key in the keychain to use this agent.",
         usagePageURL: URL(string: "https://openrouter.ai/settings/credits"),
         settingsFields: [
             ProviderSettingField(
                 key: ProviderSettingKey.keychainService,
                 label: "Keychain service",
-                placeholder: "OpenRouter",
+                placeholder: "Cupo OpenRouter API key",
                 help: "Name of the keychain item that holds the OpenRouter API key."
             ),
         ],
@@ -402,19 +414,19 @@ public enum ProviderCatalog {
         kind: .deepSeek,
         displayName: "DeepSeek",
         vendor: "DeepSeek",
-        summary: "Balance of a DeepSeek API account.",
+        summary: "Experimental. Balance of a DeepSeek API account.",
         windowSummary: "Balance",
         fallbackSymbol: "cpu",
         tintHex: "#2563EB",
         appBundleIdentifiers: [],
-        dataSourceNote: "Reads a DeepSeek API key from the macOS keychain and asks api.deepseek.com for the account balance. The key is used in memory only. Nothing else is read or sent.",
+        dataSourceNote: "Experimental. Reads a DeepSeek API key from the macOS keychain and asks api.deepseek.com for the account balance. The key is used in memory only. Nothing else is read or sent.",
         signInHint: "Save a DeepSeek API key in the keychain to use this agent.",
         usagePageURL: URL(string: "https://platform.deepseek.com/"),
         settingsFields: [
             ProviderSettingField(
                 key: ProviderSettingKey.keychainService,
                 label: "Keychain service",
-                placeholder: "DeepSeek",
+                placeholder: "Cupo DeepSeek API key",
                 help: "Name of the keychain item that holds the DeepSeek API key."
             ),
         ],
@@ -467,6 +479,228 @@ public enum ProviderCatalog {
             ),
         ],
         windowsNote: "SiliconFlow reports an account balance and status, not a time window. Cupo shows the balance, charge balance, total balance and status, and flags attention when the status is not normal.",
+        isManuallyTracked: false
+    )
+
+    public static let synthetic = ProviderDescriptor(
+        kind: .synthetic,
+        displayName: "Synthetic",
+        vendor: "Synthetic",
+        summary: "Experimental. Subscription quota and renewal time reported by the Synthetic API.",
+        windowSummary: "Quota",
+        fallbackSymbol: "square.stack.3d.up",
+        tintHex: "#374151",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Synthetic API key from the macOS keychain and asks api.synthetic.new for your subscription quota. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Synthetic API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Synthetic API key",
+                help: "Name of the macOS keychain generic-password item that holds your Synthetic API key."
+            ),
+        ],
+        windowsNote: "Synthetic reports a subscription quota with the used and remaining amounts shown in the window note.",
+        isManuallyTracked: false
+    )
+
+    public static let deepInfra = ProviderDescriptor(
+        kind: .deepInfra,
+        displayName: "DeepInfra balance",
+        vendor: "DeepInfra",
+        summary: "Experimental. Funds ready to spend and recent usage on a DeepInfra account.",
+        windowSummary: "Balance",
+        fallbackSymbol: "creditcard",
+        tintHex: "#0F6FFF",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a DeepInfra API key from the macOS keychain and asks api.deepinfra.com for your account balance. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a DeepInfra API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo DeepInfra API key",
+                help: "Name of the macOS keychain generic-password item that holds your DeepInfra API key."
+            ),
+        ],
+        windowsNote: "DeepInfra reports account balance facts, not a time window. The vendor states no currency for these values.",
+        isManuallyTracked: false
+    )
+
+    public static let stepFun = ProviderDescriptor(
+        kind: .stepFun,
+        displayName: "StepFun",
+        vendor: "StepFun",
+        summary: "Experimental. Available balance and account totals on a StepFun account.",
+        windowSummary: "Balance",
+        fallbackSymbol: "creditcard",
+        tintHex: "#374151",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a StepFun API key from the macOS keychain and asks api.stepfun.com for your account balance. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a StepFun API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo StepFun API key",
+                help: "Name of the macOS keychain generic-password item that holds your StepFun API key."
+            ),
+        ],
+        windowsNote: "StepFun reports account balance facts, not a time window. The vendor does not state the currency.",
+        isManuallyTracked: false
+    )
+
+    public static let resembleAI = ProviderDescriptor(
+        kind: .resembleAI,
+        displayName: "Resemble AI",
+        vendor: "Resemble AI",
+        summary: "Experimental. Wallet balances of a Resemble AI team account, in dollars.",
+        windowSummary: "Balance",
+        fallbackSymbol: "speaker.wave.2",
+        tintHex: "#9A3412",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Resemble AI API key from the macOS keychain and asks app.resemble.ai for your billing wallet. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Resemble AI API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Resemble AI API key",
+                help: "Name of the macOS keychain generic-password item that holds your Resemble AI API key."
+            ),
+        ],
+        windowsNote: "Resemble AI reports wallet balance facts, not a time window.",
+        isManuallyTracked: false
+    )
+
+    public static let vercelAIGateway = ProviderDescriptor(
+        kind: .vercelAIGateway,
+        displayName: "Vercel AI Gateway",
+        vendor: "Vercel",
+        summary: "Experimental. AI Gateway credits left and used for a Vercel team.",
+        windowSummary: "Credits",
+        fallbackSymbol: "triangle",
+        tintHex: "#111111",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Vercel AI Gateway API key from the macOS keychain and asks ai-gateway.vercel.sh for your credit balance. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Vercel AI Gateway API key to the macOS keychain.",
+        usagePageURL: URL(string: "https://vercel.com/dashboard"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Vercel AI Gateway API key",
+                help: "Name of the macOS keychain generic-password item that holds your Vercel AI Gateway API key."
+            ),
+        ],
+        windowsNote: "Vercel AI Gateway reports credit balance facts, not a time window.",
+        isManuallyTracked: false
+    )
+
+    public static let zai = ProviderDescriptor(
+        kind: .zai,
+        displayName: "Z.AI GLM Coding Plan",
+        vendor: "Z.AI",
+        summary: "Experimental. Token usage of a personal GLM Coding Plan in the current five-hour window.",
+        windowSummary: "5-hour",
+        fallbackSymbol: "sparkles",
+        tintHex: "#4F46E5",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Z.AI API key from the macOS keychain and asks api.z.ai for your GLM Coding Plan quota. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Z.AI API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Z.AI API key",
+                help: "Name of the macOS keychain generic-password item that holds your Z.AI API key."
+            ),
+        ],
+        windowsNote: "Z.AI reports token usage in the current five-hour window.",
+        isManuallyTracked: false
+    )
+
+    public static let hyperbolic = ProviderDescriptor(
+        kind: .hyperbolic,
+        displayName: "Hyperbolic credit balance",
+        vendor: "Hyperbolic",
+        summary: "Experimental. Credit balance of a Hyperbolic account, in dollars.",
+        windowSummary: "Balance",
+        fallbackSymbol: "creditcard",
+        tintHex: "#0EA5E9",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Hyperbolic API key from the macOS keychain and asks api.hyperbolic.ai for your credit balance. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Hyperbolic API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Hyperbolic API key",
+                help: "Name of the macOS keychain generic-password item that holds your Hyperbolic API key."
+            ),
+        ],
+        windowsNote: "Hyperbolic reports a credit balance fact, not a time window. The vendor states that one credit is one dollar.",
+        isManuallyTracked: false
+    )
+
+    public static let xaiPrepaidBalance = ProviderDescriptor(
+        kind: .xaiPrepaidBalance,
+        displayName: "xAI prepaid credit",
+        vendor: "xAI",
+        summary: "Experimental. Prepaid API credit left on one xAI team, read with a management key.",
+        windowSummary: "Balance",
+        fallbackSymbol: "creditcard",
+        tintHex: "#111111",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads an xAI management API key from the macOS keychain and asks management-api.x.ai for the prepaid balance of the configured team. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add an xAI management API key to the macOS keychain and set the Team ID.",
+        usagePageURL: URL(string: "https://console.x.ai/team/default/billing"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo xAI management API key",
+                help: "Name of the macOS keychain generic-password item that holds your xAI management API key."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.teamID,
+                label: "Team ID",
+                placeholder: "team-id",
+                help: "The ID of the xAI team whose prepaid credit is read."
+            ),
+        ],
+        windowsNote: "xAI reports prepaid credit left for a team, not a time window.",
+        isManuallyTracked: false
+    )
+
+    public static let novita = ProviderDescriptor(
+        kind: .novita,
+        displayName: "Novita AI balance",
+        vendor: "Novita AI",
+        summary: "Experimental. Credit balance, top-up balance, credit limit and amount owed on a Novita AI account.",
+        windowSummary: "Balance",
+        fallbackSymbol: "creditcard",
+        tintHex: "#4F46E5",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Novita AI API key from the macOS keychain and asks api.novita.ai for your account balance. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Novita AI API key to the macOS keychain.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Novita AI API key",
+                help: "Name of the macOS keychain generic-password item that holds your Novita AI API key."
+            ),
+        ],
+        windowsNote: "Novita AI reports account balance facts, not a time window.",
         isManuallyTracked: false
     )
 

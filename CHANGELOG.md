@@ -34,7 +34,8 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - A macOS sandbox for each command-line tool that Cupo starts. It refuses to read or change the personal folders named in the README.
 - Demo mode, with synthetic agents only. It reads no provider file, runs no tool, makes no request and sends no notification.
 - `cupo-probe`, a command-line diagnostic with a text report, `--json`, `--tokens` and `--scan`.
-- Thirty provider definitions in `providers/definitions/`, each with conformance cases and the status `experimental`. No app provider reads them yet.
+- Nine declarative API-key providers read by the app as experimental providers through a production schema-1 `DeclarativeProvider`: Synthetic, DeepInfra, StepFun, Resemble AI, Vercel AI Gateway, Z.AI, Hyperbolic, xAI prepaid credit and Novita AI balance. Each reads an API key from the macOS keychain, makes the definition’s HTTPS request(s) through `ProviderEnvironment`, and is discovered only when its keychain item exists.
+- Thirty provider definitions in `providers/definitions/`, each with conformance cases and the status `experimental`. Nine are read by the app as experimental declarative providers; the remaining definitions have conformance cases but no app provider reads them yet.
 - An About line that says Cupo is open source, released under the MIT License, and two optional links, "Source Code" and "Support Development", which appear once their addresses are set.
 - Launch options `--show scan`, `--background` and `--motion on|off`. `--soak <seconds>` exists in debug builds only.
 - A local data folder, `~/Library/Application Support/Cupo` by default, with mode 0700 for the folder and 0600 for its files. A file that cannot be decoded is renamed, never deleted or overwritten.
@@ -59,6 +60,9 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Grok Build shows xAI’s official Grok mark — the G of the Grok icon, crossed by its long slash — drawn as a vector from the artwork grok.com publishes, in place of a generic symbol.
 - The Overview arranges the agent cards in a grid of even rows: every card of a row is as tall as the tallest card of that row, so the rows line up. The Antigravity card is the one exception: it is twice as tall as the others, so it spans two rows, and the cards beside it fill its height.
 - Performance: the history chart reuses one date formatter per axis pattern, clock format and time zone instead of building a new one per label, and the declarative interpreters reuse one number formatter instead of building a new one per value. Background refreshes and the launch load hold no strong reference to the model in the task that they keep.
+- The source is checked against complete Swift concurrency diagnostics. The core and provider targets are clean, and the remaining interface warnings are recorded in `docs/CONCURRENCY.md` as the plan for a future Swift 6 language mode. Detection of DeepSeek and OpenRouter drops an unreachable keychain error path.
+- The interface is now clean under complete Swift concurrency checking: the Equatable view helpers and the formatter caches are main-actor isolated, so the last remaining strict-concurrency warnings are gone. Switching the Swift language mode to Swift 6 stays a separate change.
+- The API-key providers (OpenRouter, DeepSeek, Moonshot AI and SiliconFlow) now use one keychain service-name scheme, `Cupo <Display name> API key`, and one shared money formatter that puts the sign before the currency symbol (for example `-$5.00`).
 - Security hardening: HTTP requests now require HTTPS; credential-shaped values are masked in provider errors, Copy Diagnostics and `cupo-probe` reports; documents, the temporary files of atomic writes and exported files are owner-only; and helper tools receive only an allow-list of environment variables.
 
 ### Removed
@@ -80,3 +84,4 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - The editor shows “—” for a window with no current reading instead of 0%, the demo never asks for notification permission, and the File and Agent commands open the main window before acting.
 - Warning levels can be edited at their current value, the Reset All Settings confirmation names what is kept, and the sidebar explains that reordering waits until the search is cleared.
 - The three Overview summary tiles share a width and the height of the tallest, and “Need attention” is a real button when it has a count.
+- Hardened the OpenRouter and DeepSeek providers: usage fractions are clamped to 0...1, missing or invalid limits produce no window, and no request header or error message carries the API key.

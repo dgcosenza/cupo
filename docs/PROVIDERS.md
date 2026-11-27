@@ -20,6 +20,15 @@ This is the reference for each provider: where its data lives, the exact request
   | OpenCode | `openrouter.ai` (its key allowance), and its own database through the system `sqlite3` tool |
   | Moonshot AI | `api.moonshot.ai` |
   | SiliconFlow | `api.siliconflow.com` |
+  | Synthetic | `api.synthetic.new` (an API key from the keychain) |
+  | DeepInfra balance | `api.deepinfra.com` (an API key from the keychain) |
+  | StepFun | `api.stepfun.com` (an API key from the keychain) |
+  | Resemble AI | `app.resemble.ai` (an API key from the keychain) |
+  | Vercel AI Gateway | `api.vercel.com` (an API key from the keychain) |
+  | Z.AI GLM Coding Plan | `api.z.ai` (an API key from the keychain) |
+  | Hyperbolic credit balance | `api.hyperbolic.xyz` (an API key from the keychain) |
+  | xAI prepaid credit | `management-api.x.ai` (an API key from the keychain) |
+  | Novita AI balance | `api.novita.ai` (an API key from the keychain) |
   | Antigravity, Grok Bot, Gemini app, Custom | none |
 
 - Redirects are refused, so a 3xx response is returned as it is and treated by the status rules below.
@@ -39,7 +48,7 @@ This is the reference for each provider: where its data lives, the exact request
 - Paths: a provider’s default location is replaced by the account’s setting when one is set (see the table below). A leading `~` is expanded with `environment.expandingTilde`.
 - Parse with `JSONValue` and `FlexibleDateParser`. Unknown fields are ignored, and a missing optional field never fails the reading.
 - Percentages from providers are `0...100`; divide by 100. A fraction that the provider reports as "remaining" is converted with `1 - remaining`.
-- `detect(in:)` is offline and cheap. It checks that a file, a folder or a keychain item exists. It never performs a request, and it never launches a tool. The exceptions are the keychain checks of Claude Code, Moonshot AI and SiliconFlow, which run `/usr/bin/security` without printing the secret.
+- `detect(in:)` is offline and cheap. It checks that a file, a folder or a keychain item exists. It never performs a request, and it never launches a tool. The exceptions are the keychain checks of providers that read a sign-in or an API key from the macOS keychain, which run `/usr/bin/security` without printing the secret.
 - Child processes are started in a process group of their own, at the working directory `/`. A timeout or a cancellation signals that group, so a helper that the tool started is stopped with it. Every child runs confined, as section "How Cupo runs other tools" describes.
 - Each provider’s settings are read with `account.setting(ProviderSettingKey.…)`. A blank setting counts as not set.
 
@@ -55,6 +64,15 @@ This is the reference for each provider: where its data lives, the exact request
   | GitHub Copilot | `cliPath` | the `gh` executable that prints the token |
   | Moonshot AI | `keychainService` | the macOS keychain generic-password service name holding the Moonshot API key (default `Cupo Moonshot API key`) |
   | SiliconFlow | `keychainService` | the macOS keychain generic-password service name holding the SiliconFlow API key (default `Cupo SiliconFlow API key`) |
+  | Synthetic | `keychainService` | the macOS keychain generic-password service name holding the Synthetic API key (default `Cupo Synthetic API key`) |
+  | DeepInfra balance | `keychainService` | the macOS keychain generic-password service name holding the DeepInfra API key (default `Cupo DeepInfra API key`) |
+  | StepFun | `keychainService` | the macOS keychain generic-password service name holding the StepFun API key (default `Cupo StepFun API key`) |
+  | Resemble AI | `keychainService` | the macOS keychain generic-password service name holding the Resemble AI API key (default `Cupo Resemble AI API key`) |
+  | Vercel AI Gateway | `keychainService` | the macOS keychain generic-password service name holding the Vercel AI Gateway API key (default `Cupo Vercel AI Gateway API key`) |
+  | Z.AI GLM Coding Plan | `keychainService` | the macOS keychain generic-password service name holding the Z.AI API key (default `Cupo Z.AI API key`) |
+  | Hyperbolic credit balance | `keychainService` | the macOS keychain generic-password service name holding the Hyperbolic API key (default `Cupo Hyperbolic API key`) |
+  | xAI prepaid credit | `keychainService`, `teamID` | the macOS keychain generic-password service name holding the xAI management API key (default `Cupo xAI management API key`), and the xAI team ID used in the prepaid-balance request |
+  | Novita AI balance | `keychainService` | the macOS keychain generic-password service name holding the Novita AI API key (default `Cupo Novita AI API key`) |
   | Gemini app, Custom | none | — |
 
 - Standard window identities, used wherever a window is one of these. Every provider uses this one definition:
@@ -416,35 +434,39 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 
 
-## OpenRouter (`OpenRouterProvider`)
+## OpenRouter (`OpenRouterProvider`) — experimental
 
-**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `OpenRouter`), or from the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key...")`? Actually needs setup.
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `Cupo OpenRouter API key`), falling back to the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key. Save one in the keychain to use this agent.")`.
 
 **Requests**: `GET https://openrouter.ai/api/v1/key` and `GET https://openrouter.ai/api/v1/credits`, with `Authorization: Bearer <key>`.
 
-**Status overrides**: 401 → needs authentication; 403 → unavailable; 429 → rate limited; 5xx → network; other → invalid response.
+**Status overrides**: 200 → the mapping below. 401 → `.needsAuthentication("OpenRouter rejected this API key. Check the key and try again.")`. 403 → `.unavailable("This OpenRouter account has no usage to report.")`. 429 → `.rateLimited(retryAfter:)`. 500–599 → `.network("OpenRouter is temporarily unavailable.")`. Any other status → `.invalidResponse("OpenRouter answered with an unexpected status (HTTP <code>).")`. A body without a `data` object → `.invalidResponse("OpenRouter sent a response Cupo could not read.")`.
 
-**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. Its kind is daily, weekly or monthly from `limit_reset` (default monthly). `usedFraction` is `1 - limit_remaining / limit`. Its note is "<remaining> of <limit> USD left".
+The credits request is best-effort: a failure, a non-200 status or an unreadable body yields no "Balance" fact and does not fail the reading.
 
-**Facts.** "Used this month (UTC)" and "Used in total" from `usage_monthly` and `usage`; "Limit reset" from `limit_reset`; "Balance" from the credits endpoint.
+**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. A missing, non-finite, zero or negative `limit` means no window. `usedFraction` is `1 - limit_remaining / limit`, clamped to `0...1`; when `limit_remaining` is missing, `usage / limit` is used instead, and `0` when neither is present. `remaining > limit` and negative `remaining` are clamped through `usedFraction`. Its kind is daily, weekly or monthly from `limit_reset` (`daily`, `weekly`, `monthly`); any other value or a missing value defaults to monthly. Its note is "<remaining> of <limit> USD left" when `limit_remaining` is present, clamped to the limit and never below zero. `resetsAt` is `nil`.
+
+**Facts**, in this order: "Used this month (UTC)" from `usage_monthly`; "Used in total" from `usage`; "Limit reset" from `limit_reset`, with its first letter capitalized; "Balance" from the credits endpoint, as the credit left in dollars.
 
 **detect**: found when a key exists in the keychain or an OpenCode key source.
 
-## DeepSeek (`DeepSeekProvider`)
+Both providers are experimental: their endpoints are undocumented and the mappings have not been confirmed against a real account.
 
-**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `DeepSeek`).
+## DeepSeek (`DeepSeekProvider`) — experimental
+
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `Cupo DeepSeek API key`). A missing key → `.notInstalled("DeepSeek needs an API key. Save one in the keychain to use this agent.")`.
 
 **Request**: `GET https://api.deepseek.com/user/balance`, with `Authorization: Bearer <key>`.
 
-**Status overrides**: 401 → needs authentication; 403 → unavailable; 429 → rate limited; 5xx → network; other → invalid response. When `is_available` is false → unavailable.
+**Status overrides**: 200 → the mapping below. 401 → `.needsAuthentication("DeepSeek rejected this API key. Check the key and try again.")`. 403 → `.unavailable("DeepSeek balance is currently unavailable.")`. 429 → `.rateLimited(retryAfter:)`. 500–599 → `.network("DeepSeek is temporarily unavailable.")`. Any other status → `.invalidResponse("DeepSeek answered with an unexpected status (HTTP <code>).")`. A body without a `balance_infos` array → `.invalidResponse("DeepSeek sent a response Cupo could not read.")`. When `is_available` is exactly `false` → `.unavailable("DeepSeek balance is currently unavailable.")`.
 
 **Windows.** None.
 
-**Facts.** One set per entry of `balance_infos`: "Balance", "Topped up" and "Granted, not expired", formatted in the entry’s currency.
+**Facts.** One set per entry of `balance_infos` that has a non-blank `currency`: "Balance" from `total_balance`, "Topped up" from `topped_up_balance` and "Granted, not expired" from `granted_balance`, each formatted in the entry’s currency. A missing figure is left out. When no figure is produced (an empty `balance_infos` array, or entries with no readable figure), one fact "Balance" reads "No balance reported" and the reading is still returned. Amounts may be negative, and are shown as such.
 
 **detect**: found when a key exists in the keychain.
 
-## Moonshot AI (`MoonshotProvider`)
+## Moonshot AI (`MoonshotProvider`) — experimental
 
 **Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
 
@@ -467,7 +489,7 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 ---
 
-## SiliconFlow (`SiliconFlowProvider`)
+## SiliconFlow (`SiliconFlowProvider`) — experimental
 
 **Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
 
@@ -487,6 +509,34 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 **Window note** (shown with the data-source note on the agent’s detail): SiliconFlow reports an account balance and status, not a time window. Cupo shows the balance, charge balance, total balance and status, and flags attention when the status is not normal.
 
 **detect**: found when the default keychain service `Cupo SiliconFlow API key` holds a generic-password item. The check asks whether the item exists and does not read its secret. Found → `A SiliconFlow API key was found in the macOS keychain.`; otherwise `SiliconFlow is not set up. Add a SiliconFlow API key to the macOS keychain.`
+
+---
+
+## Declarative API-key providers (schema 1)
+
+These providers are read from embedded schema-1 definitions in `providers/definitions/` through one production `DeclarativeProvider`. Each shipped definition is exposed as its own `ProviderKind` and appears in the catalog as **Experimental**. A declarative provider is discovered only when its default macOS keychain generic-password service holds an item; detection asks whether the item exists and does not read the secret.
+
+**Credentials.** The secret is the API key as plain text in the macOS keychain generic-password item of service `keychainService` (default per provider, below), account `nil`. The key is read only through `ProviderEnvironment.keychain`, never logged, and never persisted by Cupo. A missing or empty key → `.notInstalled("Add an API key to the macOS keychain service \"<service>\" to use this agent.")`.
+
+**Requests.** Each definition names its HTTPS request(s), headers and body. Requests run through `environment.http` with the normal Cupo user agent. Redirects are refused. A definition that names a setting uses the account setting value; xAI prepaid credit requires `teamID`.
+
+**Status mapping.** 200 with an accepted status → parse and map the response. 401 or 403 → `.needsAuthentication("Check the API key.")`. 429 → `.rateLimited(retryAfter: response.retryAfter(relativeTo: now))`. 500–599 → `.network("The provider could not be reached.")`. Any other status → `.unavailable("The provider has no usage available for this account.")`. A body that cannot be parsed, or that is missing a value the definition names, → `.invalidResponse(...)`.
+
+**Shipped providers.** These are the schema-1 definitions whose Swift evaluator already passes the checked-in conformance cases:
+
+| Provider | Definition | Default keychain service | Request | What Cupo shows |
+| --- | --- | --- | --- | --- |
+| Synthetic | `synthetic` | `Cupo Synthetic API key` | `GET https://api.synthetic.new/v2/quotas` with `Authorization: Bearer <key>` | Subscription quota window (used/limit) and renewal time fact. |
+| DeepInfra balance | `deepinfra` | `Cupo DeepInfra API key` | `GET https://api.deepinfra.com/payment/checklist` with `Authorization: Bearer <key>` | Balance facts (total, topped up, granted). |
+| StepFun | `stepfun` | `Cupo StepFun API key` | `GET https://api.stepfun.com/v1/accounts` with `Authorization: Bearer <key>` | Account balance facts. |
+| Resemble AI | `resemble-ai` | `Cupo Resemble AI API key` | `GET https://app.resemble.ai/billing/api/v1/wallet` with `Authorization: Bearer <key>` | Wallet facts (balance, auto top-up). |
+| Vercel AI Gateway | `vercel-ai-gateway` | `Cupo Vercel AI Gateway API key` | `GET https://api.vercel.com/v1/credits` with `Authorization: Bearer <key>` | Credit balance facts in USD. |
+| Z.AI GLM Coding Plan | `zai` | `Cupo Z.AI API key` | `GET https://api.z.ai/api/monitor/usage/quota/limit` with raw `Authorization: <key>` | 5-hour token-usage window from `TOKENS_LIMIT`. |
+| Hyperbolic credit balance | `hyperbolic` | `Cupo Hyperbolic API key` | `GET https://api.hyperbolic.ai/v2/customer/balance` with `Authorization: Bearer <key>` | Credit balance facts in USD. |
+| xAI prepaid credit | `xai-prepaid-balance` | `Cupo xAI management API key` | `GET https://management-api.x.ai/v1/billing/teams/<teamID>/prepaid/balance` with `Authorization: Bearer <key>` | Prepaid credit left fact in USD; requires `teamID` setting. |
+| Novita AI balance | `novita` | `Cupo Novita AI API key` | `GET https://api.novita.ai/openapi/v1/billing/balance/detail` with `Authorization: Bearer <key>` | Balance facts in USD. |
+
+`source: .liveAPI`. `planName` and `accountLabel` are `nil` unless a definition names a plan source.
 
 ---
 

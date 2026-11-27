@@ -38,7 +38,7 @@ enum MoonshotUsageMapper {
 
     /// A balance amount as a plain decimal string. Two decimals are enough for money-like balances.
     static func amount(_ value: Double) -> String {
-        String(format: "%.2f", value)
+        MoneyFormat.amount(value)
     }
 
     /// The document as a JSON object. Text that is not JSON, and JSON that is not an object, is unreadable.
