@@ -69,14 +69,14 @@ enum OpenRouterRequest {
         let dataValue = parsed["data"]
 
         var windows: [QuotaWindow] = []
-        if let limit = dataValue["limit"].doubleValue, limit > 0 {
+        if let limit = dataValue["limit"].doubleValue, limit > 0, limit.isFinite {
             let remaining = dataValue["limit_remaining"].doubleValue
             let usage = dataValue["usage"].doubleValue
             let usedFraction: Double
             if let remaining {
-                usedFraction = 1 - remaining / limit
+                usedFraction = QuotaWindow.clamp(1 - remaining / limit)
             } else if let usage {
-                usedFraction = usage / limit
+                usedFraction = QuotaWindow.clamp(usage / limit)
             } else {
                 usedFraction = 0
             }
@@ -93,7 +93,9 @@ enum OpenRouterRequest {
             }
             let note: String?
             if let remaining {
-                note = String(localized: "\(OpenRouterFormat.compact(remaining)) of \(OpenRouterFormat.compact(limit)) USD left")
+                let safeRemaining = remaining.isFinite ? remaining : 0
+                let clampedRemaining = min(limit, max(0, safeRemaining))
+                note = String(localized: "\(OpenRouterFormat.compact(clampedRemaining)) of \(OpenRouterFormat.compact(limit)) USD left")
             } else {
                 note = nil
             }

@@ -75,7 +75,7 @@ enum DeepSeekRequest {
         }
 
         if facts.isEmpty {
-            throw ProviderError.invalidResponse(DeepSeekMessage.unreadable)
+            facts.append(UsageFact(label: String(localized: "Balance"), value: String(localized: "No balance reported")))
         }
 
         return ProviderReading(

@@ -416,31 +416,35 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 
 
-## OpenRouter (`OpenRouterProvider`)
+## OpenRouter (`OpenRouterProvider`) — experimental
 
-**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `OpenRouter`), or from the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key...")`? Actually needs setup.
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `OpenRouter`), falling back to the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key. Save one in the keychain to use this agent.")`.
 
 **Requests**: `GET https://openrouter.ai/api/v1/key` and `GET https://openrouter.ai/api/v1/credits`, with `Authorization: Bearer <key>`.
 
-**Status overrides**: 401 → needs authentication; 403 → unavailable; 429 → rate limited; 5xx → network; other → invalid response.
+**Status overrides**: 200 → the mapping below. 401 → `.needsAuthentication("OpenRouter rejected this API key. Check the key and try again.")`. 403 → `.unavailable("This OpenRouter account has no usage to report.")`. 429 → `.rateLimited(retryAfter:)`. 500–599 → `.network("OpenRouter is temporarily unavailable.")`. Any other status → `.invalidResponse("OpenRouter answered with an unexpected status (HTTP <code>).")`. A body without a `data` object → `.invalidResponse("OpenRouter sent a response Cupo could not read.")`.
 
-**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. Its kind is daily, weekly or monthly from `limit_reset` (default monthly). `usedFraction` is `1 - limit_remaining / limit`. Its note is "<remaining> of <limit> USD left".
+The credits request is best-effort: a failure, a non-200 status or an unreadable body yields no "Balance" fact and does not fail the reading.
 
-**Facts.** "Used this month (UTC)" and "Used in total" from `usage_monthly` and `usage`; "Limit reset" from `limit_reset`; "Balance" from the credits endpoint.
+**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. A missing, non-finite, zero or negative `limit` means no window. `usedFraction` is `1 - limit_remaining / limit`, clamped to `0...1`; when `limit_remaining` is missing, `usage / limit` is used instead, and `0` when neither is present. `remaining > limit` and negative `remaining` are clamped through `usedFraction`. Its kind is daily, weekly or monthly from `limit_reset` (`daily`, `weekly`, `monthly`); any other value or a missing value defaults to monthly. Its note is "<remaining> of <limit> USD left" when `limit_remaining` is present, clamped to the limit and never below zero. `resetsAt` is `nil`.
+
+**Facts**, in this order: "Used this month (UTC)" from `usage_monthly`; "Used in total" from `usage`; "Limit reset" from `limit_reset`, with its first letter capitalized; "Balance" from the credits endpoint, as the credit left in dollars.
 
 **detect**: found when a key exists in the keychain or an OpenCode key source.
 
-## DeepSeek (`DeepSeekProvider`)
+Both providers are experimental: their endpoints are undocumented and the mappings have not been confirmed against a real account.
 
-**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `DeepSeek`).
+## DeepSeek (`DeepSeekProvider`) — experimental
+
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `DeepSeek`). A missing key → `.notInstalled("DeepSeek needs an API key. Save one in the keychain to use this agent.")`.
 
 **Request**: `GET https://api.deepseek.com/user/balance`, with `Authorization: Bearer <key>`.
 
-**Status overrides**: 401 → needs authentication; 403 → unavailable; 429 → rate limited; 5xx → network; other → invalid response. When `is_available` is false → unavailable.
+**Status overrides**: 200 → the mapping below. 401 → `.needsAuthentication("DeepSeek rejected this API key. Check the key and try again.")`. 403 → `.unavailable("DeepSeek balance is currently unavailable.")`. 429 → `.rateLimited(retryAfter:)`. 500–599 → `.network("DeepSeek is temporarily unavailable.")`. Any other status → `.invalidResponse("DeepSeek answered with an unexpected status (HTTP <code>).")`. A body without a `balance_infos` array → `.invalidResponse("DeepSeek sent a response Cupo could not read.")`. When `is_available` is exactly `false` → `.unavailable("DeepSeek balance is currently unavailable.")`.
 
 **Windows.** None.
 
-**Facts.** One set per entry of `balance_infos`: "Balance", "Topped up" and "Granted, not expired", formatted in the entry’s currency.
+**Facts.** One set per entry of `balance_infos` that has a non-blank `currency`: "Balance" from `total_balance`, "Topped up" from `topped_up_balance` and "Granted, not expired" from `granted_balance`, each formatted in the entry’s currency. A missing figure is left out. When no figure is produced (an empty `balance_infos` array, or entries with no readable figure), one fact "Balance" reads "No balance reported" and the reading is still returned. Amounts may be negative, and are shown as such.
 
 **detect**: found when a key exists in the keychain.
 
