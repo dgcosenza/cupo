@@ -260,4 +260,23 @@ import Testing
         let savedSettings = try storage.loadSettings()
         #expect(savedSettings == settings)
     }
+
+    @Test func sleepCancelsInFlightBackgroundRefreshesCleanly() async {
+        let account = EngineFixtures.account("Codex", id: EngineFixtures.codexID)
+        let harness = EngineHarness(storage: InMemoryAppStorage(accounts: [account]), kinds: [.codex])
+        await harness.model.loadSavedState()
+        let id = account.id
+        await harness.script.queue([.reading(EngineFixtures.reading([EngineFixtures.window(used: 0.3)]))], for: id)
+        await harness.script.holdFetches(for: id)
+
+        harness.model.startDueRefreshes()
+        await harness.script.waitUntilHeld(1)
+        #expect(harness.model.isRefreshing(id))
+
+        harness.model.handleSleep()
+        await harness.model.backgroundRefreshes[id]?.value
+
+        #expect(harness.model.isRefreshing(id) == false)
+        #expect(harness.model.snapshot(for: id) == nil)
+    }
 }
