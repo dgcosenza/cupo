@@ -52,6 +52,7 @@ public extension AppStorage {
 }
 
 /// Volatile storage for demo mode and tests.
+/// Invariant: every document is read and written only inside `locked(_:)`, which holds `lock`.
 public final class InMemoryAppStorage: AppStorage, @unchecked Sendable {
     private let lock = NSLock()
     private var accounts: [AgentAccount]?

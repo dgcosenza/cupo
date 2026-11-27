@@ -133,7 +133,8 @@ public final class AIRewireAction {
     }
 }
 
-/// Thread-safe streaming detector that retains no command output beyond the suffix needed to match one phrase.
+/// Streaming detector that retains no command output beyond the suffix needed to match one phrase.
+/// Invariant: `suffix` and `didFindActiveRun` are guarded by `lock`; `phrase` is immutable.
 private final class AIRewireOutputProbe: @unchecked Sendable {
     private let lock = NSLock()
     private let phrase = Data("another ai-rewire run is active".utf8)

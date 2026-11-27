@@ -3,8 +3,8 @@ import Foundation
 /// Writes to a child’s stdin on a serial queue, so a write that waits for a full pipe never blocks the caller.
 ///
 /// Writes are ordered and close comes after every queued write. `F_SETNOSIGPIPE` makes a write to a child
-/// that already exited fail with `EPIPE` instead of killing the app with SIGPIPE. The descriptor state is
-/// guarded by `lock`.
+/// that already exited fail with `EPIPE` instead of killing the app with SIGPIPE.
+/// Invariant: `isOpen` is guarded by `lock`, and writes and the close run in order on the serial `queue`.
 final class StdinWriter: @unchecked Sendable {
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "net.fnxlabs.cupo.stdin-writer")

@@ -6,6 +6,7 @@ import CupoCore
 /// Handlers are matched on the executable’s last path component. An invocation that no handler matches
 /// fails with `ProviderError.notInstalled`. The fake never waits: `timeout` is ignored, and a handler that
 /// wants to simulate a timeout throws `ProviderError.network`. Every call is recorded, including calls that fail.
+/// Invariant: the tool map, handlers and `recorded` are accessed only under `lock`; handlers run outside it.
 public final class FakeProcessRunner: ProcessRunner, @unchecked Sendable {
     /// One recorded call: the executable, its arguments and the stdin lines it was given.
     public struct Invocation: Sendable, Equatable {

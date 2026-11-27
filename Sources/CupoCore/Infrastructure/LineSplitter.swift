@@ -4,7 +4,8 @@ import Foundation
 ///
 /// The completing line is kept and nothing after it is read. A trailing carriage return is removed,
 /// so CRLF output yields the same lines as LF output. Collection also finishes once `limit` bytes have
-/// arrived, so a child that never completes its conversation cannot exhaust memory. The state is guarded by `lock`.
+/// arrived, so a child that never completes its conversation cannot exhaust memory.
+/// Invariant: `pending`, `lines`, `bytesReceived` and `finished` are accessed only under `lock`.
 final class LineSplitter: @unchecked Sendable {
     private let lock = NSLock()
     private let limit: Int

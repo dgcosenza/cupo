@@ -9,7 +9,7 @@ protocol DataFolderClaiming: AnyObject {
 
 /// The file-based `AppStorage`: one JSON document per kind of data, all in one folder.
 ///
-/// Every file operation runs under one lock, so calls from any thread are serialized.
+/// Invariant: `folderLock`, `remembered`, `pendingNotices`, `noticedDocuments` and `historyGrowth` are guarded by `lock`.
 /// Documents are replaced atomically and stay owner-only. A document that exists but cannot be
 /// decoded is moved aside as `<name>.corrupt-<unix seconds>`; it is never deleted or overwritten.
 /// In a list or map such as the accounts, an entry that cannot be decoded is skipped instead, and the

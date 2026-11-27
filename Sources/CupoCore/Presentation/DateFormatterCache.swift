@@ -4,7 +4,7 @@ import Foundation
 /// times on every redraw, so each formatter is kept under the settings that configure it: the calendar with its time zone, the
 /// locale and the pattern. A reused formatter gives the same text as a new one configured with the same settings.
 ///
-/// Thread-safe: a formatter is used only while the lock is held, so no two threads ever share one.
+/// Invariant: `formatters` is read and written only while `lock` is held, so no two threads share one formatter.
 final class DateFormatterCache: @unchecked Sendable {
     /// The cache that the presentation helpers share.
     static let shared = DateFormatterCache()

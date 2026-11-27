@@ -5,6 +5,7 @@ import CupoCore
 ///
 /// Directories exist implicitly: every ancestor of a stored path is a directory. Symbolic links are followed
 /// in every path component, and a write goes through a link in its parent directory, as it would on disk.
+/// Invariant: `entries` is accessed only under `lock`; the path helpers are called with that lock held.
 public final class InMemoryFileAccess: FileAccess, @unchecked Sendable {
     private enum Entry {
         case file(Data, modified: Date)

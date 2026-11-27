@@ -5,7 +5,7 @@ import CupoCore
 ///
 /// Routes are tried in registration order. The first whose fragment occurs in the request URL, and whose
 /// method matches when one was given, answers. A request that no route matches fails with a network error.
-/// Handlers run outside the lock, so a handler may itself send requests.
+/// Invariant: `routes` and `received` are accessed only under `lock`; handlers run outside it and may send requests.
 public final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
     /// Builds the response for one request. A handler may throw to simulate a failure.
     public typealias Handler = @Sendable (HTTPRequest) throws -> HTTPResponse
