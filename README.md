@@ -250,6 +250,7 @@ Two copies of Cupo must not share one data folder. A copy that starts while anot
 - The macOS app is built from source; version 1.0.0 is not yet released. Cupo is a macOS app only: it has no command line and no build for any other system.
 - Full schema-1 production interpretation and product integration for the 30 provider definitions remain open; no agent is marked verified by a definition check.
 - The Swift provider-definition interpreter and publication follow the owner's order in [ROADMAP.md](ROADMAP.md).
+- CI, secret scanning and release workflows are configured in `.github/workflows/`, but they have not run on GitHub yet. Contributors can run the same lint, build and test steps locally with `Scripts/ci-local.sh`.
 
 ## Contributing
 

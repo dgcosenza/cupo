@@ -1,0 +1,108 @@
+# Release automation for Cupo. Draft: configured but never run, because the
+# repository has no GitHub history yet. Steps that cannot be checked locally
+# without a published repository and a release token are marked UNVERIFIED.
+#
+# Only this job may write to the repository; every other job in the workflows
+# keeps the read-only default.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, package and publish
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # UNVERIFIED: the hosted runner's ad hoc signing result. bundle.sh uses
+      # the local codesign tool and verifies the bundle before it returns.
+      - name: Build and bundle the app
+        env:
+          CUPO_VERSION: ${{ github.ref_name }}
+          CUPO_BUILD: ${{ github.run_number }}
+        run: bash Scripts/bundle.sh
+
+      - name: Zip the app bundle
+        env:
+          ARCHIVE: Cupo-${{ github.ref_name }}.zip
+        run: |
+          set -euo pipefail
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent Cupo.app "$ARCHIVE"
+
+      - name: Write SHA-256 checksums
+        env:
+          ARCHIVE: Cupo-${{ github.ref_name }}.zip
+        run: shasum -a 256 "build/$ARCHIVE" > "build/$ARCHIVE.sha256"
+
+      - name: Write an SPDX-style SBOM
+        env:
+          TAG: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Package.swift declares no .package(...) dependency: the app uses
+          # only Apple frameworks. Fail loudly if that ever changes, so the
+          # document never claims a completeness it does not have.
+          package_name=$(sed -n 's/^[[:space:]]*name: "\([^"]*\)".*/\1/p' Package.swift | head -n 1)
+          [ -n "$package_name" ] || { echo "error: no package name in Package.swift" >&2; exit 1; }
+          if grep -q '\.package(' Package.swift; then
+            echo "error: Package.swift has dependencies; the SBOM must list them" >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          {
+            printf 'SPDXVersion: SPDX-2.3\n'
+            printf 'DataLicense: CC0-1.0\n'
+            printf 'SPDXID: SPDXRef-DOCUMENT\n'
+            printf 'DocumentName: %s %s\n' "$package_name" "$TAG"
+            printf 'DocumentNamespace: https://spdx.org/spdxdocs/%s-%s-%s\n' "$package_name" "$TAG" "$RUN_ID"
+            printf 'Creator: Tool: cupo-release-workflow\n'
+            printf 'Created: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            printf '\n##### Package: %s\n\n' "$package_name"
+            printf 'PackageName: %s\n' "$package_name"
+            printf 'SPDXID: SPDXRef-Package-cupo\n'
+            printf 'PackageVersion: %s\n' "$version"
+            printf 'PackageDownloadLocation: NOASSERTION\n'
+            printf 'FilesAnalyzed: false\n'
+            printf 'PackageLicenseConcluded: MIT\n'
+            printf 'PackageLicenseDeclared: MIT\n'
+            printf 'PackageCopyrightText: NOASSERTION\n'
+            printf 'PackageSupplier: NOASSERTION\n'
+            printf '\nRelationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-cupo\n'
+            printf '\n# No third-party dependencies: Package.swift declares none.\n'
+          } > "build/$package_name-${{ github.ref_name }}.spdx.txt"
+
+      - name: Publish the assets
+        # UNVERIFIED: needs a published repository, a pushed tag and GITHUB_TOKEN
+        # with contents: write. This step cannot run locally.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCHIVE: Cupo-${{ github.ref_name }}.zip
+        run: |
+          set -euo pipefail
+          gh release create "${{ github.ref_name }}" \
+            --verify-tag \
+            --title "Cupo ${{ github.ref_name }}" \
+            "build/$ARCHIVE" \
+            "build/$ARCHIVE.sha256" \
+            "build/Cupo-${{ github.ref_name }}.spdx.txt"

@@ -81,6 +81,8 @@ Cupo handles other tools’ sign-in tokens. A mistake here signs the user out of
 | --- | --- |
 | `Scripts/build.sh [debug\|release]` | Builds the package with the toolchain settings of `Scripts/env.sh`. |
 | `Scripts/test.sh [--filter <Name>]` | Runs the test suite. |
+| `Scripts/lint.sh` | Checks the sources and the tracked files: no `try!`, `fatalError(`, `print(` or `http://` in `Sources/` outside `cupo-probe`, no trailing whitespace, a final newline in every text file, and no tabs in YAML. Used by CI. |
+| `Scripts/ci-local.sh` | Runs lint, `Scripts/build.sh` and `Scripts/test.sh` in the CI order, for a pre-push check. |
 | `Scripts/bundle.sh [--open]` | Builds the release binaries and assembles `build/Cupo.app`, with `build/cupo-probe` beside it. |
 | `Scripts/check-bundle.sh <Cupo.app>` | Verifies a bundle: the executable, the property list, the identifier, the icon, the `en.lproj` folder and the code signature. |
 | `Scripts/install.sh [--no-launch] [--skip-build]` | Installs the bundle. It quits only the copy it replaces. |
@@ -89,6 +91,8 @@ Cupo handles other tools’ sign-in tokens. A mistake here signs the user out of
 | `Scripts/dev/selftest.sh` | Runs the interface self-test of the debug build and reports the result. It takes the keyboard focus. |
 
 To test the installer, set `CUPO_INSTALL_DIR` to a temporary folder and pass `--no-launch`. Without that variable the script installs into `/Applications`, which replaces the copy the user runs.
+
+CI runs `Scripts/lint.sh`, `Scripts/build.sh` and `Scripts/test.sh` on a macOS 26 runner. `Scripts/ci-local.sh` runs the same three steps locally, in the same order. The workflows in `.github/workflows/` are configured but have not run on GitHub yet, so a local run is the only check available until the first push.
 
 ## 4. Visual verification and the self-test
 

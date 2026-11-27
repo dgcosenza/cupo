@@ -1,17 +1,14 @@
 # Continuous integration for Cupo.
 #
-# Jobs
-#   macos-app  swift build and swift test, run through Scripts/build.sh and Scripts/test.sh,
-#              on a macOS 26 runner with Xcode.
-#
-# Status: checked for YAML syntax and against GitHub's documentation. Not yet run on GitHub.
-# Each step that could not be checked without a run is marked UNVERIFIED.
+# The repository does not have a GitHub history yet: this workflow is configured
+# but has never run. Steps that cannot be checked locally are marked UNVERIFIED.
+# Scripts/ci-local.sh runs the same lint, build and test steps on a Mac.
 
 name: CI
 
 on:
   push:
-    branches: [main] # UNVERIFIED: confirm the default branch name.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -19,29 +16,58 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   macos-app:
-    name: Swift package on macOS 26
+    name: Lint, build and test on macOS 26
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      # The default Xcode of the macOS 26 image is 26.6, at /Applications/Xcode_26.6.app
-      # (runner-images readme). The job uses that default and does not select another Xcode.
-      # Scripts/env.sh applies its SDK and Swift Testing plugin workarounds only when
-      # xcode-select points at CommandLineTools. This runner points at Xcode, so the two
-      # wrappers run plain swift build and swift test with the same flags as a local build.
-      # UNVERIFIED: the Swift version of this image, and whether the sandbox-exec tests pass
-      # on a hosted runner, are not known until the first run.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache the Swift build folder
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ runner.os }}-swiftpm-${{ hashFiles('Package.swift', 'Sources/**/*.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-
+
+      # UNVERIFIED: the exact Xcode version and Swift toolchain of the hosted
+      # macos-26 image. Scripts/env.sh applies its SDK workarounds only when
+      # xcode-select points at the Command Line Tools.
       - name: Show the toolchain
         run: |
           xcode-select -p
-          xcodebuild -version
           swift --version
+
+      - name: Lint
+        run: bash Scripts/lint.sh
+
       - name: Build
-        run: bash Scripts/build.sh
+        id: build
+        run: |
+          set -o pipefail
+          bash Scripts/build.sh 2>&1 | tee build.log
+
       - name: Test
-        run: bash Scripts/test.sh
+        id: test
+        run: |
+          set -o pipefail
+          bash Scripts/test.sh 2>&1 | tee test.log
+
+      # Only the logs of a failed run are kept; a passing run needs no artifact.
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cupo-ci-logs-${{ github.run_attempt }}
+          path: |
+            build.log
+            test.log
+          if-no-files-found: ignore

@@ -35,6 +35,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - An About line that says Cupo is open source, released under the MIT License, and two optional links, "Source Code" and "Support Development", which appear once their addresses are set.
 - Launch options `--show scan`, `--background` and `--motion on|off`. `--soak <seconds>` exists in debug builds only.
 - A local data folder, `~/Library/Application Support/Cupo` by default, with mode 0700 for the folder and 0600 for its files. A file that cannot be decoded is renamed, never deleted or overwritten.
+- CI, secret-scanning and release workflows in `.github/workflows/`, with `Scripts/lint.sh` and `Scripts/ci-local.sh` for the same checks before a push. The workflows are configured but have not run on GitHub yet.
 
 ### Changed
 
