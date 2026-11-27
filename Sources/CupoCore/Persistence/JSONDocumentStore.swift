@@ -227,6 +227,7 @@ struct JSONDocumentStore: Sendable {
         } catch {
             throw PersistenceError.quarantineFailed(url.lastPathComponent)
         }
+        CupoLog.storage.event(.error, "storage.quarantined", detail: url.lastPathComponent)
         Self.logger.error("Moved an undecodable file aside: \(url.lastPathComponent, privacy: .public)")
     }
 
