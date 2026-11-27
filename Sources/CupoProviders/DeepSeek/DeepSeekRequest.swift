@@ -64,13 +64,13 @@ enum DeepSeekRequest {
             let granted = info["granted_balance"].doubleValue
 
             if let total {
-                facts.append(UsageFact(label: String(localized: "Balance"), value: DeepSeekFormat.money(total, currency: currency)))
+                facts.append(UsageFact(label: String(localized: "Balance"), value: MoneyFormat.money(total, currency: currency)))
             }
             if let topped {
-                facts.append(UsageFact(label: String(localized: "Topped up"), value: DeepSeekFormat.money(topped, currency: currency)))
+                facts.append(UsageFact(label: String(localized: "Topped up"), value: MoneyFormat.money(topped, currency: currency)))
             }
             if let granted {
-                facts.append(UsageFact(label: String(localized: "Granted, not expired"), value: DeepSeekFormat.money(granted, currency: currency)))
+                facts.append(UsageFact(label: String(localized: "Granted, not expired"), value: MoneyFormat.money(granted, currency: currency)))
             }
         }
 
@@ -88,21 +88,4 @@ enum DeepSeekRequest {
     }
 }
 
-enum DeepSeekFormat {
-    static func symbol(for currency: String) -> String {
-        switch currency.uppercased() {
-        case "USD": return "$"
-        case "CNY": return "¥"
-        case "EUR": return "€"
-        case "GBP": return "£"
-        case "JPY": return "¥"
-        default: return currency.uppercased() + " "
-        }
-    }
 
-    static func money(_ amount: Double, currency: String) -> String {
-        let value = amount.isFinite ? amount : 0
-        let symbol = symbol(for: currency)
-        return symbol + String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value)
-    }
-}

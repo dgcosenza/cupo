@@ -112,10 +112,10 @@ enum OpenRouterRequest {
 
         var facts: [UsageFact] = []
         if let usageMonthly = dataValue["usage_monthly"].doubleValue {
-            facts.append(UsageFact(label: String(localized: "Used this month (UTC)"), value: OpenRouterFormat.dollars(usageMonthly)))
+            facts.append(UsageFact(label: String(localized: "Used this month (UTC)"), value: MoneyFormat.dollars(usageMonthly)))
         }
         if let usage = dataValue["usage"].doubleValue {
-            facts.append(UsageFact(label: String(localized: "Used in total"), value: OpenRouterFormat.dollars(usage)))
+            facts.append(UsageFact(label: String(localized: "Used in total"), value: MoneyFormat.dollars(usage)))
         }
         if let reset = dataValue["limit_reset"].nonBlankText {
             facts.append(UsageFact(label: String(localized: "Limit reset"), value: reset.prefix(1).uppercased() + reset.dropFirst().lowercased()))
@@ -123,7 +123,7 @@ enum OpenRouterRequest {
         // Credit balance from the credits endpoint.
         if let creditsResponse, creditsResponse.status == 200,
            let credits = OpenRouterCredits(body: creditsResponse.body) {
-            let value = OpenRouterFormat.dollars(credits.remainingUSD)
+            let value = MoneyFormat.dollars(credits.remainingUSD)
             facts.append(UsageFact(label: String(localized: "Balance"), value: value))
         }
 
@@ -141,11 +141,6 @@ enum OpenRouterRequest {
 
 /// Number formatting for OpenRouter facts.
 enum OpenRouterFormat {
-    static func dollars(_ amount: Double) -> String {
-        let value = amount.isFinite ? max(0, amount) : 0
-        return "$" + String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value)
-    }
-
     static func compact(_ amount: Double) -> String {
         let value = amount.isFinite ? amount : 0
         if value == value.rounded() && abs(value) < 1e15 {

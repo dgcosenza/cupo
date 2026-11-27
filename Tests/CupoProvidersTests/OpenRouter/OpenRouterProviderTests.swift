@@ -7,7 +7,7 @@ import CupoTestSupport
 @Suite struct OpenRouterProviderTests {
     @Test func detectFindsKeychainItem() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         let provider = OpenRouterProvider()
         let result = await provider.detect(in: parts.environment)
         #expect(result.isDetected)
@@ -15,7 +15,7 @@ import CupoTestSupport
 
     @Test func fetchMapsKeyAndCredit() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k","limit":50,"limit_remaining":32.5,"limit_reset":"monthly","usage":17.5,"usage_daily":2.5,"usage_weekly":6.25,"usage_monthly":17.5,"is_free_tier":false}}
         """)
@@ -48,7 +48,7 @@ import CupoTestSupport
 
     @Test func missingFieldsProduceNoWindow() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k"}}
         """)
@@ -61,7 +61,7 @@ import CupoTestSupport
 
     @Test func malformedJSONThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: "not json")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -77,7 +77,7 @@ import CupoTestSupport
 
     @Test func bodyWithoutDataThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"foo":1}
         """)
@@ -95,7 +95,7 @@ import CupoTestSupport
 
     @Test func status401ThrowsNeedsAuthentication() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 401, json: "{}")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -111,7 +111,7 @@ import CupoTestSupport
 
     @Test func status403ThrowsUnavailable() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 403, json: "{}")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -127,7 +127,7 @@ import CupoTestSupport
 
     @Test func status429WithRetryAfter() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 429, json: "{}", headers: ["retry-after": "10"])
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -143,7 +143,7 @@ import CupoTestSupport
 
     @Test func status429WithoutRetryAfter() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 429, json: "{}")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -159,7 +159,7 @@ import CupoTestSupport
 
     @Test func status500ThrowsNetwork() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 500, json: "{}")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -175,7 +175,7 @@ import CupoTestSupport
 
     @Test func status503ThrowsNetwork() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 503, json: "{}")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -191,7 +191,7 @@ import CupoTestSupport
 
     @Test func unexpectedStatusThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 418, json: "{}")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
@@ -207,7 +207,7 @@ import CupoTestSupport
 
     @Test func creditsFailingStillReads() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k","limit":50,"limit_remaining":32.5,"limit_reset":"monthly","usage":17.5,"usage_monthly":17.5}}
         """)
@@ -221,7 +221,7 @@ import CupoTestSupport
 
     @Test func creditsMissingFieldsNoBalanceFact() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k","limit":50,"limit_remaining":32.5,"limit_reset":"monthly","usage":17.5,"usage_monthly":17.5}}
         """)
@@ -236,7 +236,7 @@ import CupoTestSupport
 
     @Test func creditsUnreadableNoBalanceFact() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k","limit":50,"limit_remaining":32.5,"limit_reset":"monthly","usage":17.5,"usage_monthly":17.5}}
         """)
@@ -249,7 +249,7 @@ import CupoTestSupport
 
     @Test func credits401NoBalanceFact() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k","limit":50,"limit_remaining":32.5,"limit_reset":"monthly","usage":17.5,"usage_monthly":17.5}}
         """)
@@ -263,7 +263,7 @@ import CupoTestSupport
 
     @Test func limitResetDaily() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":10,"limit_remaining":5,"limit_reset":"daily"}}
         """)
@@ -279,7 +279,7 @@ import CupoTestSupport
 
     @Test func limitResetWeekly() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":10,"limit_remaining":5,"limit_reset":"weekly"}}
         """)
@@ -295,7 +295,7 @@ import CupoTestSupport
 
     @Test func limitResetMonthly() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":10,"limit_remaining":5,"limit_reset":"monthly"}}
         """)
@@ -311,7 +311,7 @@ import CupoTestSupport
 
     @Test func limitResetNullDefaultsMonthly() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":10,"limit_remaining":5,"limit_reset":null}}
         """)
@@ -327,7 +327,7 @@ import CupoTestSupport
 
     @Test func limitResetUnknownDefaultsMonthly() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":10,"limit_remaining":5,"limit_reset":"quarterly"}}
         """)
@@ -342,7 +342,7 @@ import CupoTestSupport
 
     @Test func limitResetFactCapitalized() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":10,"limit_remaining":5,"limit_reset":"weekly"}}
         """)
@@ -357,7 +357,7 @@ import CupoTestSupport
 
     @Test func remainingGreaterThanLimitClamped() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":50,"limit_remaining":100}}
         """)
@@ -373,7 +373,7 @@ import CupoTestSupport
 
     @Test func negativeRemainingClamped() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":50,"limit_remaining":-10}}
         """)
@@ -389,7 +389,7 @@ import CupoTestSupport
 
     @Test func usedFallbackWhenRemainingMissing() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":50,"usage":10}}
         """)
@@ -405,7 +405,7 @@ import CupoTestSupport
 
     @Test func neitherRemainingNorUsageGivesZero() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":50}}
         """)
@@ -420,7 +420,7 @@ import CupoTestSupport
 
     @Test func zeroLimitMeansNoWindow() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":0,"limit_remaining":0}}
         """)
@@ -435,7 +435,7 @@ import CupoTestSupport
 
     @Test func negativeLimitMeansNoWindow() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":-5,"limit_remaining":1}}
         """)
@@ -450,7 +450,7 @@ import CupoTestSupport
 
     @Test func nonNumericLimitMeansNoWindow() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"limit":"abc","limit_remaining":1}}
         """)
@@ -465,7 +465,7 @@ import CupoTestSupport
 
     @Test func factsOrderAndValues() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
         {"data":{"label":"k","limit":50,"limit_remaining":32.5,"limit_reset":"monthly","usage":17.5,"usage_monthly":17.5}}
         """)
@@ -481,7 +481,7 @@ import CupoTestSupport
 
     @Test func transportFailureOnKeyThrowsNetwork() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "OpenRouter", secret: "FAKE-OPENROUTER-KEY")
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-OPENROUTER-KEY")
         let provider = OpenRouterProvider()
         let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
         do {

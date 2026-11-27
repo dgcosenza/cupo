@@ -418,7 +418,7 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 ## OpenRouter (`OpenRouterProvider`) — experimental
 
-**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `OpenRouter`), falling back to the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key. Save one in the keychain to use this agent.")`.
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `Cupo OpenRouter API key`), falling back to the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key. Save one in the keychain to use this agent.")`.
 
 **Requests**: `GET https://openrouter.ai/api/v1/key` and `GET https://openrouter.ai/api/v1/credits`, with `Authorization: Bearer <key>`.
 
@@ -436,7 +436,7 @@ Both providers are experimental: their endpoints are undocumented and the mappin
 
 ## DeepSeek (`DeepSeekProvider`) — experimental
 
-**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `DeepSeek`). A missing key → `.notInstalled("DeepSeek needs an API key. Save one in the keychain to use this agent.")`.
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `Cupo DeepSeek API key`). A missing key → `.notInstalled("DeepSeek needs an API key. Save one in the keychain to use this agent.")`.
 
 **Request**: `GET https://api.deepseek.com/user/balance`, with `Authorization: Bearer <key>`.
 
@@ -448,7 +448,7 @@ Both providers are experimental: their endpoints are undocumented and the mappin
 
 **detect**: found when a key exists in the keychain.
 
-## Moonshot AI (`MoonshotProvider`)
+## Moonshot AI (`MoonshotProvider`) — experimental
 
 **Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
 
@@ -471,7 +471,7 @@ Both providers are experimental: their endpoints are undocumented and the mappin
 
 ---
 
-## SiliconFlow (`SiliconFlowProvider`)
+## SiliconFlow (`SiliconFlowProvider`) — experimental
 
 **Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
 

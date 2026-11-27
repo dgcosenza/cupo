@@ -5,7 +5,7 @@ import CupoCore
 /// A missing key is reported as not installed, so the agent needs setup.
 enum OpenRouterKey {
     /// The default keychain service that holds the OpenRouter API key.
-    static let defaultService = "OpenRouter"
+    static let defaultService = "Cupo OpenRouter API key"
 
     /// The key for `account`, read from the keychain (or the OpenCode key sources as a fallback). Throws `ProviderError`
     /// for every failure; a cancelled task is rethrown unchanged.
