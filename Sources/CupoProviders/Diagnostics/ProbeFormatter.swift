@@ -27,14 +27,7 @@ enum ProbeFormatter {
 
     /// The name of a `ProviderError` case, as the report shows it.
     static func errorCaseName(_ error: ProviderError) -> String {
-        switch error {
-        case .notInstalled: return "notInstalled"
-        case .needsAuthentication: return "needsAuthentication"
-        case .unavailable: return "unavailable"
-        case .rateLimited: return "rateLimited"
-        case .network: return "network"
-        case .invalidResponse: return "invalidResponse"
-        }
+        error.caseName
     }
 
     /// An ISO 8601 UTC time. The text report keeps whole seconds; the JSON keeps milliseconds.

@@ -86,6 +86,18 @@ public enum ProviderError: Error, Sendable, Equatable {
         case .notInstalled, .needsAuthentication, .unavailable, .invalidResponse: return false
         }
     }
+
+    /// The name of the case, without its associated value.
+    public var caseName: String {
+        switch self {
+        case .notInstalled: return "notInstalled"
+        case .needsAuthentication: return "needsAuthentication"
+        case .unavailable: return "unavailable"
+        case .rateLimited: return "rateLimited"
+        case .network: return "network"
+        case .invalidResponse: return "invalidResponse"
+        }
+    }
 }
 
 /// The outcome of the most recent refresh attempt for an account.
