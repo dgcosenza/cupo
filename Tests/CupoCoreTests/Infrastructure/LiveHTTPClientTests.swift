@@ -233,6 +233,52 @@ private final class StubURLProtocol: URLProtocol {
         #expect(StubRegistry.shared.requests(for: host).map(\.path) == ["/start"])
     }
 
+    /// A 302 to another host is still returned as is: the refusal is in the session delegate, so it applies across hosts and
+    /// the bearer token is never replayed to the second one.
+    @Test func aCrossHostRedirectIsReturnedAndNeverReceivesTheAuthorizationHeader() async throws {
+        let first = makeHost()
+        let second = makeHost()
+        let location = "https://\(second)/elsewhere"
+        StubRegistry.shared.register(host: first) { _ in
+            .respond(status: 302, headers: ["Location": location], body: Data())
+        }
+        StubRegistry.shared.register(host: second) { _ in
+            .respond(status: 200, headers: [:], body: Data("followed".utf8))
+        }
+        let response = try await makeClient().send(HTTPRequest(
+            url: URL(string: "https://\(first)/start")!,
+            headers: ["Authorization": "Bearer test-token"]
+        ))
+        #expect(response.status == 302)
+        #expect(response.headers["location"] == location)
+        let firstRequests = StubRegistry.shared.requests(for: first)
+        #expect(firstRequests.count == 1)
+        #expect(firstRequests.first?.headers["Authorization"] == "Bearer test-token")
+        let secondRequests = StubRegistry.shared.requests(for: second)
+        #expect(secondRequests.isEmpty)
+        #expect(secondRequests.allSatisfy { $0.headers["Authorization"] == nil })
+    }
+
+    /// A non-HTTPS address is refused before a request is made, and the refusal names neither the host nor the scheme.
+    @Test func nonHTTPSAddressesAreRefusedWithoutNamingTheAddress() async throws {
+        let host = makeHost()
+        StubRegistry.shared.register(host: host) { _ in .respond(status: 200, headers: [:], body: Data()) }
+        let addresses = [
+            URL(string: "http://\(host)/usage")!,
+            URL(string: "ftp://\(host)/usage")!,
+            URL(fileURLWithPath: "/tmp/usage"),
+        ]
+        for address in addresses {
+            let error = await thrownProviderError {
+                try await makeClient().send(HTTPRequest(url: address, headers: ["Authorization": "Bearer test-token"]))
+            }
+            #expect(error == .invalidResponse("Cupo only sends requests to HTTPS addresses."))
+            #expect(error?.message.contains(host) == false)
+            #expect(error?.message.contains("http") == false)
+        }
+        #expect(StubRegistry.shared.requests(for: host).isEmpty)
+    }
+
     @Test func offlineFailuresMapToTheOfflineSentence() async {
         await expectTransportFailure(.notConnectedToInternet, message: "You appear to be offline.")
         await expectTransportFailure(.dataNotAllowed, message: "You appear to be offline.")

@@ -40,6 +40,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Launch options `--show scan`, `--background` and `--motion on|off`. `--soak <seconds>` exists in debug builds only.
 - A local data folder, `~/Library/Application Support/Cupo` by default, with mode 0700 for the folder and 0600 for its files. A file that cannot be decoded is renamed, never deleted or overwritten.
 - CI, secret-scanning and release workflows in `.github/workflows/`, with `Scripts/lint.sh` and `Scripts/ci-local.sh` for the same checks before a push. The workflows are configured but have not run on GitHub yet.
+- A security audit in `docs/SECURITY-AUDIT.md`: the threat model, each control with the code and the test that proves it, and the risks that remain.
 
 ### Changed
 
@@ -62,6 +63,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - The source is checked against complete Swift concurrency diagnostics. The core and provider targets are clean, and the remaining interface warnings are recorded in `docs/CONCURRENCY.md` as the plan for a future Swift 6 language mode. Detection of DeepSeek and OpenRouter drops an unreachable keychain error path.
 - The interface is now clean under complete Swift concurrency checking: the Equatable view helpers and the formatter caches are main-actor isolated, so the last remaining strict-concurrency warnings are gone. Switching the Swift language mode to Swift 6 stays a separate change.
 - The API-key providers (OpenRouter, DeepSeek, Moonshot AI and SiliconFlow) now use one keychain service-name scheme, `Cupo <Display name> API key`, and one shared money formatter that puts the sign before the currency symbol (for example `-$5.00`).
+- Security hardening: HTTP requests now require HTTPS; credential-shaped values are masked in provider errors, Copy Diagnostics and `cupo-probe` reports; documents, the temporary files of atomic writes and exported files are owner-only; and helper tools receive only an allow-list of environment variables.
 
 ### Removed
 

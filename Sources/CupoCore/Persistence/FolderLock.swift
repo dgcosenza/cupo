@@ -4,6 +4,7 @@ import Foundation
 ///
 /// Two running copies of Cupo must not share one folder: each would rewrite whole documents from its own memory.
 /// The operating system drops the lock when the process exits, so a crashed copy never leaves it behind.
+/// Invariant: `descriptor` and `path` are immutable after initialization, so there is no mutable state to guard.
 final class FolderLock: @unchecked Sendable {
     /// The result of an attempt to take the lock.
     enum Outcome {

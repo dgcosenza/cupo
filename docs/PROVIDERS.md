@@ -646,7 +646,7 @@ An exemption applies to the whole protected folder, not only to the path that ne
 
 **Fallbacks.** When the sandbox launcher is missing or is not an executable file, the command runs unconfined, and Cupo logs that once in the `process` category, without the profile, a path or an argument. When the executable is not an executable file, or no protected folder is left, the command is returned unchanged: a missing tool still fails to start as it did before.
 
-**The working directory and environment.** Every child starts in the directory `/`, whatever folder Cupo was started from. Its environment has `PWD=/` and no `OLDPWD`, no `CODEX_HOME` inherited from Cupo, `NO_COLOR=1` and `TERM=dumb`, and a `PATH` made of the tool folders listed in `ARCHITECTURE.md` followed by the app’s own `PATH`.
+**The working directory and environment.** Every child starts in the directory `/`, whatever folder Cupo was started from. Its environment is an allow-list: `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `LANG`, `LC_ALL` and `PATH`, each only when set in the app’s own environment. All other variables are dropped, including `CODEX_HOME`, `OLDPWD`, `BASH_ENV`, `NODE_OPTIONS` and `DYLD_INSERT_LIBRARIES`. It also has `PWD=/`, `NO_COLOR=1` and `TERM=dumb`, and a `PATH` made of the tool folders listed in `ARCHITECTURE.md` followed by the app’s own `PATH`.
 
 **Timeouts.** A tool that does not finish within its limit is terminated with its whole process group: a termination signal first, and a kill after two seconds to any member still running. Errors name the original tool, never the launcher.
 

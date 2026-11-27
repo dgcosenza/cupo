@@ -3,8 +3,8 @@ import CupoCore
 
 /// Renders probe results as the text report or as one JSON array.
 ///
-/// Every function here is pure: it reads no system state and prints nothing. The probe handles only
-/// `ProviderReading` values and `ProviderError` messages, so no token can reach the output.
+/// Every function here is pure: it reads no system state and prints nothing. The whole report is filtered before it is
+/// returned, so a credential-shaped value in an error message, a label, a fact or a note cannot reach the terminal.
 enum ProbeFormatter {
     /// The text report: one block per provider, blocks separated by a blank line. Empty when there are no entries.
     static func text(_ entries: [ProbeEntry], now: Date, showAccount: Bool) -> String {
@@ -12,7 +12,7 @@ enum ProbeFormatter {
         let blocks = entries.map { entry in
             textLines(for: entry, now: now, showAccount: showAccount).joined(separator: "\n")
         }
-        return blocks.joined(separator: "\n\n") + "\n"
+        return SecretRedactor.redact(blocks.joined(separator: "\n\n") + "\n")
     }
 
     /// The JSON report: one array with one object per provider. `accountLabel` is present only with `showAccount`.
@@ -22,7 +22,7 @@ enum ProbeFormatter {
         // serialization cannot fail; the fallback only keeps the output a valid JSON array.
         let data = (try? JSONSerialization.data(withJSONObject: objects, options: [.prettyPrinted, .sortedKeys]))
             ?? Data("[]".utf8)
-        return String(decoding: data, as: UTF8.self) + "\n"
+        return SecretRedactor.redact(String(decoding: data, as: UTF8.self) + "\n")
     }
 
     /// The name of a `ProviderError` case, as the report shows it.

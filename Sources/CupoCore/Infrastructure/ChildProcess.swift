@@ -13,7 +13,7 @@ struct ChildResult: Sendable {
 /// The exit is observed without reaping: the child stays a zombie, which keeps its id and its group reserved,
 /// until `reap` collects the status. The group is therefore never signalled after its id could be reused.
 /// The parent closes its copies of the child’s pipe ends as soon as the child has been spawned, otherwise end-of-file
-/// would never reach the readers.
+/// would never reach the readers. Invariant: the exit bookkeeping (`isReaped`, `isTerminating`, `exitStatus`, `exitObserver`) is guarded by `lock`; readers and writer guard their own state.
 final class ChildProcess: @unchecked Sendable {
     /// How long output may keep arriving after the child exited. Covers grandchildren that inherited the pipes.
     static let drainGrace: TimeInterval = 1
@@ -336,14 +336,21 @@ final class ChildProcess: @unchecked Sendable {
                          home: FileManager.default.homeDirectoryForCurrentUser)
     }
 
-    /// The environment of a child started from an app whose environment is `inherited`: the tool search path and plain output.
-    /// `CODEX_HOME` is dropped. The Codex CLI chooses its profile from it, so an inherited value would let the default
-    /// profile’s run answer for another profile. A second profile sets its own home on its command line. The children
-    /// start in `/`, so `PWD` is `/` and no `OLDPWD` is passed on: the inherited values would describe another directory.
+    /// The only variables inherited from the app are these. Everything else in the app’s environment is dropped: a token
+    /// that happens to be exported in the parent, or a loader hook such as `DYLD_INSERT_LIBRARIES`, must never reach a
+    /// helper. `CODEX_HOME` is deliberately absent: the Codex CLI chooses its profile from it, so an inherited value would
+    /// let the default profile’s run answer for another profile. A second profile sets its own home on its command line.
+    private static let allowedInheritedVariables: Set<String> = [
+        "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "PATH",
+    ]
+
+    /// The environment of a child started from an app whose environment is `inherited`: only the allow-list above, the
+    /// rebuilt tool search path and plain output. Children start in `/`, so `PWD` is `/` and no `OLDPWD` is passed on.
     static func childEnvironment(inheriting inherited: [String: String], home: URL) -> [String: String] {
-        var environment = inherited
-        environment.removeValue(forKey: "CODEX_HOME")
-        environment.removeValue(forKey: "OLDPWD")
+        var environment: [String: String] = [:]
+        for key in allowedInheritedVariables {
+            if let value = inherited[key] { environment[key] = value }
+        }
         environment["PWD"] = "/"
         environment["PATH"] = ToolSearchPath.childPATH(home: home, existing: inherited["PATH"])
         environment["NO_COLOR"] = "1"

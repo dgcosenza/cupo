@@ -5,6 +5,7 @@ import Foundation
 /// Up to `collectLimit` bytes are kept; anything beyond is read and discarded. The file
 /// descriptor is closed in the cancel handler, which runs after the last read, so a read
 /// can never race with the close. Calling `forceEnd` cancels the source.
+/// Invariant: `collected` is guarded by `lock` and the source's reads run on its one serial queue.
 final class PipeReader: @unchecked Sendable {
     private static let chunkSize = 64 * 1024
 

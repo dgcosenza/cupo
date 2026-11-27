@@ -46,6 +46,25 @@ import CupoCore
         #expect(value[1]["name"].stringValue == "Claude Code")
     }
 
+    /// The JSON report is filtered as a finished string, so a credential-shaped value in a provider-supplied label or
+    /// error sentence is masked without breaking the document.
+    @Test func credentialsInAReadingOrAnErrorAreMaskedInTheJSONReport() throws {
+        let key = "ya29.aaaaaaaaaaaaaaaaaaaa"
+        let reading = ProbeTestSupport.codexReading(label: key)
+        let json = ProbeFormatter.json([ProbeTestSupport.entry(.codex, reading: reading)], showAccount: true)
+        #expect(!json.contains(key))
+        let value = try JSONValue.parse(json)
+        #expect(value[0]["accountLabel"].stringValue == "[REDACTED]")
+
+        let errorJSON = ProbeFormatter.json(
+            [ProbeTestSupport.entry(.codex, error: .invalidResponse("Unreadable. \(key)"))],
+            showAccount: false
+        )
+        #expect(!errorJSON.contains(key))
+        let errorValue = try JSONValue.parse(errorJSON)
+        #expect(errorValue[0]["error"]["message"].stringValue == "Unreadable. [REDACTED]")
+    }
+
     @Test func noEntriesIsAnEmptyArray() throws {
         let value = try parsed([])
         #expect(value.arrayValue?.isEmpty == true)

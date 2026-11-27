@@ -24,8 +24,12 @@ public struct LiveHTTPClient: HTTPClient {
     }
 
     /// Returns the response for any HTTP status, including 3xx. Throws `ProviderError.network` for transport failures,
-    /// `ProviderError.invalidResponse` for a body over the size limit and `CancellationError` when the caller was cancelled.
+    /// `ProviderError.invalidResponse` for a non-HTTPS address or a body over the size limit and `CancellationError`
+    /// when the caller was cancelled. The address is never part of an error.
     public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        guard request.url.scheme?.lowercased() == "https" else {
+            throw ProviderError.invalidResponse(NetworkMessages.notHTTPS)
+        }
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method
         urlRequest.timeoutInterval = request.timeout
@@ -100,6 +104,8 @@ public enum NetworkMessages {
     public static var connectionFailed: String { String(localized: "The connection failed.") }
     static var notHTTP: String { String(localized: "The server sent a response that is not HTTP.") }
     static var tooLarge: String { String(localized: "The server sent more data than Cupo accepts.") }
+    /// A request that would send a bearer token without transport encryption.
+    static var notHTTPS: String { String(localized: "Cupo only sends requests to HTTPS addresses.") }
 }
 
 /// Owns the `URLSession` and invalidates it when the last copy of the client is released.

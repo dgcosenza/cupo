@@ -6,6 +6,7 @@ import CupoCore
 /// A lookup with an account matches only the item stored with that account. A lookup with `account == nil`
 /// matches the first item of the service, whatever its account. Every lookup is counted, including lookups
 /// that throw. A presence check is a lookup too; `secretReadCount` counts only the reads that return the secret.
+/// Invariant: `items`, `storedError` and both counters are accessed only under `lock`.
 public final class FakeKeychain: KeychainPresenceChecking, @unchecked Sendable {
     private struct Item {
         let service: String

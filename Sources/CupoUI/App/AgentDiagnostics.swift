@@ -35,7 +35,9 @@ enum AgentDiagnostics {
         }
         lines.append("")
         lines.append("No sign-in token, account label or note is included.")
-        return lines.joined(separator: "\n") + "\n"
+        // A last pass over the whole report: an agent name or a status sentence supplied by a provider could still carry
+        // a credential-shaped value, and this text is made to be pasted into an issue.
+        return SecretRedactor.redact(lines.joined(separator: "\n") + "\n")
     }
 
     /// The app’s own version line: "1.0.0 (12)" for a bundle, or "Development build" for a bare executable.

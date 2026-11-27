@@ -2,7 +2,7 @@ import Foundation
 
 /// A value that is set once and can be awaited by any number of tasks. Only the first `resolve` has an effect.
 ///
-/// The state is guarded by `lock`. Continuations are resumed outside the lock.
+/// Invariant: `state` is accessed only under `lock`; continuations are resumed after it is released.
 final class CompletionGate<Value: Sendable>: @unchecked Sendable {
     private enum State {
         case pending([CheckedContinuation<Value, Never>])

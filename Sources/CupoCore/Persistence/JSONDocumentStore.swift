@@ -92,17 +92,14 @@ struct JSONDocumentStore: Sendable {
         try writeBytes(data, to: url)
     }
 
-    /// Atomically replaces the file at `url` with `data`, creating its folder when needed. The file is owner-only.
+    /// Atomically replaces the file at `url` with `data`, creating its folder when needed. The temporary file and the
+    /// finished document are both owner-only.
     func writeBytes(_ data: Data, to url: URL) throws {
         let name = url.lastPathComponent
         guard mayChangeFiles else { throw PersistenceError.protectedFolder }
         try ensureDirectory(url.deletingLastPathComponent())
         do {
-            try data.write(to: url, options: .atomic)
-            // An atomic write creates the replacement with the default mode, so the owner-only
-            // mode is applied once the new file is in place.
-            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: 0o600)],
-                                                  ofItemAtPath: url.path)
+            try SecureFileWrite.write(data, to: url)
         } catch {
             Self.logger.error("Could not write \(name, privacy: .public): \(error.localizedDescription, privacy: .private)")
             throw PersistenceError.unwritable(name)

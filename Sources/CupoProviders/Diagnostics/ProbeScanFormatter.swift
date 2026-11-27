@@ -22,7 +22,7 @@ enum ProbeScanFormatter {
             block(name: template.name, identifier: template.id, detection: template.detection)
         }
         let handBody = byHand.isEmpty ? noTemplateLine : byHand.joined(separator: "\n\n")
-        return [
+        let text = [
             automaticHeading,
             "",
             automatic.joined(separator: "\n\n"),
@@ -31,6 +31,8 @@ enum ProbeScanFormatter {
             "",
             handBody,
         ].joined(separator: "\n") + "\n"
+        // A detection sentence is supplied by a provider, so the finished report gets the same final filter as the probe.
+        return SecretRedactor.redact(text)
     }
 
     /// The JSON report: one object with the two groups, `readAutomatically` and `trackedByHand`, each an array of objects.
@@ -43,7 +45,7 @@ enum ProbeScanFormatter {
         // Every value is a string, a boolean or null, so serialization cannot fail; the fallback keeps the output a valid JSON object.
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]))
             ?? Data("{}".utf8)
-        return String(decoding: data, as: UTF8.self) + "\n"
+        return SecretRedactor.redact(String(decoding: data, as: UTF8.self) + "\n")
     }
 
     /// One block of the text report: the name with its identifier, then whether it was detected and why.
