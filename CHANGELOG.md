@@ -38,6 +38,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Thirty provider definitions in `providers/definitions/`, each with conformance cases and the status `experimental`. Nine are read by the app as experimental declarative providers; the remaining definitions have conformance cases but no app provider reads them yet.
 - An About line that says Cupo is open source, released under the MIT License, and two optional links, "Source Code" and "Support Development", which appear once their addresses are set.
 - Launch options `--show scan`, `--background` and `--motion on|off`. `--soak <seconds>` exists in debug builds only.
+- Observability: `CupoLog` facade over `os.Logger` with categories `refresh`, `provider`, `storage`, `ui` and `process`, plus `OSSignposter` intervals around a refresh pass and each provider read. `ProviderError.caseName` exposes the case name without its message.
 - A local data folder, `~/Library/Application Support/Cupo` by default, with mode 0700 for the folder and 0600 for its files. A file that cannot be decoded is renamed, never deleted or overwritten.
 - CI, secret-scanning and release workflows in `.github/workflows/`, with `Scripts/lint.sh` and `Scripts/ci-local.sh` for the same checks before a push. The workflows are configured but have not run on GitHub yet.
 - A security audit in `docs/SECURITY-AUDIT.md`: the threat model, each control with the code and the test that proves it, and the risks that remain.
