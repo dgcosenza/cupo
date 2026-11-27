@@ -24,18 +24,15 @@ enum OpenRouterKey {
 
     /// Offline check: a keychain item (or an OpenCode key source) holds a key.
     static func detect(in environment: ProviderEnvironment) async -> DetectionResult {
-        do {
-            let present: Bool
-            if let presence = environment.keychain as? any KeychainPresenceChecking {
-                present = (try? await presence.hasGenericPassword(service: defaultService, account: nil)) ?? false
-            } else {
-                present = (try? await environment.keychain.genericPassword(service: defaultService, account: nil)) != nil
-            }
-            if present {
-                return .found(OpenRouterMessage.detected)
-            }
-        } catch {
-            // A keychain that cannot answer counts as not found.
+        // A keychain that cannot answer counts as not found; `try?` maps its error to a negative check.
+        let present: Bool
+        if let presence = environment.keychain as? any KeychainPresenceChecking {
+            present = (try? await presence.hasGenericPassword(service: defaultService, account: nil)) ?? false
+        } else {
+            present = (try? await environment.keychain.genericPassword(service: defaultService, account: nil)) != nil
+        }
+        if present {
+            return .found(OpenRouterMessage.detected)
         }
         if environment.files.fileExists(at: OpenCodePaths.defaultKeysFile(in: environment)) ||
            environment.files.fileExists(at: OpenCodePaths.authFile(in: environment)) {

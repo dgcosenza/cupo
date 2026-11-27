@@ -16,17 +16,14 @@ enum DeepSeekKey {
     }
 
     static func detect(in environment: ProviderEnvironment) async -> DetectionResult {
-        do {
-            let present: Bool
-            if let presence = environment.keychain as? any KeychainPresenceChecking {
-                present = (try? await presence.hasGenericPassword(service: defaultService, account: nil)) ?? false
-            } else {
-                present = (try? await environment.keychain.genericPassword(service: defaultService, account: nil)) != nil
-            }
-            if present {
-                return .found(DeepSeekMessage.detected)
-            }
-        } catch {
+        let present: Bool
+        if let presence = environment.keychain as? any KeychainPresenceChecking {
+            present = (try? await presence.hasGenericPassword(service: defaultService, account: nil)) ?? false
+        } else {
+            present = (try? await environment.keychain.genericPassword(service: defaultService, account: nil)) != nil
+        }
+        if present {
+            return .found(DeepSeekMessage.detected)
         }
         return .notFound(DeepSeekMessage.notInstalled)
     }
