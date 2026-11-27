@@ -83,6 +83,19 @@ import CupoTestSupport
         #expect(output.stderr.isEmpty)
     }
 
+    /// `posix_spawn` receives an argv array: shell metacharacters in an argument are printed literally and no command is
+    /// interpreted. The helper never starts a shell to run the tool’s arguments.
+    @Test func argumentsArePassedAsAnArrayWithoutAShell() async throws {
+        let scratch = try makeScratchDirectory()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let marker = scratch.appendingPathComponent("must-not-be-created")
+        let argument = "literal; $(touch \(marker.path)) && echo injected"
+        let output = try await runner.run(executable: echo, arguments: [argument], stdin: nil, timeout: 10)
+        #expect(output.exitCode == 0)
+        #expect(output.stdoutString == argument + "\n")
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+    }
+
     @Test func nonZeroExitIsReturnedNotThrown() async throws {
         let output = try await runner.run(executable: shell, arguments: ["-c", "echo failed >&2; exit 3"], stdin: nil, timeout: 10)
         #expect(output.exitCode == 3)

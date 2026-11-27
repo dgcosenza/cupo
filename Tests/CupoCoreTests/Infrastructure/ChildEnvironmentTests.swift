@@ -41,4 +41,30 @@ import Testing
         #expect(environment["PWD"] == "/")
         #expect(environment["OLDPWD"] == nil)
     }
+
+    /// An allow-list, not a block-list: an exported secret or a loader hook reaches no helper, whatever its name.
+    @Test func onlyAllowListedVariablesArePassedToChildren() {
+        let inherited = [
+            "HOME": "/Users/tester",
+            "PATH": "/usr/bin:/bin",
+            "LANG": "en_US.UTF-8",
+            "OPENAI_API_KEY": "fake-key",
+            "GH_TOKEN": "fake-token",
+            "ANTHROPIC_API_KEY": "fake-key",
+            "DYLD_INSERT_LIBRARIES": "/tmp/fake.dylib",
+            "BASH_ENV": "/tmp/fake.sh",
+            "NODE_OPTIONS": "--require /tmp/fake.js",
+            "CODEX_HOME": "/Users/tester/second-codex",
+            "OLDPWD": "/Users/tester/Downloads",
+        ]
+        let environment = ChildProcess.childEnvironment(inheriting: inherited, home: home)
+        let expected = Set(["HOME", "PATH", "LANG", "PWD", "NO_COLOR", "TERM"])
+        #expect(Set(environment.keys) == expected)
+        for key in ["OPENAI_API_KEY", "GH_TOKEN", "ANTHROPIC_API_KEY", "DYLD_INSERT_LIBRARIES",
+                    "BASH_ENV", "NODE_OPTIONS", "CODEX_HOME", "OLDPWD"] {
+            #expect(environment[key] == nil)
+        }
+        #expect(environment["HOME"] == "/Users/tester")
+        #expect(environment["PWD"] == "/")
+    }
 }
