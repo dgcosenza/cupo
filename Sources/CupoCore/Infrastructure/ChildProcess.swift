@@ -341,15 +341,42 @@ final class ChildProcess: @unchecked Sendable {
     /// helper. `CODEX_HOME` is deliberately absent: the Codex CLI chooses its profile from it, so an inherited value would
     /// let the default profile’s run answer for another profile. A second profile sets its own home on its command line.
     private static let allowedInheritedVariables: Set<String> = [
-        "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "PATH",
+        "HOME",            // The user's home directory, used by many CLIs for default config locations.
+        "USER",            // The current user name, used by some tools for identity and cache paths.
+        "LOGNAME",         // The login name, equivalent to USER on macOS.
+        "SHELL",           // The user's shell, consulted by some CLIs when spawning subprocesses.
+        "TMPDIR",          // The temporary directory, required for safe temp file creation.
+        "LANG",            // The default locale, used for message and character encoding.
+        "LC_ALL",          // The locale override, takes precedence over other LC_* and LANG.
+        "PATH",            // The executable search path, rebuilt below with ToolSearchPath.
+        "HTTP_PROXY",      // Uppercase HTTP proxy for CLIs that honour it.
+        "http_proxy",      // Lowercase HTTP proxy for CLIs that honour it.
+        "HTTPS_PROXY",     // Uppercase HTTPS proxy for CLIs that honour it.
+        "https_proxy",     // Lowercase HTTPS proxy for CLIs that honour it.
+        "NO_PROXY",        // Uppercase proxy bypass list.
+        "no_proxy",        // Lowercase proxy bypass list.
+        "ALL_PROXY",       // Uppercase fallback proxy for all protocols.
+        "all_proxy",       // Lowercase fallback proxy for all protocols.
+        "SSL_CERT_FILE",   // Custom CA bundle file for TLS verification.
+        "SSL_CERT_DIR",    // Custom CA certificate directory for TLS verification.
+        "NODE_EXTRA_CA_CERTS", // Extra CA certificates for Node-based CLIs.
+        "XDG_CONFIG_HOME", // XDG config base directory used by CLIs that follow XDG conventions.
+        "XDG_DATA_HOME",   // XDG data base directory.
+        "XDG_CACHE_HOME",  // XDG cache base directory.
+        "XDG_STATE_HOME",  // XDG state base directory.
+        "CLAUDE_CONFIG_DIR", // Claude CLI config directory override.
     ]
 
-    /// The environment of a child started from an app whose environment is `inherited`: only the allow-list above, the
-    /// rebuilt tool search path and plain output. Children start in `/`, so `PWD` is `/` and no `OLDPWD` is passed on.
+    /// The environment of a child started from an app whose environment is `inherited`: only the allow-list above, LC_*
+    /// locale variables, the rebuilt tool search path and plain output. `TERM` is not inherited (NO_COLOR stays forced).
+    /// Children start in `/`, so `PWD` is `/` and no `OLDPWD` is passed on.
     static func childEnvironment(inheriting inherited: [String: String], home: URL) -> [String: String] {
         var environment: [String: String] = [:]
         for key in allowedInheritedVariables {
             if let value = inherited[key] { environment[key] = value }
+        }
+        for (key, value) in inherited where key.hasPrefix("LC_") {
+            environment[key] = value
         }
         environment["PWD"] = "/"
         environment["PATH"] = ToolSearchPath.childPATH(home: home, existing: inherited["PATH"])

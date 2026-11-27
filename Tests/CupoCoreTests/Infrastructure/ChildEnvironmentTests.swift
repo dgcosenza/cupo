@@ -67,4 +67,86 @@ import Testing
         #expect(environment["HOME"] == "/Users/tester")
         #expect(environment["PWD"] == "/")
     }
+
+    @Test func proxyAndTLSVariablesArePassedThrough() {
+        let inherited = [
+            "HTTP_PROXY": "http://proxy.example:8080",
+            "HTTPS_PROXY": "http://proxy.example:8443",
+            "NO_PROXY": "localhost,127.0.0.1",
+            "ALL_PROXY": "socks5://proxy.example:1080",
+            "http_proxy": "http://lower.example:8080",
+            "https_proxy": "http://lower.example:8443",
+            "no_proxy": "localhost",
+            "all_proxy": "socks5://lower.example:1080",
+            "SSL_CERT_FILE": "/etc/ssl/cert.pem",
+            "SSL_CERT_DIR": "/etc/ssl/certs",
+            "NODE_EXTRA_CA_CERTS": "/etc/ssl/node-ca.pem",
+        ]
+        let environment = ChildProcess.childEnvironment(inheriting: inherited, home: home)
+        for (key, value) in inherited {
+            #expect(environment[key] == value)
+        }
+    }
+
+    @Test func xdgAndClaudeConfigVariablesArePassedThrough() {
+        let inherited = [
+            "XDG_CONFIG_HOME": "/Users/tester/.config",
+            "XDG_DATA_HOME": "/Users/tester/.local/share",
+            "XDG_CACHE_HOME": "/Users/tester/.cache",
+            "XDG_STATE_HOME": "/Users/tester/.local/state",
+            "CLAUDE_CONFIG_DIR": "/Users/tester/.claude-config",
+        ]
+        let environment = ChildProcess.childEnvironment(inheriting: inherited, home: home)
+        for (key, value) in inherited {
+            #expect(environment[key] == value)
+        }
+    }
+
+    @Test func localeVariablesArePassedThroughButTERMIsNotInherited() {
+        let inherited = [
+            "LANG": "en_US.UTF-8",
+            "LC_ALL": "en_US.UTF-8",
+            "LC_CTYPE": "en_US.UTF-8",
+            "LC_MESSAGES": "C",
+            "LC_NUMERIC": "en_US.UTF-8",
+            "TERM": "xterm-256color",
+        ]
+        let environment = ChildProcess.childEnvironment(inheriting: inherited, home: home)
+        #expect(environment["LANG"] == "en_US.UTF-8")
+        #expect(environment["LC_ALL"] == "en_US.UTF-8")
+        #expect(environment["LC_CTYPE"] == "en_US.UTF-8")
+        #expect(environment["LC_MESSAGES"] == "C")
+        #expect(environment["LC_NUMERIC"] == "en_US.UTF-8")
+        #expect(environment["TERM"] == "dumb")
+        #expect(environment["NO_COLOR"] == "1")
+    }
+
+    @Test func secretsAndDynamicLoaderVariablesStayExcluded() {
+        let inherited = [
+            "HOME": "/Users/tester",
+            "PATH": "/usr/bin:/bin",
+            "CODEX_HOME": "/Users/tester/.codex-alt",
+            "DYLD_INSERT_LIBRARIES": "/tmp/inject.dylib",
+            "DYLD_LIBRARY_PATH": "/tmp/lib",
+            "DYLD_FRAMEWORK_PATH": "/tmp/frameworks",
+            "OPENAI_API_KEY": "fake-key",
+            "ANTHROPIC_API_KEY": "fake-key",
+            "GITHUB_TOKEN": "fake-token",
+            "MY_SERVICE_TOKEN": "fake-token",
+            "AWS_SECRET_ACCESS_KEY": "fake-secret",
+            "DATABASE_PASSWORD_KEY": "fake-key",
+            "SOME_SECRET": "fake-secret",
+        ]
+        let environment = ChildProcess.childEnvironment(inheriting: inherited, home: home)
+        let excluded = [
+            "CODEX_HOME", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH",
+            "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "MY_SERVICE_TOKEN",
+            "AWS_SECRET_ACCESS_KEY", "DATABASE_PASSWORD_KEY", "SOME_SECRET",
+        ]
+        for key in excluded {
+            #expect(environment[key] == nil)
+        }
+        #expect(environment["NO_COLOR"] == "1")
+        #expect(environment["TERM"] == "dumb")
+    }
 }
