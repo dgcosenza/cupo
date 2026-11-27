@@ -440,7 +440,7 @@ Both providers are experimental: their endpoints are undocumented and the mappin
 
 **Windows.** None.
 
-**Facts.** One set per entry of `balance_infos` that has a non-blank `currency`: "Balance" from `total_balance`, "Topped up" from `topped_up_balance` and "Granted, not expired" from `granted_balance`, each formatted in the entry’s currency. A missing figure is left out. An empty `balance_infos` array, or entries with no readable figure, yields no facts and the reading is still returned. Amounts are never negative.
+**Facts.** One set per entry of `balance_infos` that has a non-blank `currency`: "Balance" from `total_balance`, "Topped up" from `topped_up_balance` and "Granted, not expired" from `granted_balance`, each formatted in the entry’s currency. A missing figure is left out. When no figure is produced (an empty `balance_infos` array, or entries with no readable figure), one fact "Balance" reads "No balance reported" and the reading is still returned. Amounts may be negative, and are shown as such.
 
 **detect**: found when a key exists in the keychain.
 

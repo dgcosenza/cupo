@@ -74,6 +74,10 @@ enum DeepSeekRequest {
             }
         }
 
+        if facts.isEmpty {
+            facts.append(UsageFact(label: String(localized: "Balance"), value: String(localized: "No balance reported")))
+        }
+
         return ProviderReading(
             windows: [],
             planName: nil,
@@ -97,7 +101,7 @@ enum DeepSeekFormat {
     }
 
     static func money(_ amount: Double, currency: String) -> String {
-        let value = amount.isFinite ? max(0, amount) : 0
+        let value = amount.isFinite ? amount : 0
         let symbol = symbol(for: currency)
         return symbol + String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value)
     }
