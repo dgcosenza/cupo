@@ -33,7 +33,7 @@ enum MoneyFormat {
     private static func money(_ amount: Double, symbol: String?) -> String {
         let value = amount.isFinite ? amount : 0
         let formatted = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), abs(value))
-        let sign = value < 0 ? "-" : ""
+        let sign = value < 0 && formatted != "0.00" ? "-" : ""
         if let symbol {
             return sign + symbol + formatted
         }

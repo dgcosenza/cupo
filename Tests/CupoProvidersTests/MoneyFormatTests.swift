@@ -48,4 +48,19 @@ import Testing
         #expect(MoneyFormat.amount(Double.infinity) == "0.00")
         #expect(MoneyFormat.amount(999999999999.99) == "999999999999.99")
     }
+
+    @Test func smallNegativeRoundsToZeroWithoutSign() {
+        #expect(MoneyFormat.dollars(-0.004) == "$0.00")
+        #expect(MoneyFormat.dollars(-0.0049) == "$0.00")
+        #expect(MoneyFormat.dollars(0.004) == "$0.00")
+        #expect(MoneyFormat.amount(-0.004) == "0.00")
+        #expect(MoneyFormat.money(-0.004, currency: "USD") == "$0.00")
+        #expect(MoneyFormat.money(-0.004, currency: "EUR") == "€0.00")
+        #expect(MoneyFormat.money(-0.004, currency: "XYZ") == "XYZ 0.00")
+    }
+
+    @Test func negativeAtHalfCentRoundingBoundaryKeepsSign() {
+        #expect(MoneyFormat.dollars(-0.006) == "-$0.01")
+        #expect(MoneyFormat.amount(-0.006) == "-0.01")
+    }
 }
