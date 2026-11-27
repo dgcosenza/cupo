@@ -172,7 +172,9 @@ extension AppModel {
     /// it waits for a read slot like any other. A refresh already running is not restarted. Its outcome is discarded when the
     /// configuration changed meanwhile, and the next pass retries.
     func scheduleEditRefresh(for id: UUID) {
-        editRefreshTasks[id] = Task { await self.refresh(id: id, userInitiated: false) }
+        editRefreshTasks[id] = Task { [weak self] in
+            await self?.refresh(id: id, userInitiated: false)
+        }
     }
 
     /// The accounts with `sortIndex` set to each position. The order of `list` is kept.

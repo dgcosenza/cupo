@@ -205,8 +205,9 @@ enum DeepInfraInterpreter {
         return number.isFinite ? number : nil
     }
 
-    static func renderNumber(_ value: Double) -> String? {
-        guard value.isFinite else { return nil }
+    /// The shared decimal formatter of the interpreter’s renderings. Its settings never change, and every reading renders
+    /// a number on every fetch, so one formatter is made and reused instead of a new one per value.
+    private static let numberFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.numberStyle = .decimal
@@ -217,7 +218,12 @@ enum DeepInfraInterpreter {
         formatter.maximumFractionDigits = 2
         formatter.maximumIntegerDigits = 340
         formatter.roundingMode = .halfEven
-        return formatter.string(from: NSNumber(value: value))
+        return formatter
+    }()
+
+    static func renderNumber(_ value: Double) -> String? {
+        guard value.isFinite else { return nil }
+        return numberFormatter.string(from: NSNumber(value: value))
     }
 
     private static func value(at path: String, in root: JSONValue) -> JSONValue? {
