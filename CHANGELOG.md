@@ -10,6 +10,8 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 
 - Discovery that asks before it adds anything. On first launch the welcome sheet lists the agents found on this Mac, in two groups, "Read automatically" and "Tracked by hand", and the user chooses which ones to track. After an update, "New Agents Found" asks once about the agents that were not offered before. "Scan for Agents…" in the File menu, and "Scan This Mac" in Add Agent, list the agents that have no account yet.
 - GitHub Copilot, read automatically through the GitHub CLI (`gh`): the monthly allowances for premium requests, chat messages and completions that the plan limits.
+- OpenRouter, read automatically from an API key in the macOS keychain: the key’s spending limit as a window and the account’s credit as a fact.
+- DeepSeek, read automatically from an API key in the macOS keychain: the account balance as facts.
 - Eight agent templates that are tracked by hand: Cursor, Windsurf, ChatGPT, Qwen Code, Perplexity, Kiro, Augment Code and Factory Droid. Add Agent has a search field and the groups "Read automatically", "Tracked by hand" and "Custom Agent".
 - Monthly windows that reset on the same day each month, or every 30 days.
 - A "Tokens on this Mac" block in the window detail, with the input, output, written to cache and re-read from cache counts.

@@ -15,6 +15,8 @@ public enum LiveProviders {
             GrokBotProvider(),
             OpenCodeProvider(),
             GitHubCopilotProvider(),
+            OpenRouterProvider(),
+            DeepSeekProvider(),
             ManualProvider(),
         ])
     }
