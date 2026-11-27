@@ -1,0 +1,53 @@
+# Secret and source checks for Cupo. Configured but never run on GitHub yet.
+#
+# Scripts/lint.sh holds the source checks so that contributors can run exactly
+# the same rules locally with Scripts/ci-local.sh.
+
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-checks:
+    name: Repository lint
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Run Scripts/lint.sh
+        run: bash Scripts/lint.sh
+
+  gitleaks:
+    name: Secret scan
+    # UNVERIFIED: the gitleaks action documents ubuntu-latest as its runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan for secrets
+        # UNVERIFIED: SHA not confirmed from an official tag; pin before the first push.
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # UNVERIFIED: an organization may need GITLEAKS_LICENSE; a personal
+          # repository does not. No license value is stored in this file.
