@@ -64,6 +64,8 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - The interface is now clean under complete Swift concurrency checking: the Equatable view helpers and the formatter caches are main-actor isolated, so the last remaining strict-concurrency warnings are gone. Switching the Swift language mode to Swift 6 stays a separate change.
 - The API-key providers (OpenRouter, DeepSeek, Moonshot AI and SiliconFlow) now use one keychain service-name scheme, `Cupo <Display name> API key`, and one shared money formatter that puts the sign before the currency symbol (for example `-$5.00`).
 - Security hardening: HTTP requests now require HTTPS; credential-shaped values are masked in provider errors, Copy Diagnostics and `cupo-probe` reports; documents, the temporary files of atomic writes and exported files are owner-only; and helper tools receive only an allow-list of environment variables.
+- Declarative providers: definition parsing rejects `{{secret}}` outside header values; setting values are percent-encoded and the resolved host must match the template host; self-hosted base URLs require HTTPS and reject user info, query and fragment; redirects are not followed; and helper CLIs receive proxy, TLS CA and XDG environment variables while secrets and dynamic-loader variables stay excluded.
+- Money amounts that round to zero now render as `$0.00` instead of `-$0.00`.
 
 ### Removed
 
