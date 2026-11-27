@@ -5,7 +5,7 @@ import CupoCore
 public enum LiveProviders {
     /// A registry containing every built-in provider.
     public static func registry() -> ProviderRegistry {
-        ProviderRegistry([
+        var providers: [any UsageProvider] = [
             ClaudeCodeProvider(),
             CodexProvider(),
             AntigravityProvider(),
@@ -19,8 +19,10 @@ public enum LiveProviders {
             DeepSeekProvider(),
             MoonshotProvider(),
             SiliconFlowProvider(),
-            ManualProvider(),
-        ])
+        ]
+        providers.append(contentsOf: DeclarativeProvider.shippedProvidersSafe())
+        providers.append(ManualProvider())
+        return ProviderRegistry(providers)
     }
 
     /// The readers that count tokens in the session logs agents keep on this Mac.

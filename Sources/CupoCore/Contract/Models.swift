@@ -27,6 +27,24 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case moonshot
     /// SiliconFlow. Balance and account status are read from its documented API with a key kept in the macOS keychain.
     case siliconFlow
+    /// Synthetic. Subscription quota read from the documented API with a key kept in the macOS keychain.
+    case synthetic
+    /// DeepInfra. Balance facts read from the documented API with a key kept in the macOS keychain.
+    case deepInfra
+    /// StepFun. Account balance facts read from the documented API with a key kept in the macOS keychain.
+    case stepFun
+    /// Resemble AI. Wallet balance facts read from the documented API with a key kept in the macOS keychain.
+    case resembleAI
+    /// Vercel AI Gateway. Credit facts read from the documented API with a key kept in the macOS keychain.
+    case vercelAIGateway
+    /// Z.AI GLM Coding Plan. Five-hour token usage read from the documented API with a key kept in the macOS keychain.
+    case zai
+    /// Hyperbolic. Credit balance read from the documented API with a key kept in the macOS keychain.
+    case hyperbolic
+    /// xAI prepaid credit. Prepaid balance read from the management API with a key kept in the macOS keychain.
+    case xaiPrepaidBalance
+    /// Novita AI. Balance facts read from the documented API with a key kept in the macOS keychain.
+    case novita
     case manual
 
     public var id: String { rawValue }

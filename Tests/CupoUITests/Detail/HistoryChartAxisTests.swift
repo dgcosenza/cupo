@@ -3,6 +3,7 @@ import Testing
 import CupoCore
 @testable import CupoUI
 
+@MainActor
 @Suite("History chart axis")
 struct HistoryChartAxisTests {
     private let calendar = DetailTestSupport.calendar

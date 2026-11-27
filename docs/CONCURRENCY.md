@@ -26,16 +26,16 @@ Counts are source-location warnings per target and kind. "Other" is a non-concur
 | **Before** — Cupo, cupo-probe, CupoTestSupport, test targets | 0 | 0 | 0 | 0 | 0 | 0 |
 | **After** — CupoCore | 0 | 0 | 0 | 0 | 0 | 0 |
 | **After** — CupoProviders | 0 | 0 | 0 | 0 | 0 | 0 |
-| **After** — CupoUI | 0 | 0 | 2 | 0 | 5 | 0 |
+| **After** — CupoUI | 0 | 0 | 0 | 0 | 0 | 0 |
 | **After** — Cupo, cupo-probe, CupoTestSupport, test targets | 0 | 0 | 0 | 0 | 0 | 0 |
 
 The two "Other" warnings were unreachable `catch` blocks in `DeepSeekKey.detect` and `OpenRouterKey.detect`: every throwing call in those blocks already used `try?`, so the `catch` could never run. They were removed without changing behaviour.
 
-The four kinds the readiness pass looked for — `Sendable`, actor isolation, global mutable state and non-Sendable captures — have **no** occurrences in `CupoCore` or `CupoProviders` under complete checking. Those targets already keep shared mutable state in actors or behind locks, mark their value types `Sendable`, and isolate `AppModel` to the main actor. No file in either target needed a concurrency fix, and none used `nonisolated(unsafe)` or a new `@unchecked Sendable` to reach that state.
+The four kinds the readiness pass looked for — `Sendable`, actor isolation, global mutable state and non-Sendable captures — have **no** occurrences in `CupoCore` or `CupoProviders` under complete checking. Those targets already keep shared mutable state in actors or behind locks, mark their value types `Sendable`, and isolate `AppModel` to the main actor. No file in either target needed a concurrency fix, and none used `nonisolated(unsafe)` or a new `@unchecked Sendable` to reach that state. Lane C12 brought the same result to the interface: the two formatter caches and the five `Equatable` conformances were the only remaining occurrences, and after the fixes the **After** rows hold zero warnings for every target.
 
 ## Remaining warnings — migration plan to Swift 6 language mode
 
-All seven remaining concurrency diagnostics are in `CupoUI`. They are listed here by file so the Swift 6 migration is a bounded job; they were left untouched by this pass because its scope was `CupoCore` and `CupoProviders`, and because a UI-wide isolation change needs a visual verification pass of its own.
+The seven diagnostics that the interface pass left behind were all in `CupoUI`, and lane C12 fixed them: the five `Equatable` conformances were isolated to the main actor and the two formatter caches moved behind main-actor holders, each with the direction the migration plan called for. They had been left untouched by the earlier pass because its scope was `CupoCore` and `CupoProviders`, and because a UI-wide isolation change needed a visual verification pass of its own. The table below is the record of those seven and of the fixes that closed them.
 
 | File | Warning | Direction for the migration |
 | --- | --- | --- |
@@ -47,4 +47,6 @@ All seven remaining concurrency diagnostics are in `CupoUI`. They are listed her
 | `Sources/CupoUI/Dashboard/AgentCardSpeech.swift:18` | `ClockTimeText.formatters` is nonisolated global shared mutable state (`#MutableGlobalVariable`) | The dictionary is already guarded by a static `NSLock`. Move it behind an actor, or into a `@MainActor` holder if every call site is a view, instead of adding `@unchecked Sendable`. |
 | `Sources/CupoUI/Detail/HistoryChartAxis.swift:62` | `HistoryChartAxis.formatters` is nonisolated global shared mutable state (`#MutableGlobalVariable`) | Same as above; the cache is already lock-guarded. |
 
-No warnings remain outside `CupoUI`. A future switch to Swift 6 language mode should start with the five `Equatable` conformances (small, local changes), then the two formatter caches, and then re-run the measurement and the full suite before changing `swiftLanguageModes`.
+No warnings remain in any target, including `CupoUI` after the fixes above.
+
+The switch to the Swift 6 language mode is now a separate, single-line change that was **not** made in this lane: `swiftLanguageModes` in `Package.swift` goes from `[.v5]` to `[.v6]`. It stays deferred until that change is measured on its own and the full suite is re-run, and the migration order it would have followed — the five `Equatable` conformances first, then the two formatter caches — is done, so the switch has nothing left to fix first.
