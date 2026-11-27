@@ -53,6 +53,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - The app adds no agent by itself. Every agent that discovery finds is offered first.
 - Grok Build shows xAI’s official Grok mark — the G of the Grok icon, crossed by its long slash — drawn as a vector from the artwork grok.com publishes, in place of a generic symbol.
 - The Overview arranges the agent cards in a grid of even rows: every card of a row is as tall as the tallest card of that row, so the rows line up. The Antigravity card is the one exception: it is twice as tall as the others, so it spans two rows, and the cards beside it fill its height.
+- Performance: the history chart reuses one date formatter per axis pattern, clock format and time zone instead of building a new one per label, and the declarative interpreters reuse one number formatter instead of building a new one per value. Background refreshes and the launch load hold no strong reference to the model in the task that they keep.
 
 ### Removed
 
