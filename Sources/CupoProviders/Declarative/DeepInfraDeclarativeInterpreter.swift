@@ -135,7 +135,8 @@ enum DeepInfraInterpreter {
     static func read(
         definition: DeepInfraDefinition,
         secret: String,
-        using http: any HTTPClient
+        using http: any HTTPClient,
+        now: Date = Date()
     ) async throws -> DeepInfraReading {
         guard !secret.isEmpty else {
             throw ProviderError.needsAuthentication("Check the API key.")
@@ -162,8 +163,14 @@ enum DeepInfraInterpreter {
         switch response.status {
         case 401, 403:
             throw ProviderError.needsAuthentication("Check the API key.")
-        case 429:
-            throw ProviderError.rateLimited(retryAfter: response.retryAfter)
+        case 429, 503:
+            if let retryAfter = response.retryAfter(relativeTo: now) {
+                throw ProviderError.rateLimited(retryAfter: retryAfter)
+            }
+            if response.status == 429 {
+                throw ProviderError.rateLimited(retryAfter: nil)
+            }
+            throw ProviderError.network(NetworkMessages.connectionFailed)
         case 500..<600:
             throw ProviderError.network(NetworkMessages.connectionFailed)
         case 200:

@@ -59,8 +59,9 @@ enum SidebarIndicator: Equatable {
             return String(localized: "Needs sign-in")
         case .unavailable:
             return String(localized: "Unavailable")
-        case .failed:
-            return String(localized: "Could not update")
+        case .failed(let message):
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? String(localized: "Could not update") : trimmed
         }
     }
 }

@@ -100,12 +100,22 @@ import Testing
     let t0 = EngineFixtures.start
 
     @Test func backoffFollowsTheSchedule() {
-        #expect(RefreshPolicy.backoff(consecutiveFailures: 1) == 60)
-        #expect(RefreshPolicy.backoff(consecutiveFailures: 2) == 120)
-        #expect(RefreshPolicy.backoff(consecutiveFailures: 3) == 300)
-        #expect(RefreshPolicy.backoff(consecutiveFailures: 4) == 900)
-        #expect(RefreshPolicy.backoff(consecutiveFailures: 50) == 900)
-        #expect(RefreshPolicy.backoff(consecutiveFailures: 0) == 60)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 1, randomUnit: 1) == 60)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 2, randomUnit: 1) == 120)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 3, randomUnit: 1) == 240)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 4, randomUnit: 1) == 480)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 5, randomUnit: 1) == 960)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 6, randomUnit: 1) == 1800)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 50, randomUnit: 1) == 1800)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 0, randomUnit: 1) == 60)
+    }
+
+    @Test func backoffUsesFullJitterAndIsDeterministic() {
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 3, randomUnit: 0) == 0)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 3, randomUnit: 0.5) == 120)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 6, randomUnit: 0.25) == 450)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 2, randomUnit: 2) == 120)
+        #expect(RefreshPolicy.backoff(consecutiveFailures: 2, randomUnit: -1) == 0)
     }
 
     @Test func withoutAnAttemptTheRefreshIsDueNow() {
@@ -122,11 +132,11 @@ import Testing
 
     @Test func transientFailuresBackOff() {
         let first = RefreshPolicy.nextRefreshDate(lastAttempt: t0, interval: 300, consecutiveFailures: 1,
-                                                  lastError: .network("offline"), windows: [], now: t0)
+                                                  lastError: .network("offline"), windows: [], now: t0, randomUnit: 1)
         #expect(first == t0.addingTimeInterval(60))
         let third = RefreshPolicy.nextRefreshDate(lastAttempt: t0, interval: 300, consecutiveFailures: 3,
-                                                  lastError: .network("offline"), windows: [], now: t0)
-        #expect(third == t0.addingTimeInterval(300))
+                                                  lastError: .network("offline"), windows: [], now: t0, randomUnit: 1)
+        #expect(third == t0.addingTimeInterval(240))
     }
 
     @Test func rateLimitUsesTheLongerOfTheProviderHintAndTheBackOff() {
@@ -139,7 +149,7 @@ import Testing
         #expect(next(nil, failures: 1) == t0.addingTimeInterval(120))
         #expect(next(Double.infinity, failures: 1) == t0.addingTimeInterval(120))
         #expect(next(-5, failures: 1) == t0.addingTimeInterval(60))
-        #expect(next(30, failures: 4) == t0.addingTimeInterval(900))
+        #expect(next(30, failures: 4) == t0.addingTimeInterval(480))
     }
 
     @Test func blockedFailuresWaitTheLongerOfTheIntervalAndTheBlockedRetry() {

@@ -82,6 +82,12 @@ public final class AppModel {
     @ObservationIgnored var lastAttemptAt: [UUID: Date] = [:]
     @ObservationIgnored var consecutiveFailures: [UUID: Int] = [:]
     @ObservationIgnored var lastErrors: [UUID: ProviderError] = [:]
+    /// Stable jitter unit per account, applied to transient backoff so the schedule does not change between ticks.
+    @ObservationIgnored var backoffRandomUnit: [UUID: Double] = [:]
+    /// Per-account circuit breakers that skip provider reads while a provider keeps failing.
+    @ObservationIgnored var circuitBreakers: [UUID: CircuitBreaker] = [:]
+    /// Coalesces wake refreshes so a burst of wake notifications triggers one pass.
+    @ObservationIgnored var wakeRefreshInFlight = false
     /// Bumped whenever a field that changes what a refresh reads is edited.
     @ObservationIgnored var configRevisions: [UUID: Int] = [:]
     /// The token of the attempt that owns each account’s in-flight mark.

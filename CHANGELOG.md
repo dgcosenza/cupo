@@ -65,6 +65,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 
 ### Fixed
 
+- Refresh resilience: transient provider failures back off exponentially with full jitter (capped at 30 minutes), `Retry-After` is honoured from 429 and 503 responses including HTTP-date values, and a per-provider circuit breaker skips reads while a provider keeps failing without consuming read slots. Failed agent status shows the next attempt time. Wake refreshes are coalesced, and forecast/date math guards avoid division-by-zero and non-finite date arithmetic.
 - Restoring a backup is all-or-nothing: the new agents, settings and empty readings are written before the app changes, a failed write rolls the files back, and a run that could not read its current agents or settings refuses to restore instead of replacing what it never saw. Restoring keeps history only for an agent with the same identifier, provider, settings and manual windows, and clears the rest.
 - Changing an agent’s provider, settings or manual windows clears its old reading and history before the new refresh, so numbers from the old configuration never appear under the new one.
 - The token ledger still applies its retention to the in-memory copy when the saved ledger cannot be read, and a backlog belongs to the account that has it instead of to the whole ledger. A log truncated and regrown to the same length is counted again, and a provider’s Retry-After is a floor for the next attempt even when a window reset would pull it forward.

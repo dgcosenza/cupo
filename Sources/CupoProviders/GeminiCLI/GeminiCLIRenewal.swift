@@ -40,7 +40,7 @@ enum GeminiCLIRenewal {
             throw ProviderError.needsAuthentication(GeminiCLIMessage.signInExpired)
         }
         guard response.status == 200 else {
-            throw GeminiCLIRequests.failure(for: response)
+            throw GeminiCLIRequests.failure(for: response, now: environment.now())
         }
         guard let json = try? JSONValue.parse(response.body),
               let token = GeminiCLISession.nonBlankUntrimmed(json["access_token"].stringValue) else {

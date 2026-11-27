@@ -52,7 +52,8 @@ final class EngineHarness {
     let model: AppModel
 
     init(storage: any AppStorage, kinds: [ProviderKind] = [.codex],
-         detections: [ProviderKind: DetectionResult] = [:], tickInterval: TimeInterval = 3600) {
+         detections: [ProviderKind: DetectionResult] = [:], tickInterval: TimeInterval = 3600,
+         randomUnit: @escaping @Sendable () -> Double = { 1 }) {
         let clock = EngineClock(EngineFixtures.start)
         let script = EngineScript()
         let providers: [any UsageProvider] = kinds.map { kind in
@@ -62,6 +63,6 @@ final class EngineHarness {
         self.clock = clock
         self.script = script
         model = AppModel(registry: ProviderRegistry(providers), storage: storage,
-                         environment: engineEnvironment(clock: clock), tickInterval: tickInterval)
+                         environment: engineEnvironment(clock: clock, randomUnit: randomUnit), tickInterval: tickInterval)
     }
 }

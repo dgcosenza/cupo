@@ -63,6 +63,8 @@ extension AppModel {
         lastAttemptAt = [:]
         consecutiveFailures = [:]
         lastErrors = [:]
+        backoffRandomUnit = [:]
+        circuitBreakers = [:]
         configRevisions = [:]
         attemptTokens = [:]
 

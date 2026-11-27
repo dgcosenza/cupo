@@ -12,6 +12,8 @@ import CupoUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The wake observer, kept for the life of the app.
     @MainActor private static var wakeObserver: NSObjectProtocol?
+    /// The sleep observer, kept for the life of the app.
+    @MainActor private static var sleepObserver: NSObjectProtocol?
     /// The preview windows are kept here so that AppKit does not release them while they are open.
     @MainActor private static var previewWindows: [NSWindow] = []
     /// Keeps the Dock icon’s badge current. Kept for the life of the app, because the controller stops when it is released.
@@ -80,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         startDockBadge(model)
         observeWake(model)
+        observeSleep(model)
         openPreviewWindow(for: options.route, model: model, router: router, aiRewire: aiRewire)
         #if DEBUG
         if options.runsUISelfTest {
@@ -113,6 +116,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { _ in
             Task { @MainActor in
                 await model.handleWake()
+            }
+        }
+    }
+
+    /// Cancels in-flight refreshes before sleep so they do not resume stale after wake.
+    @MainActor
+    private static func observeSleep(_ model: AppModel) {
+        guard sleepObserver == nil else { return }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            Task { @MainActor in
+                model.handleSleep()
             }
         }
     }

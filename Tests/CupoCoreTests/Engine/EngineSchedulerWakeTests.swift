@@ -44,4 +44,26 @@ import Testing
         #expect(AppModel.schedulerTolerance(for: 60) == 20.0)
         #expect(AppModel.schedulerTolerance(for: 0) > 0.0)
     }
+
+    @Test func overlappingWakeRefreshesAreCoalescedIntoOnePass() async {
+        let account = EngineFixtures.account("Codex", id: EngineFixtures.codexID)
+        let harness = EngineHarness(storage: InMemoryAppStorage(accounts: [account]), kinds: [.codex])
+        await harness.model.loadSavedState()
+        await harness.script.queue([.reading(EngineFixtures.reading([EngineFixtures.window(used: 0.3)])),
+                                     .reading(EngineFixtures.reading([EngineFixtures.window(used: 0.4)]))],
+                                    for: account.id)
+        await harness.script.holdFetches(for: account.id)
+
+        let first = Task { await harness.model.handleWake() }
+        await harness.script.waitUntilHeld(1)
+        let second = Task { await harness.model.handleWake() }
+        await second.value
+        let callsDuring = await harness.script.callCount(for: account.id)
+        #expect(callsDuring == 1)
+
+        await harness.script.releaseHeldFetches()
+        await first.value
+        let callsAfter = await harness.script.callCount(for: account.id)
+        #expect(callsAfter == 1)
+    }
 }

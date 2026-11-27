@@ -46,11 +46,22 @@ public struct HTTPResponse: Sendable, Equatable {
 
     /// Seconds from a `Retry-After` header, when present and a sensible number.
     /// Non-finite, negative and absurdly long values (`inf`, `nan`, more than a week) are ignored.
+    /// Parses delta-seconds only; use `retryAfter(relativeTo:)` to also honour an HTTP-date value.
     public var retryAfter: TimeInterval? {
-        guard let raw = headers["retry-after"], let seconds = TimeInterval(raw.trimmingCharacters(in: .whitespaces)) else {
-            return nil
+        guard let raw = headers["retry-after"] else { return nil }
+        return HTTPResponse.sanitizedRetryAfter(HTTPResponse.deltaSeconds(fromRetryAfter: raw))
+    }
+
+    /// Seconds until the provider should be retried, from a `Retry-After` header. Handles both a delay in
+    /// seconds and an HTTP-date (IMF-fixdate, RFC 850, or asctime). The date is interpreted relative to
+    /// `now`; a date at or before `now` yields zero. Non-finite, negative, and absurdly long values are ignored.
+    public func retryAfter(relativeTo now: Date) -> TimeInterval? {
+        guard let raw = headers["retry-after"] else { return nil }
+        if let delta = HTTPResponse.sanitizedRetryAfter(HTTPResponse.deltaSeconds(fromRetryAfter: raw)) {
+            return delta
         }
-        return HTTPResponse.sanitizedRetryAfter(seconds)
+        guard let date = HTTPResponse.date(fromRetryAfter: raw) else { return nil }
+        return HTTPResponse.sanitizedRetryAfter(max(0, date.timeIntervalSince(now)))
     }
 
     /// The longest delay Cupo honours from a provider: one week.
@@ -61,6 +72,88 @@ public struct HTTPResponse: Sendable, Equatable {
         guard let seconds, seconds.isFinite, seconds >= 0, seconds <= maximumRetryAfter else { return nil }
         return seconds
     }
+
+    /// Parses a `Retry-After` value as delta-seconds. Returns `nil` when the value is not a number.
+    static func deltaSeconds(fromRetryAfter raw: String) -> TimeInterval? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let seconds = TimeInterval(trimmed) else { return nil }
+        return seconds
+    }
+
+    /// Parses a `Retry-After` value as an HTTP-date. Tries IMF-fixdate, obsolete RFC 850, and asctime.
+    static func date(fromRetryAfter raw: String) -> Date? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let date = parseIMFFixdate(trimmed) { return date }
+        for formatter in retryAfterDateFormatters {
+            if let date = formatter.date(from: trimmed) { return date }
+        }
+        if trimmed.hasSuffix(" GMT") {
+            let normalized = String(trimmed.dropLast(4)) + " +0000"
+            if let date = retryAfterGMTNormalizedFormatter.date(from: normalized) { return date }
+        }
+        return nil
+    }
+
+    /// Manual IMF-fixdate parser: `Sun, 06 Nov 1994 08:49:37 GMT`.
+    private static func parseIMFFixdate(_ raw: String) -> Date? {
+        // "Sun, 06 Nov 1994 08:49:37 GMT" -> ["Sun,", "06", "Nov", "1994", "08:49:37"]
+        guard raw.hasSuffix(" GMT") else { return nil }
+        let parts = raw.dropLast(4).split(separator: " ", omittingEmptySubsequences: true)
+        guard parts.count == 5 else { return nil }
+        guard let day = Int(parts[1]), let year = Int(parts[3]) else { return nil }
+        let months = ["Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
+                      "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12]
+        guard let month = months[String(parts[2])] else { return nil }
+        let timeParts = parts[4].split(separator: ":")
+        guard timeParts.count == 3,
+              let hour = Int(timeParts[0]), let minute = Int(timeParts[1]), let second = Int(timeParts[2]) else { return nil }
+        var components = DateComponents()
+        components.calendar = Calendar(identifier: .gregorian)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = hour
+        components.minute = minute
+        components.second = second
+        components.isLeapMonth = false
+        guard let date = components.date else { return nil }
+        return date
+    }
+
+    private static let retryAfterGMTNormalizedFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
+        formatter.isLenient = true
+        return formatter
+    }()
+
+    private static let retryAfterDateFormatters: [DateFormatter] = {
+        let locale = Locale(identifier: "en_US_POSIX")
+        let timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let formats = [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",  // IMF-fixdate
+            "EEE, dd MMM yyyy HH:mm:ss z",    // IMF-fixdate single-z
+            "EEE, dd MMM yyyy HH:mm:ss Z",    // numeric zone
+            "EEE, dd MMM yyyy HH:mm:ss 'GMT'", // IMF-fixdate literal GMT
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",   // obsolete RFC 850
+            "EEEE, dd-MMM-yy HH:mm:ss z",
+            "EEE MMM d HH:mm:ss yyyy",        // asctime
+        ]
+        return formats.map { format in
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.timeZone = timeZone
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.dateFormat = format
+            formatter.isLenient = true
+            return formatter
+        }
+    }()
 }
 
 public protocol HTTPClient: Sendable {
@@ -163,6 +256,8 @@ public struct ProviderEnvironment: Sendable {
     public var now: @Sendable () -> Date
     /// Sent as `User-Agent` on every request. Cupo identifies itself honestly.
     public var userAgent: String
+    /// Returns a value in `0..<1` for jitter and other randomized decisions. Tests inject a deterministic value.
+    public var randomUnit: @Sendable () -> Double
 
     public init(
         http: any HTTPClient,
@@ -171,7 +266,8 @@ public struct ProviderEnvironment: Sendable {
         processes: any ProcessRunner,
         homeDirectory: URL,
         now: @escaping @Sendable () -> Date = { Date() },
-        userAgent: String = ProviderEnvironment.defaultUserAgent
+        userAgent: String = ProviderEnvironment.defaultUserAgent,
+        randomUnit: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) }
     ) {
         self.http = http
         self.files = files
@@ -180,6 +276,7 @@ public struct ProviderEnvironment: Sendable {
         self.homeDirectory = homeDirectory
         self.now = now
         self.userAgent = userAgent
+        self.randomUnit = randomUnit
     }
 
     public static let defaultUserAgent = "Cupo/1.0 (macOS; personal usage monitor)"

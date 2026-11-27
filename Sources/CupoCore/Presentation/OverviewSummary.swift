@@ -80,7 +80,9 @@ public struct OverviewSummary: Sendable, Equatable {
         case .ok: return ""
         case .needsAuthentication: return "Needs sign-in"
         case .unavailable: return "Unavailable"
-        case .failed: return "Could not update"
+        case .failed(let message):
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "Could not update" : trimmed
         }
     }
 

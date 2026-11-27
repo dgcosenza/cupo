@@ -13,17 +13,21 @@ public struct TestParts {
     public let processes: FakeProcessRunner
     /// The clock every fake reads through `environment`.
     public let clock: TestClock
+    /// Deterministic random source, 0..<1. Defaults to 1 (max) unless a test overrides it.
+    public let randomUnit: @Sendable () -> Double
 
     /// A `ProviderEnvironment` over these fakes. Its home is `TestEnvironment.home`, and its `now` reads `clock` at each call.
     public var environment: ProviderEnvironment {
         let clock = self.clock
+        let randomUnit = self.randomUnit
         return ProviderEnvironment(
             http: http,
             files: files,
             keychain: keychain,
             processes: processes,
             homeDirectory: TestEnvironment.home,
-            now: { clock.now }
+            now: { clock.now },
+            randomUnit: randomUnit
         )
     }
 }
@@ -36,13 +40,14 @@ public enum TestEnvironment {
     public static let referenceNow = Date(timeIntervalSince1970: 1_791_734_000)
 
     /// New fakes whose clock starts at `now`.
-    public static func make(now: Date = referenceNow) -> TestParts {
+    public static func make(now: Date = referenceNow, randomUnit: @escaping @Sendable () -> Double = { 1 }) -> TestParts {
         TestParts(
             http: FakeHTTPClient(),
             files: InMemoryFileAccess(),
             keychain: FakeKeychain(),
             processes: FakeProcessRunner(),
-            clock: TestClock(now)
+            clock: TestClock(now),
+            randomUnit: randomUnit
         )
     }
 }

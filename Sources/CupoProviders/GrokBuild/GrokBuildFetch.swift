@@ -7,7 +7,7 @@ enum GrokBuildFetch {
     static func fetch(for account: AgentAccount, in environment: ProviderEnvironment) async throws -> ProviderReading {
         let home = GrokBuildCredentials.homeDirectory(for: account, in: environment)
         let answer = try await billingAnswer(for: account, home: home, in: environment)
-        let root = try billingDocument(from: answer.response)
+        let root = try billingDocument(from: answer.response, now: environment.now())
         return try GrokBuildUsageMapper.reading(
             from: root,
             planName: GrokBuildPlanReader.planName(home: home, files: environment.files),
@@ -59,7 +59,7 @@ enum GrokBuildFetch {
     }
 
     /// Maps the status of a billing answer, and parses the body of a `200`.
-    private static func billingDocument(from response: HTTPResponse) throws -> JSONValue {
+    private static func billingDocument(from response: HTTPResponse, now: Date) throws -> JSONValue {
         switch response.status {
         case 200:
             do {
@@ -71,19 +71,18 @@ enum GrokBuildFetch {
             throw ProviderError.needsAuthentication(GrokBuildMessage.sessionRejected)
         case 403:
             throw ProviderError.unavailable(GrokBuildMessage.noUsage)
-        case 429:
-            throw ProviderError.rateLimited(retryAfter: retryDelay(response.retryAfter))
+        case 429, 503:
+            if let retryAfter = response.retryAfter(relativeTo: now) {
+                throw ProviderError.rateLimited(retryAfter: retryAfter)
+            }
+            if response.status == 429 {
+                throw ProviderError.rateLimited(retryAfter: nil)
+            }
+            throw ProviderError.network(GrokBuildMessage.temporarilyUnavailable)
         case 500...599:
             throw ProviderError.network(GrokBuildMessage.temporarilyUnavailable)
         default:
             throw ProviderError.invalidResponse(GrokBuildMessage.unexpectedStatus(response.status))
         }
-    }
-
-    /// The `Retry-After` delay, or `nil` when it cannot be shown. The error sentence rounds the delay to an `Int`, which traps for
-    /// infinity, NaN and values beyond the range of `Int`, so such a header is treated as absent rather than passed on.
-    private static func retryDelay(_ seconds: TimeInterval?) -> TimeInterval? {
-        guard let seconds, Int(exactly: seconds.rounded()) != nil else { return nil }
-        return seconds
     }
 }
