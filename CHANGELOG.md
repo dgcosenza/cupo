@@ -34,7 +34,8 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - A macOS sandbox for each command-line tool that Cupo starts. It refuses to read or change the personal folders named in the README.
 - Demo mode, with synthetic agents only. It reads no provider file, runs no tool, makes no request and sends no notification.
 - `cupo-probe`, a command-line diagnostic with a text report, `--json`, `--tokens` and `--scan`.
-- Thirty provider definitions in `providers/definitions/`, each with conformance cases and the status `experimental`. No app provider reads them yet.
+- Nine declarative API-key providers read by the app as experimental providers through a production schema-1 `DeclarativeProvider`: Synthetic, DeepInfra, StepFun, Resemble AI, Vercel AI Gateway, Z.AI, Hyperbolic, xAI prepaid credit and Novita AI balance. Each reads an API key from the macOS keychain, makes the definition’s HTTPS request(s) through `ProviderEnvironment`, and is discovered only when its keychain item exists.
+- Thirty provider definitions in `providers/definitions/`, each with conformance cases and the status `experimental`. Nine are read by the app as experimental declarative providers; the remaining definitions have conformance cases but no app provider reads them yet.
 - An About line that says Cupo is open source, released under the MIT License, and two optional links, "Source Code" and "Support Development", which appear once their addresses are set.
 - Launch options `--show scan`, `--background` and `--motion on|off`. `--soak <seconds>` exists in debug builds only.
 - A local data folder, `~/Library/Application Support/Cupo` by default, with mode 0700 for the folder and 0600 for its files. A file that cannot be decoded is renamed, never deleted or overwritten.

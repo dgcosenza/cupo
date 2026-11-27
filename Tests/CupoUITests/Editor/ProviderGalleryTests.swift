@@ -9,6 +9,7 @@ struct ProviderGalleryTests {
         #expect(ProviderGalleryLayout.builtInKinds == [
             .claudeCode, .codex, .antigravity, .geminiApp, .geminiCLI, .grokBuild, .grokBot, .openCode, .gitHubCopilot,
             .openRouter, .deepSeek, .moonshot, .siliconFlow,
+            .synthetic, .deepInfra, .stepFun, .resembleAI, .vercelAIGateway, .zai, .hyperbolic, .xaiPrepaidBalance, .novita,
         ])
         #expect(ProviderGalleryLayout.builtInKinds.contains(.manual) == false)
     }
@@ -27,8 +28,8 @@ struct ProviderGalleryTests {
         #expect(eightRows.allSatisfy { $0.count == 2 })
 
         let allBuiltIn = ProviderGalleryLayout.builtInKinds
-        #expect(allBuiltIn.count % 2 == 1)
-        #expect(ProviderGalleryLayout.rows(of: allBuiltIn).last == [.siliconFlow])
+        #expect(allBuiltIn.count % 2 == 0)
+        #expect(ProviderGalleryLayout.rows(of: allBuiltIn).last == [.xaiPrepaidBalance, .novita])
 
         let five = Array(eight.prefix(5))
         #expect(ProviderGalleryLayout.rows(of: five).last == [.geminiCLI])
