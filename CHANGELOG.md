@@ -61,6 +61,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Performance: the history chart reuses one date formatter per axis pattern, clock format and time zone instead of building a new one per label, and the declarative interpreters reuse one number formatter instead of building a new one per value. Background refreshes and the launch load hold no strong reference to the model in the task that they keep.
 - The source is checked against complete Swift concurrency diagnostics. The core and provider targets are clean, and the remaining interface warnings are recorded in `docs/CONCURRENCY.md` as the plan for a future Swift 6 language mode. Detection of DeepSeek and OpenRouter drops an unreachable keychain error path.
 - The interface is now clean under complete Swift concurrency checking: the Equatable view helpers and the formatter caches are main-actor isolated, so the last remaining strict-concurrency warnings are gone. Switching the Swift language mode to Swift 6 stays a separate change.
+- The API-key providers (OpenRouter, DeepSeek, Moonshot AI and SiliconFlow) now use one keychain service-name scheme, `Cupo <Display name> API key`, and one shared money formatter that puts the sign before the currency symbol (for example `-$5.00`).
 
 ### Removed
 

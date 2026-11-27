@@ -7,7 +7,7 @@ import CupoTestSupport
 @Suite struct DeepSeekProviderTests {
     @Test func detectFindsKeychainItem() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         let provider = DeepSeekProvider()
         let result = await provider.detect(in: parts.environment)
         #expect(result.isDetected)
@@ -15,7 +15,7 @@ import CupoTestSupport
 
     @Test func fetchMapsBalance() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"42.50","granted_balance":"2.50","topped_up_balance":"40.00"}]}
         """)
@@ -28,7 +28,7 @@ import CupoTestSupport
 
     @Test func unavailableBalanceThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":false,"balance_infos":[]}
         """)
@@ -60,7 +60,7 @@ import CupoTestSupport
 
     @Test func malformedJSONThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: "not json")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -76,7 +76,7 @@ import CupoTestSupport
 
     @Test func missingBalanceInfosThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true}
         """)
@@ -94,7 +94,7 @@ import CupoTestSupport
 
     @Test func emptyBalanceInfosGivesNoBalanceFact() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[]}
         """)
@@ -109,7 +109,7 @@ import CupoTestSupport
 
     @Test func entriesWithoutReadableFiguresGiveNoBalanceFact() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"USD"}]}
         """)
@@ -122,7 +122,7 @@ import CupoTestSupport
 
     @Test func status401ThrowsNeedsAuthentication() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 401, json: "{}")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -138,7 +138,7 @@ import CupoTestSupport
 
     @Test func status403ThrowsUnavailable() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 403, json: "{}")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -154,7 +154,7 @@ import CupoTestSupport
 
     @Test func status429WithRetryAfter() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 429, json: "{}", headers: ["retry-after": "10"])
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -170,7 +170,7 @@ import CupoTestSupport
 
     @Test func status429WithoutRetryAfter() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 429, json: "{}")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -186,7 +186,7 @@ import CupoTestSupport
 
     @Test func status500ThrowsNetwork() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 500, json: "{}")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -202,7 +202,7 @@ import CupoTestSupport
 
     @Test func status503ThrowsNetwork() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 503, json: "{}")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -218,7 +218,7 @@ import CupoTestSupport
 
     @Test func unexpectedStatusThrows() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 418, json: "{}")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
@@ -234,7 +234,7 @@ import CupoTestSupport
 
     @Test func severalCurrencies() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"10.00","granted_balance":"2.00"},{"currency":"CNY","total_balance":"20.00"}]}
         """)
@@ -248,7 +248,7 @@ import CupoTestSupport
 
     @Test func missingFiguresOmitted() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"10.00"}]}
         """)
@@ -261,19 +261,19 @@ import CupoTestSupport
 
     @Test func negativeBalanceShown() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"-5.00"}]}
         """)
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
         let reading = try await provider.fetchUsage(for: account, in: parts.environment)
-        #expect(reading.facts.first?.value == "$-5.00")
+        #expect(reading.facts.first?.value == "-$5.00")
     }
 
     @Test func blankCurrencySkipped() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"   ","total_balance":"10.00"},{"currency":"USD","total_balance":"5.00"}]}
         """)
@@ -286,7 +286,7 @@ import CupoTestSupport
 
     @Test func amountAsStringNumber() async throws {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         parts.http.on("GET", urlContaining: "api.deepseek.com/user/balance", status: 200, json: """
         {"is_available":true,"balance_infos":[{"currency":"EUR","total_balance":7.25}]}
         """)
@@ -298,7 +298,7 @@ import CupoTestSupport
 
     @Test func transportFailureThrowsNetwork() async {
         let parts = TestEnvironment.make()
-        parts.keychain.setItem(service: "DeepSeek", secret: "FAKE-DEEPSEEK-KEY")
+        parts.keychain.setItem(service: "Cupo DeepSeek API key", secret: "FAKE-DEEPSEEK-KEY")
         let provider = DeepSeekProvider()
         let account = AgentAccount(name: "DeepSeek", provider: .deepSeek)
         do {

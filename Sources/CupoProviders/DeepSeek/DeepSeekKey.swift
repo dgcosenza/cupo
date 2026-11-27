@@ -3,7 +3,7 @@ import CupoCore
 
 /// Reads the DeepSeek API key from the macOS keychain, read only.
 enum DeepSeekKey {
-    static let defaultService = "DeepSeek"
+    static let defaultService = "Cupo DeepSeek API key"
 
     static func read(for account: AgentAccount, in environment: ProviderEnvironment) async throws -> String {
         let service = account.setting(ProviderSettingKey.keychainService) ?? defaultService
