@@ -1,0 +1,36 @@
+{
+  "description": "More requests than the limit: the fraction is clamped to 1 and remaining never goes below zero.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotas": {
+      "status": 200,
+      "body": {
+        "subscription": {
+          "limit": 135,
+          "requests": 140,
+          "renewsAt": "2025-09-21T14:36:14.288Z"
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "subscription",
+        "title": "Subscription quota",
+        "kind": null,
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "0 of 135 left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Renewal time (as reported)",
+        "value": "2025-09-21T14:36:14.288Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 500, the internal error that the usage reference lists: the schema reads it as a network failure.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 500,
+      "body": {
+        "message": "Internal error."
+      }
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

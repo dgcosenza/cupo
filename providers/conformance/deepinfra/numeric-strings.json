@@ -1,0 +1,24 @@
+{
+  "description": "Amounts as JSON strings: -1250 gives 1,250 ready to spend, and 0 gives 0 used since the last invoice.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "checklist": {
+      "status": 200,
+      "body": {
+        "stripe_balance": "-1250",
+        "recent": "0",
+        "limit": null,
+        "suspend_reason": "balance"
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Ready to spend (no unit given)", "value": "1,250" },
+      { "label": "Usage since last invoice (no unit given)", "value": "0" }
+    ]
+  }
+}

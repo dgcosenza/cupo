@@ -1,0 +1,53 @@
+{
+  "description": "A daily key limit of 50 USD fully used: nothing left, so the used fraction is 1.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "key": {
+      "status": 200,
+      "body": {
+        "data": {
+          "label": "cupo-example-key",
+          "limit": 50,
+          "limit_remaining": 0,
+          "limit_reset": "daily",
+          "usage": 50,
+          "usage_daily": 50,
+          "usage_weekly": 50,
+          "usage_monthly": 50,
+          "include_byok_in_limit": false,
+          "is_free_tier": false,
+          "is_management_key": false
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [
+      {
+        "id": "key-limit",
+        "title": "Key limit",
+        "kind": "daily",
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": 86400,
+        "note": "0 of 50 USD left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Used this month (UTC)",
+        "value": "$50.00"
+      },
+      {
+        "label": "Used in total",
+        "value": "$50.00"
+      },
+      {
+        "label": "Limit reset",
+        "value": "Daily"
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "requesty",
+  "displayName": "Requesty",
+  "vendor": "Requesty",
+  "summary": "Prepaid USD balance of the organization, read with an admin key.",
+  "status": "experimental",
+  "documentation": "https://docs.requesty.ai/api-reference/endpoint/manage-org-get",
+  "fallbackSymbol": "arrow.triangle.branch",
+  "tintHex": "#4F46E5",
+  "usagePageURL": "https://app.requesty.ai/settings/billing",
+  "credentials": {
+    "secret": {
+      "label": "Admin API key",
+      "env": [
+        "REQUESTY_API_KEY"
+      ],
+      "help": "Create it at https://app.requesty.ai/api-keys; the vendor says the API Key Management endpoints need an admin key, which is an API key with manage permissions."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "org",
+      "method": "GET",
+      "url": "https://api-v2.requesty.ai/v1/manage/org",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Organization balance",
+      "value": {
+        "path": "balance"
+      },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

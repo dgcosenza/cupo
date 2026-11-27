@@ -1,0 +1,20 @@
+{
+  "description": "HTTP 401 with a problem document: the access token is missing or is not valid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/problem+json"
+      },
+      "body": {
+        "title": "Unauthorized",
+        "status": 401
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

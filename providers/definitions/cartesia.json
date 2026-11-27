@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "cartesia",
+  "displayName": "Cartesia",
+  "vendor": "Cartesia",
+  "summary": "Credits consumed through the Cartesia API in the current UTC month, from the admin usage endpoint.",
+  "status": "experimental",
+  "documentation": "https://docs.cartesia.ai/api-reference/usage/credits",
+  "fallbackSymbol": "waveform",
+  "tintHex": "#4C1D95",
+  "usagePageURL": "https://play.cartesia.ai/usage",
+  "credentials": {
+    "secret": {
+      "label": "Admin API key",
+      "env": [
+        "CARTESIA_ADMIN_API_KEY"
+      ],
+      "help": "Cartesia admin API key, which starts with sk_car_admin_; the usage endpoint's only documented security scheme is the admin key."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "credits",
+      "method": "GET",
+      "url": "https://api.cartesia.ai/usage/credits?start_ts={{time:startOfMonthUTC:rfc3339}}&end_ts={{time:now:rfc3339}}",
+      "headers": {
+        "Authorization": "Bearer {{secret}}",
+        "Cartesia-Version": "2026-08-14"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Credits used this month",
+      "value": {
+        "path": "data[*].credits",
+        "aggregate": "sum"
+      },
+      "style": "number"
+    }
+  ]
+}

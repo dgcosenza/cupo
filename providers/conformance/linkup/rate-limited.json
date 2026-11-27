@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 429. The pricing page documents 429 for API calls once the balance runs out, but not for this endpoint; the case checks the generic mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 429,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "rateLimited"
+  }
+}

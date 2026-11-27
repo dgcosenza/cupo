@@ -1,0 +1,36 @@
+{
+  "description": "The same reading as typical, with every number sent as a string.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotas": {
+      "status": 200,
+      "body": {
+        "subscription": {
+          "limit": "135",
+          "requests": "27",
+          "renewsAt": "2025-09-21T14:36:14.288Z"
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "subscription",
+        "title": "Subscription quota",
+        "kind": null,
+        "usedFraction": 0.2,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "108 of 135 left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Renewal time (as reported)",
+        "value": "2025-09-21T14:36:14.288Z"
+      }
+    ]
+  }
+}

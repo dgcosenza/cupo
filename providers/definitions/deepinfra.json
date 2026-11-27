@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "deepinfra",
+  "displayName": "DeepInfra balance",
+  "vendor": "DeepInfra",
+  "summary": "Funds ready to spend and usage since the last invoice on a DeepInfra account. The vendor states no currency.",
+  "status": "experimental",
+  "documentation": "https://docs.deepinfra.com/api-reference/billing/get-checklist.md",
+  "fallbackSymbol": "creditcard",
+  "tintHex": "#0F6FFF",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": ["DEEPINFRA_API_KEY"],
+      "help": "A full-access API key, created in the DeepInfra dashboard."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "checklist",
+      "method": "GET",
+      "url": "https://api.deepinfra.com/payment/checklist",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Ready to spend (no unit given)",
+      "value": { "path": "stripe_balance", "negate": true },
+      "style": "number"
+    },
+    {
+      "label": "Usage since last invoice (no unit given)",
+      "value": { "path": "recent" },
+      "style": "number"
+    }
+  ]
+}

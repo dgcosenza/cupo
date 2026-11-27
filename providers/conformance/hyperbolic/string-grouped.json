@@ -1,0 +1,21 @@
+{
+  "description": "The balance given as a JSON string of 100000 cents: 1,000.00 USD, which shows the thousands separator.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balanceCents": "100000",
+        "maxOverdraftCents": "0"
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Credit balance", "value": "$1,000.00" }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 401 with the documented 'Authentication failed' error body.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 401,
+      "body": {
+        "error": "Authentication failed"
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

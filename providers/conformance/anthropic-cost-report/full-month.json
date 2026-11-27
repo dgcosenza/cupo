@@ -1,0 +1,197 @@
+{
+  "description": "A full 31-day October read on the last minute of the month: one bucket holds 100.00000 cents (1.00 USD) on the 15th, and the other 30 buckets have empty results.",
+  "now": "2026-10-31T23:59:00Z",
+  "settings": {},
+  "responses": {
+    "costReport": {
+      "status": 200,
+      "body": {
+        "data": [
+          {
+            "starting_at": "2026-10-01T00:00:00Z",
+            "ending_at": "2026-10-02T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-02T00:00:00Z",
+            "ending_at": "2026-10-03T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-03T00:00:00Z",
+            "ending_at": "2026-10-04T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-04T00:00:00Z",
+            "ending_at": "2026-10-05T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-05T00:00:00Z",
+            "ending_at": "2026-10-06T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-06T00:00:00Z",
+            "ending_at": "2026-10-07T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-07T00:00:00Z",
+            "ending_at": "2026-10-08T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-08T00:00:00Z",
+            "ending_at": "2026-10-09T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-09T00:00:00Z",
+            "ending_at": "2026-10-10T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-10T00:00:00Z",
+            "ending_at": "2026-10-11T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-11T00:00:00Z",
+            "ending_at": "2026-10-12T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-12T00:00:00Z",
+            "ending_at": "2026-10-13T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-13T00:00:00Z",
+            "ending_at": "2026-10-14T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-14T00:00:00Z",
+            "ending_at": "2026-10-15T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-15T00:00:00Z",
+            "ending_at": "2026-10-16T00:00:00Z",
+            "results": [
+              {
+                "amount": "100.00000",
+                "currency": "USD"
+              }
+            ]
+          },
+          {
+            "starting_at": "2026-10-16T00:00:00Z",
+            "ending_at": "2026-10-17T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-17T00:00:00Z",
+            "ending_at": "2026-10-18T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-18T00:00:00Z",
+            "ending_at": "2026-10-19T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-19T00:00:00Z",
+            "ending_at": "2026-10-20T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-20T00:00:00Z",
+            "ending_at": "2026-10-21T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-21T00:00:00Z",
+            "ending_at": "2026-10-22T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-22T00:00:00Z",
+            "ending_at": "2026-10-23T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-23T00:00:00Z",
+            "ending_at": "2026-10-24T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-24T00:00:00Z",
+            "ending_at": "2026-10-25T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-25T00:00:00Z",
+            "ending_at": "2026-10-26T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-26T00:00:00Z",
+            "ending_at": "2026-10-27T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-27T00:00:00Z",
+            "ending_at": "2026-10-28T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-28T00:00:00Z",
+            "ending_at": "2026-10-29T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-29T00:00:00Z",
+            "ending_at": "2026-10-30T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-30T00:00:00Z",
+            "ending_at": "2026-10-31T00:00:00Z",
+            "results": []
+          },
+          {
+            "starting_at": "2026-10-31T00:00:00Z",
+            "ending_at": "2026-11-01T00:00:00Z",
+            "results": []
+          }
+        ],
+        "has_more": false,
+        "next_page": null
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "costReport",
+      "method": "GET",
+      "url": "https://api.anthropic.com/v1/organizations/cost_report?starting_at=2026-10-01T00:00:00Z&bucket_width=1d&limit=31",
+      "headers": {
+        "x-api-key": "<secret>",
+        "anthropic-version": "2023-06-01"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Cost this month (UTC)",
+        "value": "$1.00"
+      }
+    ]
+  }
+}

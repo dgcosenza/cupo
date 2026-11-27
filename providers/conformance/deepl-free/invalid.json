@@ -1,0 +1,17 @@
+{
+  "description": "HTTP 200 with document fields only: neither character field is present, so no window can be built and the answer is invalid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "document_count": 3,
+        "document_limit": 100
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

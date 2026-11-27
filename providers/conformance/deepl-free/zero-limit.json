@@ -1,0 +1,17 @@
+{
+  "description": "A character limit of zero: the window is left out, no fact is shown, so the answer is invalid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "character_count": 0,
+        "character_limit": 0
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

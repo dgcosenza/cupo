@@ -1,0 +1,33 @@
+{
+  "description": "No type field, so the account type fact is left out; 1,234.5, 25,000 and 26.00 (sent as 26) are grouped.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "object": "account",
+        "balance": 1234.5,
+        "total_cash_balance": 25000,
+        "total_voucher_balance": 26.0
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Available balance",
+        "value": "1,234.5"
+      },
+      {
+        "label": "Total top-ups",
+        "value": "25,000"
+      },
+      {
+        "label": "Total gifts",
+        "value": "26"
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "description": "A monthly key limit of 50 USD with 32.5 left: 35 % used, limit_reset monthly, so the kind is monthly and no reset time is documented.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "key": {
+      "status": 200,
+      "body": {
+        "data": {
+          "label": "cupo-example-key",
+          "limit": 50,
+          "limit_remaining": 32.5,
+          "limit_reset": "monthly",
+          "usage": 17.5,
+          "usage_daily": 2.5,
+          "usage_weekly": 6.25,
+          "usage_monthly": 17.5,
+          "include_byok_in_limit": false,
+          "is_free_tier": false,
+          "is_management_key": false
+        }
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "key",
+      "method": "GET",
+      "url": "https://openrouter.ai/api/v1/key",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [
+      {
+        "id": "key-limit",
+        "title": "Key limit",
+        "kind": "monthly",
+        "usedFraction": 0.35,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "32.5 of 50 USD left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Used this month (UTC)",
+        "value": "$17.50"
+      },
+      {
+        "label": "Used in total",
+        "value": "$17.50"
+      },
+      {
+        "label": "Limit reset",
+        "value": "Monthly"
+      }
+    ]
+  }
+}

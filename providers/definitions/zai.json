@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "zai",
+  "displayName": "Z.AI GLM Coding Plan",
+  "vendor": "Z.AI",
+  "summary": "Token usage of a personal GLM Coding Plan in the current five-hour window.",
+  "status": "experimental",
+  "documentation": "https://github.com/zai-org/zai-coding-plugins/blob/main/plugins/glm-plan-usage/skills/usage-query-skill/scripts/query-usage.mjs",
+  "fallbackSymbol": "sparkles",
+  "tintHex": "#4F46E5",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [],
+      "help": "Create it under Individual Coding Plan > Plan Overview at https://z.ai/manage-apikey/apikey-list; a Team Plan member uses the key from Team Coding Plan > My Plan."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "quotaLimit",
+      "method": "GET",
+      "url": "https://api.z.ai/api/monitor/usage/quota/limit",
+      "headers": {
+        "Authorization": "{{secret}}",
+        "Accept-Language": "en-US,en",
+        "Content-Type": "application/json"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "fiveHour",
+      "title": "5-hour token usage",
+      "kind": "fiveHour",
+      "percentUsed": {
+        "path": "data.limits[type=TOKENS_LIMIT].percentage"
+      },
+      "note": "Token usage in the current five-hour window."
+    }
+  ],
+  "facts": []
+}

@@ -1,0 +1,49 @@
+{
+  "description": "A CNY balance: 42.50 in total, of which 40.00 topped up and 2.50 granted.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "is_available": true,
+        "balance_infos": [
+          {
+            "currency": "CNY",
+            "total_balance": "42.50",
+            "granted_balance": "2.50",
+            "topped_up_balance": "40.00"
+          }
+        ]
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.deepseek.com/user/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "¥42.50"
+      },
+      {
+        "label": "Topped up",
+        "value": "¥40.00"
+      },
+      {
+        "label": "Granted, not expired",
+        "value": "¥2.50"
+      }
+    ]
+  }
+}

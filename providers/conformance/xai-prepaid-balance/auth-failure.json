@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 401: the management key is missing or wrong.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": { "teamId": "team-example-0001" },
+  "responses": {
+    "prepaidBalance": { "status": 401, "bodyText": "Unauthorized" }
+  },
+  "expect": { "error": "needsAuthentication" }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 200 without the data array: no credit sum can be made, so the answer is invalid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "items": []
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

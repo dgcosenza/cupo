@@ -1,0 +1,1 @@
+{"access_token":"FAKE-GOOGLE-ACCESS-TOKEN","scope":"https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.email openid https://www.googleapis.com/auth/userinfo.profile","token_type":"Bearer","id_token":"FAKE-ID-TOKEN","expiry_date":1783720355616,"refresh_token":"FAKE-GOOGLE-REFRESH-TOKEN"}

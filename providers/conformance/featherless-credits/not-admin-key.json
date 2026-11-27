@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 403 with the documented organization_permission_denied code: the key belongs to a member who is not an organization Admin.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 403,
+      "body": {
+        "error": { "code": "organization_permission_denied", "message": "Insufficient permissions" }
+      }
+    }
+  },
+  "expect": { "error": "needsAuthentication" }
+}

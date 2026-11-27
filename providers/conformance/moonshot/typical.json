@@ -1,0 +1,48 @@
+{
+  "description": "A typical USD balance: 25.50 available, of which 20.00 is voucher and 5.50 is cash.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "code": 0,
+        "data": {
+          "available_balance": 25.5,
+          "voucher_balance": 20,
+          "cash_balance": 5.5
+        },
+        "scode": "0x0",
+        "status": true
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.moonshot.ai/v1/users/me/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Available balance",
+        "value": "$25.50"
+      },
+      {
+        "label": "Voucher balance",
+        "value": "$20.00"
+      },
+      {
+        "label": "Cash balance",
+        "value": "$5.50"
+      }
+    ]
+  }
+}

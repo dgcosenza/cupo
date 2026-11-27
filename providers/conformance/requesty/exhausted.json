@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 402, documented as 'organization balance exhausted', maps to unavailable.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "org": {
+      "status": 402,
+      "bodyText": "Payment required - organization balance exhausted."
+    }
+  },
+  "expect": {
+    "error": "unavailable"
+  }
+}

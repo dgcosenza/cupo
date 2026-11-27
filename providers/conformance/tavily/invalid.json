@@ -1,0 +1,14 @@
+{
+  "description": "A 200 answer with neither the plan nor the key fields: no window can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

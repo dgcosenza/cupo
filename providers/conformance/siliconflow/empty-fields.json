@@ -1,0 +1,40 @@
+{
+  "description": "The oddest documented answer: name, image and email are the fixed empty strings that the page describes after June 11th. The balances are invented values in the documented string form.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "userinfo": {
+      "status": 200,
+      "body": {
+        "data": {
+          "id": "example-user-id",
+          "name": "",
+          "image": "",
+          "email": "",
+          "balance": "0.50",
+          "status": "normal",
+          "chargeBalance": "12.00",
+          "totalBalance": "12.50"
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance",
+        "value": "12.5"
+      },
+      {
+        "label": "Balance",
+        "value": "0.5"
+      },
+      {
+        "label": "Charge balance",
+        "value": "12"
+      }
+    ]
+  }
+}

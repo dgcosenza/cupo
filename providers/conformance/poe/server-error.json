@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 502 maps to network.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 502,
+      "bodyText": "Bad gateway"
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

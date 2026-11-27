@@ -1,0 +1,32 @@
+{
+  "description": "A balance of 1,250,000 points; the key is sent as a bearer token.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "current_point_balance": 1250000
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Points",
+        "value": "1,250,000"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.poe.com/usage/current_balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

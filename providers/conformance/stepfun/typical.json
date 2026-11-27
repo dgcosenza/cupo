@@ -1,0 +1,48 @@
+{
+  "description": "26.5 available, 100 topped up, 25 gifted, a prepaid account; the key is sent as a bearer token.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "object": "account",
+        "type": "prepaid",
+        "balance": 26.5,
+        "total_cash_balance": 100,
+        "total_voucher_balance": 25
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Available balance",
+        "value": "26.5"
+      },
+      {
+        "label": "Total top-ups",
+        "value": "100"
+      },
+      {
+        "label": "Total gifts",
+        "value": "25"
+      },
+      {
+        "label": "Account type",
+        "value": "Prepaid"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "account",
+      "method": "GET",
+      "url": "https://api.stepfun.com/v1/accounts",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

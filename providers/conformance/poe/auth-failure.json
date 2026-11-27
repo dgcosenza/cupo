@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401 with the vendor's 'Invalid API key' text.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 401,
+      "bodyText": "Authentication failed Invalid API key"
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 429, documented on the error codes page as sending requests too quickly. No Retry-After header is documented.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 429,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "rateLimited"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "All credits used: a zero balance is a reading, not an error.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "balance": "0",
+        "total_used": "100.00"
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Credits left",
+        "value": "$0.00"
+      },
+      {
+        "label": "Credits used to date",
+        "value": "$100.00"
+      }
+    ]
+  }
+}

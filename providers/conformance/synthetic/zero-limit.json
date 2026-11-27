@@ -1,0 +1,26 @@
+{
+  "description": "A limit of zero: the window is left out, and the renewal fact remains.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotas": {
+      "status": 200,
+      "body": {
+        "subscription": {
+          "limit": 0,
+          "requests": 0,
+          "renewsAt": "2025-09-21T14:36:14.288Z"
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Renewal time (as reported)",
+        "value": "2025-09-21T14:36:14.288Z"
+      }
+    ]
+  }
+}

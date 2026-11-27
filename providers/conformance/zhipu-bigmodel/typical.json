@@ -1,0 +1,50 @@
+{
+  "description": "17 percent of the five-hour token limit used; the TIME_LIMIT entry is not read; the raw key goes in Authorization.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 200,
+      "body": {
+        "data": {
+          "limits": [
+            {
+              "type": "TOKENS_LIMIT",
+              "percentage": 17
+            },
+            {
+              "type": "TIME_LIMIT",
+              "percentage": 8
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "fiveHour",
+        "title": "5-hour token usage",
+        "kind": "fiveHour",
+        "usedFraction": 0.17,
+        "resetsAt": null,
+        "durationSeconds": 18000,
+        "note": "Token usage in the current five-hour window."
+      }
+    ],
+    "facts": []
+  },
+  "expectRequests": [
+    {
+      "id": "quotaLimit",
+      "method": "GET",
+      "url": "https://open.bigmodel.cn/api/monitor/usage/quota/limit",
+      "headers": {
+        "Authorization": "<secret>",
+        "Accept-Language": "en-US,en",
+        "Content-Type": "application/json"
+      }
+    }
+  ]
+}

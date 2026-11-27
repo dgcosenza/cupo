@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 429 with Retry-After of 45 seconds.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "costReport": { "status": 429, "headers": { "Retry-After": "45" }, "bodyText": "Too Many Requests" }
+  },
+  "expect": { "error": "rateLimited", "retryAfterSeconds": 45 }
+}

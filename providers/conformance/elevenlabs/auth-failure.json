@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401 for a missing or invalid xi-api-key header. The subscription page lists no 401; the case checks the generic mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "subscription": {
+      "status": 401,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

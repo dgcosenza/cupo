@@ -1,0 +1,30 @@
+{
+  "description": "The oddest documented answer: the first balance has no balance_id and no purchase_order_id, and its amount has two decimals and a thousands separator in the rendering.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 200,
+      "body": {
+        "balances": [
+          {
+            "amount": 1250.75,
+            "units": "USD"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "$1,250.75"
+      }
+    ]
+  }
+}

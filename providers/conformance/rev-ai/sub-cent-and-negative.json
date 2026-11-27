@@ -1,0 +1,36 @@
+{
+  "description": "Balances with a fraction of a cent are rounded to two decimals, and a negative invoiced balance (money owed) is not read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "email": "developer@example.com",
+        "free_balance": 0.304,
+        "purchased_balance": 0,
+        "total_balance": 0.304,
+        "invoiced_balance": -9.5,
+        "balance_seconds": 0,
+        "hipaa_enabled": true
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance",
+        "value": "$0.30"
+      },
+      {
+        "label": "Free balance",
+        "value": "$0.30"
+      },
+      {
+        "label": "Purchased balance",
+        "value": "$0.00"
+      }
+    ]
+  }
+}

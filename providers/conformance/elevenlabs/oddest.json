@@ -1,0 +1,37 @@
+{
+  "description": "An annual refresh period and no next reset: the refresh period is not monthly, so the window has no kind and no duration, and no reset is shown.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "subscription": {
+      "status": 200,
+      "body": {
+        "tier": "creator",
+        "character_count": 25000,
+        "character_limit": 100000,
+        "max_credit_limit_extension": 0,
+        "can_extend_character_limit": false,
+        "status": "active",
+        "next_character_count_reset_unix": null,
+        "currency": "usd",
+        "billing_period": "annual_period",
+        "character_refresh_period": "annual_period"
+      }
+    }
+  },
+  "expect": {
+    "plan": "Creator",
+    "windows": [
+      {
+        "id": "characters",
+        "title": "Characters",
+        "kind": null,
+        "usedFraction": 0.25,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "75k of 100k characters left"
+      }
+    ],
+    "facts": []
+  }
+}

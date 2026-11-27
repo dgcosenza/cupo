@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "novita",
+  "displayName": "Novita AI balance",
+  "vendor": "Novita AI",
+  "summary": "Credit balance, top-up balance, credit limit and amount owed of a Novita AI account, in US dollars.",
+  "status": "experimental",
+  "documentation": "https://docs.novita.ai/api-reference/basic-get-user-balance.md",
+  "fallbackSymbol": "creditcard",
+  "tintHex": "#4F46E5",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": ["NOVITA_API_KEY"],
+      "help": "An API key of the Novita AI account whose balance is read."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.novita.ai/openapi/v1/billing/balance/detail",
+      "headers": {
+        "Authorization": "Bearer {{secret}}",
+        "Content-Type": "application/json"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Credit balance",
+      "value": { "path": "availableBalance", "scale": 0.0001 },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Top-up balance",
+      "value": { "path": "cashBalance", "scale": 0.0001 },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Credit limit",
+      "value": { "path": "creditLimit", "scale": 0.0001 },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Amount owed",
+      "value": { "path": "outstandingInvoices", "scale": 0.0001 },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

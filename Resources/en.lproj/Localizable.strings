@@ -1,0 +1,6 @@
+/*
+ Cupo, English strings. The English text in the source code is the key and the
+ displayed value, so this table has no entries. Cupo ships in English only; the
+ source stays localizable (String(localized:), LocalizedStringKey) should a
+ translation ever be added as another .lproj folder.
+ */

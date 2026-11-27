@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "stepfun",
+  "displayName": "StepFun",
+  "vendor": "StepFun",
+  "summary": "Available balance of the StepFun account. The vendor does not state the currency.",
+  "status": "experimental",
+  "documentation": "https://platform.stepfun.com/docs/api-reference/accounts/get",
+  "fallbackSymbol": "creditcard",
+  "tintHex": "#374151",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": []
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "account",
+      "method": "GET",
+      "url": "https://api.stepfun.com/v1/accounts",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Available balance",
+      "value": {
+        "path": "balance"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Total top-ups",
+      "value": {
+        "path": "total_cash_balance"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Total gifts",
+      "value": {
+        "path": "total_voucher_balance"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Account type",
+      "value": {
+        "path": "type"
+      },
+      "style": "capitalized"
+    }
+  ]
+}

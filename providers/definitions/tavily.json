@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "tavily",
+  "displayName": "Tavily",
+  "vendor": "Tavily",
+  "summary": "API credits used this billing period, for the plan and for this key.",
+  "status": "experimental",
+  "documentation": "https://docs.tavily.com/documentation/api-reference/endpoint/usage",
+  "fallbackSymbol": "magnifyingglass",
+  "tintHex": "#0F766E",
+  "usagePageURL": "https://app.tavily.com",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "TAVILY_API_KEY"
+      ],
+      "help": "Create the key at https://app.tavily.com."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "usage",
+      "method": "GET",
+      "url": "https://api.tavily.com/usage",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "plan": {
+    "from": "usage",
+    "path": "account.current_plan",
+    "style": "capitalized"
+  },
+  "windows": [
+    {
+      "id": "plan",
+      "title": "Plan credits",
+      "kind": "monthly",
+      "used": {
+        "path": "account.plan_usage"
+      },
+      "limit": {
+        "path": "account.plan_limit"
+      },
+      "note": "{{remaining}} of {{limit}} credits left"
+    },
+    {
+      "id": "key",
+      "title": "This API key",
+      "kind": "monthly",
+      "used": {
+        "path": "key.usage"
+      },
+      "limit": {
+        "path": "key.limit"
+      },
+      "note": "{{remaining}} of {{limit}} credits left"
+    }
+  ],
+  "facts": []
+}

@@ -1,0 +1,38 @@
+{
+  "description": "October 2026 read on 12 October: three days with cost, 15050, 2000 and 4550.25 cents, which total 21600.25 cents, or 216.0025 USD, shown as 216.00.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "costReport": {
+      "status": 200,
+      "body": {
+        "data": [
+          { "starting_at": "2026-10-01T00:00:00Z", "ending_at": "2026-10-02T00:00:00Z", "results": [ { "amount": "15050.00000", "currency": "USD" } ] },
+          { "starting_at": "2026-10-02T00:00:00Z", "ending_at": "2026-10-03T00:00:00Z", "results": [ { "amount": "2000.00000", "currency": "USD" } ] },
+          { "starting_at": "2026-10-03T00:00:00Z", "ending_at": "2026-10-04T00:00:00Z", "results": [] },
+          { "starting_at": "2026-10-04T00:00:00Z", "ending_at": "2026-10-05T00:00:00Z", "results": [ { "amount": "4550.25000", "currency": "USD" } ] }
+        ],
+        "has_more": false,
+        "next_page": null
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "costReport",
+      "method": "GET",
+      "url": "https://api.anthropic.com/v1/organizations/cost_report?starting_at=2026-10-01T00:00:00Z&bucket_width=1d&limit=31",
+      "headers": {
+        "x-api-key": "<secret>",
+        "anthropic-version": "2023-06-01"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Cost this month (UTC)", "value": "$216.00" }
+    ]
+  }
+}

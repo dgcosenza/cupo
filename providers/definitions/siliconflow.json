@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "siliconflow",
+  "displayName": "SiliconFlow",
+  "vendor": "SiliconFlow",
+  "summary": "Account balance on SiliconFlow (api.siliconflow.com). The vendor does not state the currency.",
+  "status": "experimental",
+  "documentation": "https://docs.siliconflow.com/en/api-reference/userinfo/get-user-info",
+  "fallbackSymbol": "cube",
+  "tintHex": "#7C3AED",
+  "usagePageURL": "https://cloud.siliconflow.com/",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "SILICONFLOW_API_KEY"
+      ],
+      "help": "The API key from https://cloud.siliconflow.com/account/ak."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "userinfo",
+      "method": "GET",
+      "url": "https://api.siliconflow.com/v1/user/info",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Total balance",
+      "value": {
+        "path": "data.totalBalance"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Balance",
+      "value": {
+        "path": "data.balance"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Charge balance",
+      "value": {
+        "path": "data.chargeBalance"
+      },
+      "style": "number"
+    }
+  ]
+}

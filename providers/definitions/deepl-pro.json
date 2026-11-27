@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "deepl-pro",
+  "displayName": "DeepL API Pro",
+  "vendor": "DeepL",
+  "summary": "Characters used in the current billing period of the DeepL API Pro plan; no limit is shown, because the API returns a placeholder when none is set.",
+  "status": "experimental",
+  "documentation": "https://developers.deepl.com/api-reference/usage-and-quota/check-usage-and-limits",
+  "fallbackSymbol": "translate",
+  "tintHex": "#1F3A5A",
+  "usagePageURL": "https://www.deepl.com/your-account/usage",
+  "credentials": {
+    "secret": {
+      "label": "Authentication key",
+      "env": [
+        "DEEPL_AUTH_KEY"
+      ],
+      "help": "Authentication key from the API Keys & Limits tab (www.deepl.com/your-account/keys) of your DeepL account."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "usage",
+      "method": "GET",
+      "url": "https://api.deepl.com/v2/usage",
+      "headers": {
+        "Authorization": "DeepL-Auth-Key {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Characters used",
+      "value": {
+        "path": "character_count"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Characters used with this key",
+      "value": {
+        "path": "api_key_character_count"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Period ends",
+      "value": {
+        "path": "end_time"
+      },
+      "style": "text"
+    }
+  ]
+}

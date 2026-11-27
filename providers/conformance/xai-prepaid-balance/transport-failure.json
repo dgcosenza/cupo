@@ -1,0 +1,9 @@
+{
+  "description": "The connection fails before any answer arrives.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": { "teamId": "team-example-0001" },
+  "responses": {
+    "prepaidBalance": { "transportError": true }
+  },
+  "expect": { "error": "network" }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 504, the resource-unavailable status that the usage reference lists: the schema reads it as a network failure.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 504,
+      "body": {
+        "message": "Resource currently unavailable. Try again later."
+      }
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

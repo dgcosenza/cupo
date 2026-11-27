@@ -1,0 +1,58 @@
+{
+  "description": "6.25 of 10 DIEM left in the epoch and a 12.50 USD balance; the admin key is sent as a bearer token.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "canConsume": true,
+        "consumptionCurrency": "DIEM",
+        "balances": {
+          "diem": 6.25,
+          "usd": 12.5,
+          "bundledCredits": 0,
+          "earnedCredits": null
+        },
+        "diemEpochAllocation": 10
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "diem",
+        "title": "DIEM this epoch",
+        "kind": "daily",
+        "usedFraction": 0.375,
+        "resetsAt": "2026-10-13T00:00:00Z",
+        "durationSeconds": 86400,
+        "note": "6.25 of 10 DIEM left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Can make requests",
+        "value": "Yes"
+      },
+      {
+        "label": "USD balance",
+        "value": "$12.50"
+      },
+      {
+        "label": "Consumption currency",
+        "value": "DIEM"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.venice.ai/api/v1/billing/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

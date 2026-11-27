@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "synthetic",
+  "displayName": "Synthetic",
+  "vendor": "Synthetic",
+  "summary": "Subscription quota as the quotas endpoint reports it, and the renewal time it reports.",
+  "status": "experimental",
+  "documentation": "https://dev.synthetic.new/docs/synthetic/quotas",
+  "fallbackSymbol": "square.stack.3d.up",
+  "tintHex": "#374151",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "SYNTHETIC_API_KEY"
+      ]
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "quotas",
+      "method": "GET",
+      "url": "https://api.synthetic.new/v2/quotas",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "subscription",
+      "title": "Subscription quota",
+      "used": {
+        "path": "subscription.requests"
+      },
+      "limit": {
+        "path": "subscription.limit"
+      },
+      "note": "{{remaining}} of {{limit}} left"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Renewal time (as reported)",
+      "value": {
+        "path": "subscription.renewsAt"
+      },
+      "style": "text"
+    }
+  ]
+}

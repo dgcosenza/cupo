@@ -1,0 +1,9 @@
+{
+  "description": "The connection fails before any answer arrives.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "costReport": { "transportError": true }
+  },
+  "expect": { "error": "network" }
+}

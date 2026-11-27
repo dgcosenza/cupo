@@ -1,0 +1,17 @@
+{
+  "description": "HTTP 200 without any balance field: no fact can be rendered, so the answer is invalid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "email": "developer@example.com",
+        "hipaa_enabled": false
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

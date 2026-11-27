@@ -1,0 +1,39 @@
+{
+  "description": "A key without a limit: limit, limit_remaining and limit_reset are null, so the window is left out and the reset fact is left out.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "key": {
+      "status": 200,
+      "body": {
+        "data": {
+          "label": "cupo-example-key",
+          "limit": null,
+          "limit_remaining": null,
+          "limit_reset": null,
+          "usage": 3.12,
+          "usage_daily": 0,
+          "usage_weekly": 0,
+          "usage_monthly": 3.12,
+          "include_byok_in_limit": false,
+          "is_free_tier": true,
+          "is_management_key": false
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Used this month (UTC)",
+        "value": "$3.12"
+      },
+      {
+        "label": "Used in total",
+        "value": "$3.12"
+      }
+    ]
+  }
+}

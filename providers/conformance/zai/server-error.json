@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 503 maps to network.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 503,
+      "bodyText": "Service unavailable"
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

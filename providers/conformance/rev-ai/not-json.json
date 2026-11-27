@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 200 with a body that is not JSON.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "bodyText": "<html><body>Maintenance</body></html>"
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

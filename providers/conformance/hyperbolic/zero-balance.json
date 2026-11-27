@@ -1,0 +1,21 @@
+{
+  "description": "No credit left: a zero balance reads as 0.00 USD.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balanceCents": 0,
+        "maxOverdraftCents": 0
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Credit balance", "value": "$0.00" }
+    ]
+  }
+}

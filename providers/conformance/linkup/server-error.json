@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 500. The endpoint page lists 200 and 401 only; the case checks the generic 5xx mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 500,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

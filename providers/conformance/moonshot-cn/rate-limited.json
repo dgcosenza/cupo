@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 429. The vendor does not list this status for the balance endpoint; the case checks the generic mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 429,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "rateLimited"
+  }
+}

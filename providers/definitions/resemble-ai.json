@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "id": "resemble-ai",
+  "displayName": "Resemble AI",
+  "vendor": "Resemble AI",
+  "summary": "Wallet balances of the team account, in dollars, and the low-balance flag of the wallet.",
+  "status": "experimental",
+  "documentation": "https://docs.resemble.ai/api-reference/billing-wallet/get-billing-wallet",
+  "fallbackSymbol": "speaker.wave.2",
+  "tintHex": "#9A3412",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "RESEMBLE_API_KEY"
+      ],
+      "help": "API key from the API page of your Resemble account (app.resemble.ai/hub/api); its owner must be able to manage billing."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "wallet",
+      "method": "GET",
+      "url": "https://app.resemble.ai/billing/api/v1/wallet",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Total balance (dollars)",
+      "value": {
+        "path": "wallet.balance_dollars"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Cash balance (dollars)",
+      "value": {
+        "path": "wallet.cash_balance_dollars"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Promotional balance (dollars)",
+      "value": {
+        "path": "wallet.promotional_balance_dollars"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Lifetime consumed (dollars)",
+      "value": {
+        "path": "wallet.lifetime_consumed_dollars"
+      },
+      "style": "number"
+    },
+    {
+      "label": "Low balance",
+      "value": {
+        "path": "wallet.low_balance"
+      },
+      "style": "yesNo"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 403: the authentication key is missing or is not valid for this host.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 403,
+      "body": {
+        "message": "Authorization failed. Please supply a valid DeepL-Auth-Key via the Authorization header."
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

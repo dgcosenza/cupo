@@ -1,0 +1,38 @@
+{
+  "description": "The TIME_LIMIT entry comes first, and the TOKENS_LIMIT percentage is the string 17.2.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 200,
+      "body": {
+        "data": {
+          "limits": [
+            {
+              "type": "TIME_LIMIT",
+              "percentage": 3
+            },
+            {
+              "type": "TOKENS_LIMIT",
+              "percentage": "17.2"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "fiveHour",
+        "title": "5-hour token usage",
+        "kind": "fiveHour",
+        "usedFraction": 0.172,
+        "resetsAt": null,
+        "durationSeconds": 18000,
+        "note": "Token usage in the current five-hour window."
+      }
+    ],
+    "facts": []
+  }
+}

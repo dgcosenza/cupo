@@ -1,0 +1,23 @@
+{
+  "description": "One 10.00 USD purchase, -1000 cents, with the total given as a JSON number instead of a string: 10.00 USD is left.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": { "teamId": "team-example-0001" },
+  "responses": {
+    "prepaidBalance": {
+      "status": 200,
+      "body": {
+        "changes": [
+          { "teamId": "team-example-0001", "changeOrigin": "PURCHASE", "amount": { "val": "-1000" }, "createTime": "2026-10-02T09:00:00Z" }
+        ],
+        "total": { "val": -1000 }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Prepaid credit left", "value": "$10.00" }
+    ]
+  }
+}

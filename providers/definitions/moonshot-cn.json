@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "moonshot-cn",
+  "displayName": "Moonshot (Kimi API, China platform)",
+  "vendor": "Moonshot AI",
+  "summary": "Available, voucher and cash balance on the China platform of the Kimi API (platform.kimi.com keys).",
+  "status": "experimental",
+  "documentation": "https://platform.kimi.com/docs/api/balance",
+  "fallbackSymbol": "moon",
+  "tintHex": "#0F172A",
+  "usagePageURL": "https://platform.kimi.com/",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "MOONSHOT_CN_API_KEY"
+      ],
+      "help": "Create it on the API keys page, https://platform.kimi.com/console/api-keys; a key from platform.kimi.ai gets HTTP 401 on this host."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.moonshot.cn/v1/users/me/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Available balance",
+      "value": {
+        "path": "data.available_balance"
+      },
+      "style": "currency",
+      "currency": "CNY"
+    },
+    {
+      "label": "Voucher balance",
+      "value": {
+        "path": "data.voucher_balance"
+      },
+      "style": "currency",
+      "currency": "CNY"
+    },
+    {
+      "label": "Cash balance",
+      "value": {
+        "path": "data.cash_balance"
+      },
+      "style": "currency",
+      "currency": "CNY"
+    }
+  ]
+}

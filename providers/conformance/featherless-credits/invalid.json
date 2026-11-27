@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 200 with only the currency field, so no amount can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 200, "body": { "currency": "usd" } }
+  },
+  "expect": { "error": "invalidResponse" }
+}

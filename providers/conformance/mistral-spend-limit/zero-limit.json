@@ -1,0 +1,42 @@
+{
+  "description": "A usage limit of zero is not above zero: the window is left out and the flags remain.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "spendLimit": {
+      "status": 200,
+      "body": {
+        "limits": {
+          "completion": {
+            "no_monthly_limit": false,
+            "monthly_limit_reached": true,
+            "usage": 0,
+            "vibe_usage": 0,
+            "total_usage": 0,
+            "usage_limit": 0
+          },
+          "currency": "USD",
+          "last_payment_failure": false,
+          "last_payment_failure_protection": null
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Used against the limit",
+        "value": "$0.00"
+      },
+      {
+        "label": "Monthly limit reached",
+        "value": "Yes"
+      },
+      {
+        "label": "No monthly limit configured",
+        "value": "No"
+      }
+    ]
+  }
+}

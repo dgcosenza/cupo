@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 503: the service is unavailable.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 503, "bodyText": "Service Unavailable" }
+  },
+  "expect": { "error": "network" }
+}

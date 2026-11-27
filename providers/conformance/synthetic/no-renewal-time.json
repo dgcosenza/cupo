@@ -1,0 +1,30 @@
+{
+  "description": "No renewal time in the answer: the fact is left out and the window stays.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotas": {
+      "status": 200,
+      "body": {
+        "subscription": {
+          "limit": 135,
+          "requests": 27
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "subscription",
+        "title": "Subscription quota",
+        "kind": null,
+        "usedFraction": 0.2,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "108 of 135 left"
+      }
+    ],
+    "facts": []
+  }
+}

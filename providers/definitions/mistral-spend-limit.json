@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "mistral-spend-limit",
+  "displayName": "Mistral AI monthly spending limit",
+  "vendor": "Mistral AI",
+  "summary": "Monthly spending limit of a Mistral AI organization and the usage counted against it, read with an Admin API key.",
+  "status": "experimental",
+  "documentation": "https://docs.mistral.ai/openapi.yaml",
+  "fallbackSymbol": "gauge",
+  "tintHex": "#FA520F",
+  "usagePageURL": "https://admin.mistral.ai/organization/billing",
+  "credentials": {
+    "secret": {
+      "label": "Admin API key",
+      "env": [
+        "MISTRAL_ADMIN_API_KEY"
+      ],
+      "help": "Create an Admin API key in the Mistral Backoffice; the Admin API is available only on Enterprise plans."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "spendLimit",
+      "method": "GET",
+      "url": "https://api.mistral.ai/v1/admin/spend-limit",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "monthly-limit",
+      "title": "Monthly spending limit",
+      "kind": "monthly",
+      "used": {
+        "path": "limits.completion.total_usage"
+      },
+      "limit": {
+        "path": "limits.completion.usage_limit"
+      },
+      "note": "{{remaining}} of {{limit}} left this month"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Used against the limit",
+      "value": {
+        "path": "limits.completion.total_usage"
+      },
+      "style": "currency",
+      "currency": {
+        "path": "limits.currency"
+      }
+    },
+    {
+      "label": "Monthly limit reached",
+      "value": {
+        "path": "limits.completion.monthly_limit_reached"
+      },
+      "style": "yesNo"
+    },
+    {
+      "label": "No monthly limit configured",
+      "value": {
+        "path": "limits.completion.no_monthly_limit"
+      },
+      "style": "yesNo"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 429. Deepgram does not list this status for these operations; the case checks the generic mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 429,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "rateLimited"
+  }
+}

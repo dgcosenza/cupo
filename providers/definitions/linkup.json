@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "linkup",
+  "displayName": "Linkup",
+  "vendor": "Linkup",
+  "summary": "Prepaid balance left on the account.",
+  "status": "experimental",
+  "documentation": "https://docs.linkup.so/api-reference/credits/creditsbalance",
+  "fallbackSymbol": "link",
+  "tintHex": "#3730A3",
+  "usagePageURL": "https://app.linkup.so/organization/billing",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "LINKUP_API_KEY"
+      ],
+      "help": "Create the key at https://app.linkup.so."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.linkup.so/v1/credits/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Balance",
+      "value": {
+        "path": "balance"
+      },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

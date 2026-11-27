@@ -1,0 +1,48 @@
+{
+  "description": "Researcher plan with 750 of 1,000 credits used and an API key without a limit (key.limit null, documented as unlimited): the key window is left out, and the plan window shows 250 left.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "key": {
+          "usage": 150,
+          "limit": null,
+          "search_usage": 150,
+          "extract_usage": 0,
+          "crawl_usage": 0,
+          "map_usage": 0,
+          "research_usage": 0
+        },
+        "account": {
+          "current_plan": "Researcher",
+          "plan_usage": 750,
+          "plan_limit": 1000,
+          "paygo_usage": 0,
+          "paygo_limit": 0,
+          "search_usage": 750,
+          "extract_usage": 0,
+          "crawl_usage": 0,
+          "map_usage": 0,
+          "research_usage": 0
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": "Researcher",
+    "windows": [
+      {
+        "id": "plan",
+        "title": "Plan credits",
+        "kind": "monthly",
+        "usedFraction": 0.75,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "250 of 1k credits left"
+      }
+    ],
+    "facts": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 422, the documented validation error, which is outside the accepted statuses and so reads as unavailable.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "checklist": {
+      "status": 422,
+      "body": {
+        "detail": [
+          { "loc": ["query", "checklist"], "msg": "Field required", "type": "missing" }
+        ]
+      }
+    }
+  },
+  "expect": { "error": "unavailable" }
+}

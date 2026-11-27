@@ -1,0 +1,16 @@
+{
+  "description": "A subscription object with no limit, requests or renewal time is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotas": {
+      "status": 200,
+      "body": {
+        "subscription": {}
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

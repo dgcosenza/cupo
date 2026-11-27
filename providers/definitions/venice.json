@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "id": "venice",
+  "displayName": "Venice AI",
+  "vendor": "Venice AI",
+  "summary": "DIEM left in the current epoch, which refreshes at 00:00 UTC, and the USD balance of the account.",
+  "status": "experimental",
+  "documentation": "https://docs.venice.ai/api-reference/endpoint/billing/balance",
+  "fallbackSymbol": "sparkles",
+  "tintHex": "#1D4ED8",
+  "usagePageURL": "https://venice.ai/settings/api",
+  "credentials": {
+    "secret": {
+      "label": "Admin API key",
+      "env": [
+        "VENICE_API_KEY"
+      ],
+      "help": "Create it at https://venice.ai/settings/api and use an admin key, because the vendor says inference keys can only call inference endpoints."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.venice.ai/api/v1/billing/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "diem",
+      "title": "DIEM this epoch",
+      "kind": "daily",
+      "remaining": {
+        "path": "balances.diem"
+      },
+      "limit": {
+        "path": "diemEpochAllocation"
+      },
+      "resetsAt": {
+        "rule": "nextMidnightUTC"
+      },
+      "note": "{{remaining}} of {{limit}} DIEM left"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Can make requests",
+      "value": {
+        "path": "canConsume"
+      },
+      "style": "yesNo"
+    },
+    {
+      "label": "USD balance",
+      "value": {
+        "path": "balances.usd"
+      },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Consumption currency",
+      "value": {
+        "path": "consumptionCurrency"
+      },
+      "style": "text"
+    }
+  ]
+}

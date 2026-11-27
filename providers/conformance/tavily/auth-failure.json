@@ -1,0 +1,18 @@
+{
+  "description": "HTTP 401, which the usage page documents as the API key being wrong or missing. The error body shape is not documented, so the body is an invented example.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 401,
+      "body": {
+        "detail": {
+          "error": "Unauthorized: missing or invalid API key."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

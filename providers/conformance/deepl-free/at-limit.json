@@ -1,0 +1,28 @@
+{
+  "description": "All 500,000 characters of the monthly usage period are used: the remaining figure is zero and the used fraction is one.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "character_count": 500000,
+        "character_limit": 500000
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "characters",
+        "title": "Characters",
+        "kind": "monthly",
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "0 of 500k characters left"
+      }
+    ],
+    "facts": []
+  }
+}

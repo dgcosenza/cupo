@@ -1,0 +1,38 @@
+{
+  "description": "Two TOKENS_LIMIT entries: the first one in the answer is read (40 gives 0.4).",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 200,
+      "body": {
+        "data": {
+          "limits": [
+            {
+              "type": "TOKENS_LIMIT",
+              "percentage": 40
+            },
+            {
+              "type": "TOKENS_LIMIT",
+              "percentage": 75
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "fiveHour",
+        "title": "5-hour token usage",
+        "kind": "fiveHour",
+        "usedFraction": 0.4,
+        "resetsAt": null,
+        "durationSeconds": 18000,
+        "note": "Token usage in the current five-hour window."
+      }
+    ],
+    "facts": []
+  }
+}

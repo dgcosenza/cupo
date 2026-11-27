@@ -1,0 +1,33 @@
+{
+  "description": "A typical prepaid balance of 812.50 USD.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balance": 812.5
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.linkup.so/v1/credits/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "$812.50"
+      }
+    ]
+  }
+}

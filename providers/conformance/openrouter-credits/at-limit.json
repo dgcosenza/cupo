@@ -1,0 +1,36 @@
+{
+  "description": "All 40 credits bought are used: nothing left, so the used fraction is 1 and the balance is 0.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "data": {
+          "total_credits": 40,
+          "total_usage": 40
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [
+      {
+        "id": "credits",
+        "title": "Credits",
+        "kind": null,
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "0 of 40 credits left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "0"
+      }
+    ]
+  }
+}

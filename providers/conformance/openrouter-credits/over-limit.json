@@ -1,0 +1,30 @@
+{
+  "description": "Usage of 41 against 40 credits bought: the used fraction is clamped to 1 and the note shows 0 left. The facts are not compared, because the balance is negative and SCHEMA.md does not define how a negative amount renders.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "data": {
+          "total_credits": 40,
+          "total_usage": 41
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [
+      {
+        "id": "credits",
+        "title": "Credits",
+        "kind": null,
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "0 of 40 credits left"
+      }
+    ]
+  }
+}

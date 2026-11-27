@@ -1,0 +1,29 @@
+{
+  "description": "A wallet that carries only the balance and the low-balance flag: the other facts are left out.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "wallet": {
+      "status": 200,
+      "body": {
+        "wallet": {
+          "balance_dollars": 0,
+          "low_balance": true
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance (dollars)",
+        "value": "0"
+      },
+      {
+        "label": "Low balance",
+        "value": "Yes"
+      }
+    ]
+  }
+}

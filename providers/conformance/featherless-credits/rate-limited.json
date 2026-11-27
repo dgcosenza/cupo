@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 429 with Retry-After of 10 seconds.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 429, "headers": { "Retry-After": "10" }, "bodyText": "Too Many Requests" }
+  },
+  "expect": { "error": "rateLimited", "retryAfterSeconds": 10 }
+}

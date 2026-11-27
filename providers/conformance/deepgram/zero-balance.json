@@ -1,0 +1,31 @@
+{
+  "description": "A balance used up to zero. Deepgram documents no limit for this operation, so this is the zero-balance case.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 200,
+      "body": {
+        "balances": [
+          {
+            "balance_id": "00000000-0000-4000-8000-0000000000b2",
+            "amount": 0,
+            "units": "USD"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "$0.00"
+      }
+    ]
+  }
+}

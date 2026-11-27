@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "hyperbolic",
+  "displayName": "Hyperbolic credit balance",
+  "vendor": "Hyperbolic",
+  "summary": "Credit balance of a Hyperbolic account, in dollars: the vendor states that one credit is one dollar.",
+  "status": "experimental",
+  "documentation": "https://hyperbolic.ai/docs/api-reference/balances/get-the-current-user-or-organization-accounts-balance.md",
+  "fallbackSymbol": "creditcard",
+  "tintHex": "#0EA5E9",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": ["HYPERBOLIC_API_KEY"],
+      "help": "A Bearer API key of the Hyperbolic account whose balance is read."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.hyperbolic.ai/v2/customer/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Credit balance",
+      "value": { "path": "balanceCents", "scale": 0.01 },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

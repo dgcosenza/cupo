@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "featherless-credits",
+  "displayName": "Featherless AI credits",
+  "vendor": "Featherless AI",
+  "summary": "Credit balance of a Featherless AI account, and the part reserved for requests in flight.",
+  "status": "experimental",
+  "documentation": "https://featherless.ai/docs/api-reference-credits",
+  "fallbackSymbol": "creditcard",
+  "tintHex": "#7C3AED",
+  "credentials": {
+    "secret": {
+      "label": "Admin API key",
+      "env": ["FEATHERLESS_API_KEY"],
+      "help": "An API key that belongs to an organization Admin; keys of other members get HTTP 403 on this route."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.featherless.ai/credits/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Available credit",
+      "value": { "path": "available_usd" },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Balance",
+      "value": { "path": "balance_usd" },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Reserved for requests in flight",
+      "value": { "path": "reserved_usd" },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

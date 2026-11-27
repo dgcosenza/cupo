@@ -1,0 +1,21 @@
+{
+  "description": "HTTP 429 with a Retry-After header: the account page lists no 429 answer, so this case tests the schema mapping only.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "45"
+      },
+      "body": {
+        "title": "Too Many Requests",
+        "status": 429
+      }
+    }
+  },
+  "expect": {
+    "error": "rateLimited",
+    "retryAfterSeconds": 45
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "elevenlabs",
+  "displayName": "ElevenLabs",
+  "vendor": "ElevenLabs",
+  "summary": "Characters used against this subscription's character limit.",
+  "status": "experimental",
+  "documentation": "https://elevenlabs.io/docs/api-reference/user/subscription/get",
+  "fallbackSymbol": "waveform",
+  "tintHex": "#111827",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "ELEVENLABS_API_KEY"
+      ],
+      "help": "Create the key at https://elevenlabs.io/app/settings/api-keys."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "subscription",
+      "method": "GET",
+      "url": "https://api.elevenlabs.io/v1/user/subscription",
+      "headers": {
+        "xi-api-key": "{{secret}}"
+      }
+    }
+  ],
+  "plan": {
+    "from": "subscription",
+    "path": "tier",
+    "style": "capitalized"
+  },
+  "windows": [
+    {
+      "id": "characters",
+      "title": "Characters",
+      "kindFrom": {
+        "path": "character_refresh_period",
+        "map": {
+          "monthly_period": "monthly"
+        }
+      },
+      "used": {
+        "path": "character_count"
+      },
+      "limit": {
+        "path": "character_limit"
+      },
+      "resetsAt": {
+        "path": "next_character_count_reset_unix",
+        "format": "epochSeconds"
+      },
+      "note": "{{remaining}} of {{limit}} characters left"
+    }
+  ],
+  "facts": []
+}

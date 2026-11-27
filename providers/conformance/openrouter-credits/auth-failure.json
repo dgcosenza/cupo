@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 403: a regular API key is refused. The credits page documents 403 as insufficient permissions and says that only management keys can perform this operation.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 403,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

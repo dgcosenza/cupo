@@ -1,0 +1,13 @@
+{
+  "description": "The connection fails before any HTTP status arrives.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "transportError": true
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

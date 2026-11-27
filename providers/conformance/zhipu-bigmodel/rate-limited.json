@@ -1,0 +1,18 @@
+{
+  "description": "HTTP 429 with Retry-After 300 maps to rateLimited.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "300"
+      },
+      "bodyText": "Too many requests"
+    }
+  },
+  "expect": {
+    "error": "rateLimited",
+    "retryAfterSeconds": 300
+  }
+}

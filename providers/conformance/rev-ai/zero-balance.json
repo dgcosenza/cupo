@@ -1,0 +1,35 @@
+{
+  "description": "An account with no balance: all three figures are zero and are shown as zero dollars.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "email": "developer@example.com",
+        "free_balance": 0,
+        "purchased_balance": 0,
+        "total_balance": 0,
+        "balance_seconds": 0,
+        "hipaa_enabled": false
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance",
+        "value": "$0.00"
+      },
+      {
+        "label": "Free balance",
+        "value": "$0.00"
+      },
+      {
+        "label": "Purchased balance",
+        "value": "$0.00"
+      }
+    ]
+  }
+}

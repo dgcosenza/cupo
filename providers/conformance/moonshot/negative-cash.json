@@ -1,0 +1,24 @@
+{
+  "description": "Cash below zero (money owed): available equals voucher. The facts are not compared, because SCHEMA.md does not define how a negative amount renders.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "code": 0,
+        "data": {
+          "available_balance": 4,
+          "voucher_balance": 4,
+          "cash_balance": -1.5
+        },
+        "scode": "0x0",
+        "status": true
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": []
+  }
+}

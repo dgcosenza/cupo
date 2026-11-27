@@ -1,0 +1,38 @@
+{
+  "description": "A null DIEM balance, which the vendor documents for an account that is not staking: the window is left out.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "canConsume": true,
+        "consumptionCurrency": "USD",
+        "balances": {
+          "diem": null,
+          "usd": 4.2,
+          "bundledCredits": null,
+          "earnedCredits": null
+        },
+        "diemEpochAllocation": 0
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Can make requests",
+        "value": "Yes"
+      },
+      {
+        "label": "USD balance",
+        "value": "$4.20"
+      },
+      {
+        "label": "Consumption currency",
+        "value": "USD"
+      }
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "description": "A team wallet with 12.50 dollars in total, 10 in cash and 2.50 promotional, 187.25 dollars consumed over its lifetime, and no low-balance flag.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "wallet": {
+      "status": 200,
+      "body": {
+        "wallet": {
+          "balance_cents": 1250,
+          "balance_dollars": 12.5,
+          "cash_balance_cents": 1000,
+          "cash_balance_dollars": 10,
+          "promotional_balance_cents": 250,
+          "promotional_balance_dollars": 2.5,
+          "lifetime_loaded_cents": 20000,
+          "lifetime_loaded_dollars": 200,
+          "lifetime_consumed_cents": 18725,
+          "lifetime_consumed_dollars": 187.25,
+          "low_balance": false
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance (dollars)",
+        "value": "12.5"
+      },
+      {
+        "label": "Cash balance (dollars)",
+        "value": "10"
+      },
+      {
+        "label": "Promotional balance (dollars)",
+        "value": "2.5"
+      },
+      {
+        "label": "Lifetime consumed (dollars)",
+        "value": "187.25"
+      },
+      {
+        "label": "Low balance",
+        "value": "No"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "wallet",
+      "method": "GET",
+      "url": "https://app.resemble.ai/billing/api/v1/wallet",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

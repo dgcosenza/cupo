@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 200 with a changes list but no total, so no balance can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": { "teamId": "team-example-0001" },
+  "responses": {
+    "prepaidBalance": { "status": 200, "body": { "changes": [] } }
+  },
+  "expect": { "error": "invalidResponse" }
+}

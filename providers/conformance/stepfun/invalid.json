@@ -1,0 +1,16 @@
+{
+  "description": "An answer with only the fixed object field is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "object": "account"
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

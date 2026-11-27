@@ -1,0 +1,62 @@
+{
+  "description": "120 of a 500 USD monthly limit used; no reset is documented, so the monthly duration is the 30-day fallback; the admin key is a bearer token.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "spendLimit": {
+      "status": 200,
+      "body": {
+        "limits": {
+          "completion": {
+            "no_monthly_limit": false,
+            "monthly_limit_reached": false,
+            "usage": 120,
+            "vibe_usage": 0,
+            "total_usage": 120,
+            "usage_limit": 500
+          },
+          "currency": "USD",
+          "last_payment_failure": false,
+          "last_payment_failure_protection": null
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "monthly-limit",
+        "title": "Monthly spending limit",
+        "kind": "monthly",
+        "usedFraction": 0.24,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "380 of 500 left this month"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Used against the limit",
+        "value": "$120.00"
+      },
+      {
+        "label": "Monthly limit reached",
+        "value": "No"
+      },
+      {
+        "label": "No monthly limit configured",
+        "value": "No"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "spendLimit",
+      "method": "GET",
+      "url": "https://api.mistral.ai/v1/admin/spend-limit",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

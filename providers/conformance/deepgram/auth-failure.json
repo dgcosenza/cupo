@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 401. Deepgram documents only 400 for these operations, so this case checks the generic status mapping, not a documented answer.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 401,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

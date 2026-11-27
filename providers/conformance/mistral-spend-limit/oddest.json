@@ -1,0 +1,38 @@
+{
+  "description": "A null total_usage, which the schema allows: the window and the usage fact are left out, and the two flags remain.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "spendLimit": {
+      "status": 200,
+      "body": {
+        "limits": {
+          "completion": {
+            "no_monthly_limit": false,
+            "monthly_limit_reached": false,
+            "usage": null,
+            "vibe_usage": 0,
+            "total_usage": null,
+            "usage_limit": 500
+          },
+          "currency": "USD",
+          "last_payment_failure": false,
+          "last_payment_failure_protection": null
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Monthly limit reached",
+        "value": "No"
+      },
+      {
+        "label": "No monthly limit configured",
+        "value": "No"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{"claudeAiOauth":{"accessToken":"FAKE-CLAUDE-ACCESS-TOKEN","refreshToken":"FAKE-CLAUDE-REFRESH-TOKEN","expiresAt":1791762238157,"refreshTokenExpiresAt":1793151955157,"scopes":["user:file_upload","user:inference","user:mcp_servers","user:plugins","user:profile","user:sessions:claude_code"],"subscriptionType":"pro","rateLimitTier":"default_claude_ai"}}

@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 429. The credits endpoint page does not list this status; the case checks the generic mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 429,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "rateLimited"
+  }
+}

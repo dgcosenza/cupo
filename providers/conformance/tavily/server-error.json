@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 503. The usage page lists 200, 401 and 429 only; the case checks the generic 5xx mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 503,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

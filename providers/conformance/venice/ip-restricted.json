@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 403 for a key restricted to other IP addresses maps to needsAuthentication.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 403,
+      "body": {
+        "error": "This API key is restricted to configured IP addresses, and this request's source IP is not allowed"
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

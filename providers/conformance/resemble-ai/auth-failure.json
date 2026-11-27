@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 401: the API key was not provided or is not valid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "wallet": {
+      "status": 401,
+      "body": {
+        "error": "A valid API key was not provided."
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

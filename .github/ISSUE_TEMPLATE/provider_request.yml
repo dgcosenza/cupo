@@ -1,0 +1,86 @@
+name: Provider request
+description: Ask for a service or an AI agent to be added, with its usage documentation.
+title: "[Provider]: "
+labels: ["provider-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cupo reads usage only from a documented usage source. It never asks for a password and never reads browser cookies (see providers/SCHEMA.md). Before you post, check that the service publishes an endpoint or a local source for its usage, quota or balance.
+
+        Do not paste an API key, a token, an e-mail address or an account identifier from your own account. An invented example in the documented shape is enough.
+
+  - type: input
+    id: service-name
+    attributes:
+      label: Service or agent name
+    validations:
+      required: true
+
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor
+      description: The company or project that publishes the service.
+    validations:
+      required: true
+
+  - type: input
+    id: docs-url
+    attributes:
+      label: Usage or API documentation URL
+      description: The vendor's own page that documents the usage, quota, balance or billing endpoint. Use an https address.
+      placeholder: "https://"
+    validations:
+      required: true
+
+  - type: input
+    id: usage-page-url
+    attributes:
+      label: Usage page URL (optional)
+      description: The page where a person sees their own usage, quota or balance.
+      placeholder: "https://"
+    validations:
+      required: false
+
+  - type: textarea
+    id: limits
+    attributes:
+      label: How the limits work
+      description: Name the windows or balances the service reports, for example a 5-hour window and a weekly window, or a prepaid balance. Say which unit they use (tokens, requests, characters, minutes or money), when each one resets (a fixed time, a rolling period or never), and whether the service reports the amount used, the amount remaining or a percentage.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: authentication
+    attributes:
+      label: How is the usage endpoint authenticated?
+      options:
+        - API key sent in a request header
+        - Bearer token made from an API key
+        - Management or administrator key
+        - Sign-in token of an official command-line tool
+        - Browser cookies or a password only
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else (optional)
+      description: Regional hosts, versioned endpoints, plans without a usage endpoint, or a public open-source client that calls the endpoint. A third-party client does not replace the vendor's documentation.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: The documentation link is the vendor's own page, not a third-party guide.
+          required: true
+        - label: I have not included any key, token, e-mail address or account identifier.
+          required: true
+        - label: I have read providers/SCHEMA.md and docs/PROVIDERS-CONTRIBUTING.md.
+          required: true

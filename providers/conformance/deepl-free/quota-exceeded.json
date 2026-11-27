@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 456, which the usage reference lists as quota exceeded for this operation. The schema maps any status outside okStatuses to unavailable.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 456,
+      "body": {
+        "message": "Quota exceeded. The character limit has been reached."
+      }
+    }
+  },
+  "expect": {
+    "error": "unavailable"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "openrouter",
+  "displayName": "OpenRouter key",
+  "vendor": "OpenRouter",
+  "summary": "Spending limit and usage of this one OpenRouter API key.",
+  "status": "experimental",
+  "documentation": "https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key",
+  "fallbackSymbol": "key",
+  "tintHex": "#6366F1",
+  "usagePageURL": "https://openrouter.ai/settings/credits",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "OPENROUTER_API_KEY"
+      ],
+      "help": "The API key whose spending limit is read."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "key",
+      "method": "GET",
+      "url": "https://openrouter.ai/api/v1/key",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "key-limit",
+      "title": "Key limit",
+      "kindFrom": {
+        "path": "data.limit_reset",
+        "map": {
+          "daily": "daily",
+          "weekly": "weekly",
+          "monthly": "monthly"
+        }
+      },
+      "remaining": {
+        "path": "data.limit_remaining"
+      },
+      "limit": {
+        "path": "data.limit"
+      },
+      "note": "{{remaining}} of {{limit}} USD left"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Used this month (UTC)",
+      "value": {
+        "path": "data.usage_monthly"
+      },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Used in total",
+      "value": {
+        "path": "data.usage"
+      },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Limit reset",
+      "value": {
+        "path": "data.limit_reset"
+      },
+      "style": "capitalized"
+    }
+  ]
+}

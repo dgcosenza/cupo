@@ -1,0 +1,42 @@
+{
+  "description": "No monthly limit configured: usage_limit is null, so the window is left out and the usage fact stays.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "spendLimit": {
+      "status": 200,
+      "body": {
+        "limits": {
+          "completion": {
+            "no_monthly_limit": true,
+            "monthly_limit_reached": false,
+            "usage": 35,
+            "vibe_usage": 0,
+            "total_usage": 35,
+            "usage_limit": null
+          },
+          "currency": "USD",
+          "last_payment_failure": false,
+          "last_payment_failure_protection": null
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Used against the limit",
+        "value": "$35.00"
+      },
+      {
+        "label": "Monthly limit reached",
+        "value": "No"
+      },
+      {
+        "label": "No monthly limit configured",
+        "value": "Yes"
+      }
+    ]
+  }
+}

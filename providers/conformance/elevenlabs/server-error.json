@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 503. The subscription page lists 200 and 422 only; the case checks the generic 5xx mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "subscription": {
+      "status": 503,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401 with a string error body. The page declares error bodies as type string and gives no example text.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "userinfo": {
+      "status": 401,
+      "body": "Unauthorized"
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

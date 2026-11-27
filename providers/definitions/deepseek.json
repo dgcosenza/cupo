@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "deepseek",
+  "displayName": "DeepSeek",
+  "vendor": "DeepSeek",
+  "summary": "Balance of the DeepSeek API account: total, topped up and granted (not expired).",
+  "status": "experimental",
+  "documentation": "https://api-docs.deepseek.com/api/get-user-balance/",
+  "fallbackSymbol": "cpu",
+  "tintHex": "#2563EB",
+  "usagePageURL": "https://platform.deepseek.com/",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "DEEPSEEK_API_KEY"
+      ]
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.deepseek.com/user/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Balance",
+      "value": {
+        "path": "balance_infos[0].total_balance"
+      },
+      "style": "currency",
+      "currency": {
+        "path": "balance_infos[0].currency"
+      }
+    },
+    {
+      "label": "Topped up",
+      "value": {
+        "path": "balance_infos[0].topped_up_balance"
+      },
+      "style": "currency",
+      "currency": {
+        "path": "balance_infos[0].currency"
+      }
+    },
+    {
+      "label": "Granted, not expired",
+      "value": {
+        "path": "balance_infos[0].granted_balance"
+      },
+      "style": "currency",
+      "currency": {
+        "path": "balance_infos[0].currency"
+      }
+    }
+  ]
+}

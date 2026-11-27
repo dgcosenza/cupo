@@ -1,0 +1,57 @@
+{
+  "description": "Pay-as-you-go usage past both limits (15,100 of 15,000 plan credits, 2,100 of 2,000 key credits): both used fractions are clamped to 1 and both notes show 0 left.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "key": {
+          "usage": 2100,
+          "limit": 2000,
+          "search_usage": 2100,
+          "extract_usage": 0,
+          "crawl_usage": 0,
+          "map_usage": 0,
+          "research_usage": 0
+        },
+        "account": {
+          "current_plan": "Bootstrap",
+          "plan_usage": 15100,
+          "plan_limit": 15000,
+          "paygo_usage": 100,
+          "paygo_limit": 0,
+          "search_usage": 15100,
+          "extract_usage": 0,
+          "crawl_usage": 0,
+          "map_usage": 0,
+          "research_usage": 0
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": "Bootstrap",
+    "windows": [
+      {
+        "id": "plan",
+        "title": "Plan credits",
+        "kind": "monthly",
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "0 of 15k credits left"
+      },
+      {
+        "id": "key",
+        "title": "This API key",
+        "kind": "monthly",
+        "usedFraction": 1,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "0 of 2k credits left"
+      }
+    ],
+    "facts": []
+  }
+}

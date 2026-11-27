@@ -1,0 +1,38 @@
+{
+  "description": "A postpaid account with every amount at zero.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "object": "account",
+        "type": "postpaid",
+        "balance": 0,
+        "total_cash_balance": 0,
+        "total_voucher_balance": 0
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Available balance",
+        "value": "0"
+      },
+      {
+        "label": "Total top-ups",
+        "value": "0"
+      },
+      {
+        "label": "Total gifts",
+        "value": "0"
+      },
+      {
+        "label": "Account type",
+        "value": "Postpaid"
+      }
+    ]
+  }
+}

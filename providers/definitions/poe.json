@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "poe",
+  "displayName": "Poe",
+  "vendor": "Quora",
+  "summary": "Points you can spend right now, plan and add-on points together.",
+  "status": "experimental",
+  "documentation": "https://creator.poe.com/api-reference/getCurrentBalance",
+  "fallbackSymbol": "bubble.left.and.bubble.right",
+  "tintHex": "#5B21B6",
+  "credentials": {
+    "secret": {
+      "label": "API key",
+      "env": [
+        "POE_API_KEY"
+      ],
+      "help": "Get your API key at https://poe.com/api/keys."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.poe.com/usage/current_balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Points",
+      "value": {
+        "path": "current_point_balance"
+      },
+      "style": "number"
+    }
+  ]
+}

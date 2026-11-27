@@ -1,0 +1,40 @@
+{
+  "description": "An empty account: all three balances are 0.00 and print as 0.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "userinfo": {
+      "status": 200,
+      "body": {
+        "data": {
+          "id": "example-user-id",
+          "name": "",
+          "image": "",
+          "email": "",
+          "balance": "0.00",
+          "status": "normal",
+          "chargeBalance": "0.00",
+          "totalBalance": "0.00"
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance",
+        "value": "0"
+      },
+      {
+        "label": "Balance",
+        "value": "0"
+      },
+      {
+        "label": "Charge balance",
+        "value": "0"
+      }
+    ]
+  }
+}

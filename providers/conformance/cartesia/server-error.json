@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 500: the endpoint page lists only the 200 answer, so this case tests the schema mapping only.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 500,
+      "body": {
+        "error": "Internal server error."
+      }
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

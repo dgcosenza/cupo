@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 401: the admin API key is missing or is not valid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 401,
+      "body": {
+        "error": "Unauthorized."
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

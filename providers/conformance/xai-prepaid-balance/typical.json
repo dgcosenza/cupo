@@ -1,0 +1,34 @@
+{
+  "description": "A 30.00 USD purchase and 4.50 USD of spend: the changes sum to -2550 cents, so 25.50 USD of prepaid credit is left.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": { "teamId": "team-example-0001" },
+  "responses": {
+    "prepaidBalance": {
+      "status": 200,
+      "body": {
+        "changes": [
+          { "teamId": "team-example-0001", "changeOrigin": "PURCHASE", "amount": { "val": "-3000" }, "createTime": "2026-09-01T10:00:00Z" },
+          { "teamId": "team-example-0001", "changeOrigin": "SPEND", "amount": { "val": "450" }, "createTime": "2026-09-15T08:30:00Z" }
+        ],
+        "total": { "val": "-2550" }
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "prepaidBalance",
+      "method": "GET",
+      "url": "https://management-api.x.ai/v1/billing/teams/team-example-0001/prepaid/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Prepaid credit left", "value": "$25.50" }
+    ]
+  }
+}

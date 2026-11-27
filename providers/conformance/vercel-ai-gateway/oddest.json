@@ -1,0 +1,27 @@
+{
+  "description": "A balance of 1,234,567.89 USD, and a total used given as a JSON number.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "balance": "1234567.89",
+        "total_used": 0
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Credits left",
+        "value": "$1,234,567.89"
+      },
+      {
+        "label": "Credits used to date",
+        "value": "$0.00"
+      }
+    ]
+  }
+}

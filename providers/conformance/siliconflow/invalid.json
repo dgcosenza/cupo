@@ -1,0 +1,17 @@
+{
+  "description": "A 200 answer without the data object: no balance can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "userinfo": {
+      "status": 200,
+      "body": {
+        "message": "",
+        "status": true
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "description": "The first balance of the project: 250.50 USD.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 200,
+      "body": {
+        "balances": [
+          {
+            "balance_id": "00000000-0000-4000-8000-0000000000b1",
+            "amount": 250.5,
+            "units": "USD",
+            "purchase_order_id": "PO-EXAMPLE-0001"
+          }
+        ]
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balances",
+      "method": "GET",
+      "url": "https://api.deepgram.com/v1/projects/00000000-0000-4000-8000-0000000000a1/balances",
+      "headers": {
+        "Authorization": "Token <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "$250.50"
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "description": "HTTP 500 with a problem document: the schema reads it as a network failure.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 500,
+      "headers": {
+        "Content-Type": "application/problem+json"
+      },
+      "body": {
+        "title": "Internal Server Error",
+        "status": 500
+      }
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

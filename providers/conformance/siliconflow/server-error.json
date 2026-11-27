@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 503 with a string error body: the page labels this status Overloaded.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "userinfo": {
+      "status": 503,
+      "body": "Overloaded"
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

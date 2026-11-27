@@ -1,0 +1,33 @@
+{
+  "description": "A balance of 1,234.50 USD; the admin key is sent as a bearer token.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "org": {
+      "status": 200,
+      "body": {
+        "name": "Example Organization",
+        "balance": 1234.5
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Organization balance",
+        "value": "$1,234.50"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "org",
+      "method": "GET",
+      "url": "https://api-v2.requesty.ai/v1/manage/org",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

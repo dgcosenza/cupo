@@ -1,0 +1,23 @@
+{
+  "description": "A large prepaid balance of 1234567.5 USD: the currency style groups the thousands and always shows two decimals. The schema states no rounding rule, so the case avoids a value with more than two decimals.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balance": 1234567.5
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "$1,234,567.50"
+      }
+    ]
+  }
+}

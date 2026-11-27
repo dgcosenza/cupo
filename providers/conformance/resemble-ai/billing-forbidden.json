@@ -1,0 +1,17 @@
+{
+  "description": "HTTP 403: the API key owner cannot manage billing, or the Billing API is unavailable for the customer's billing arrangement.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "wallet": {
+      "status": 403,
+      "body": {
+        "error": "The API key owner cannot manage billing.",
+        "error_code": "example_code"
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

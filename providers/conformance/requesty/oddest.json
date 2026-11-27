@@ -1,0 +1,23 @@
+{
+  "description": "A balance sent as a string with one decimal; the currency style shows two.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "org": {
+      "status": 200,
+      "body": {
+        "name": "Example Organization",
+        "balance": "2500.1"
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Organization balance",
+        "value": "$2,500.10"
+      }
+    ]
+  }
+}

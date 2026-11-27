@@ -1,0 +1,46 @@
+{
+  "description": "A management key reads 100 credits bought and 25.5 used: 25.5 % used, 74.5 left. No kind and no reset are documented.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "data": {
+          "total_credits": 100,
+          "total_usage": 25.5
+        }
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "credits",
+      "method": "GET",
+      "url": "https://openrouter.ai/api/v1/credits",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [
+      {
+        "id": "credits",
+        "title": "Credits",
+        "kind": null,
+        "usedFraction": 0.255,
+        "resetsAt": null,
+        "durationSeconds": null,
+        "note": "74.5 of 100 credits left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "74.5"
+      }
+    ]
+  }
+}

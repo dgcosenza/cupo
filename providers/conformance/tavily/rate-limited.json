@@ -1,0 +1,22 @@
+{
+  "description": "HTTP 429 with a Retry-After header of 60 seconds. The usage page documents the header as an integer number of seconds; 60 is an invented value.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "60"
+      },
+      "body": {
+        "detail": {
+          "error": "Your request has been blocked due to excessive requests. Please reduce the rate of requests."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rateLimited",
+    "retryAfterSeconds": 60
+  }
+}

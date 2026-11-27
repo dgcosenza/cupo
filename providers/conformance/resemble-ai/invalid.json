@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 200 without the wallet object: no fact can be rendered, so the answer is invalid.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "wallet": {
+      "status": 200,
+      "body": {
+        "subscription": null
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

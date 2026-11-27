@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 503. Deepgram documents only 400 for this operation; the case checks the generic 5xx mapping.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 503,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

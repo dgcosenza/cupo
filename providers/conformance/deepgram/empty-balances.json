@@ -1,0 +1,18 @@
+{
+  "description": "A 200 answer with an empty balances list: no balance can be read. The page does not say whether a project can have no balance; the schema reads an empty list as invalidResponse.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 200,
+      "body": {
+        "balances": []
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

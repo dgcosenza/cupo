@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401 maps to needsAuthentication.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 401,
+      "bodyText": "Unauthorized"
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

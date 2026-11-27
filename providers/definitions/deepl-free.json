@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "deepl-free",
+  "displayName": "DeepL API Free",
+  "vendor": "DeepL",
+  "summary": "Characters translated in the current monthly usage period, against the character limit of the DeepL API Free plan.",
+  "status": "experimental",
+  "documentation": "https://developers.deepl.com/api-reference/usage-and-quota/check-usage-and-limits",
+  "fallbackSymbol": "translate",
+  "tintHex": "#1F3A5A",
+  "usagePageURL": "https://www.deepl.com/your-account/usage",
+  "credentials": {
+    "secret": {
+      "label": "Authentication key",
+      "env": [
+        "DEEPL_AUTH_KEY"
+      ],
+      "help": "Authentication key from the API Keys & Limits tab (www.deepl.com/your-account/keys) of your DeepL account."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "usage",
+      "method": "GET",
+      "url": "https://api-free.deepl.com/v2/usage",
+      "headers": {
+        "Authorization": "DeepL-Auth-Key {{secret}}"
+      }
+    }
+  ],
+  "windows": [
+    {
+      "id": "characters",
+      "title": "Characters",
+      "kind": "monthly",
+      "used": {
+        "path": "character_count"
+      },
+      "limit": {
+        "path": "character_limit"
+      },
+      "note": "{{remaining}} of {{limit}} characters left"
+    }
+  ],
+  "facts": []
+}

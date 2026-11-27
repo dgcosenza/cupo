@@ -1,0 +1,52 @@
+{
+  "description": "Amounts sent as strings in EUR: 120.25 of 500 used gives 0.2405, and 379.75 left shows as 380.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "spendLimit": {
+      "status": 200,
+      "body": {
+        "limits": {
+          "completion": {
+            "no_monthly_limit": false,
+            "monthly_limit_reached": false,
+            "usage": "120.25",
+            "vibe_usage": 0,
+            "total_usage": "120.25",
+            "usage_limit": "500"
+          },
+          "currency": "EUR",
+          "last_payment_failure": false,
+          "last_payment_failure_protection": null
+        }
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "monthly-limit",
+        "title": "Monthly spending limit",
+        "kind": "monthly",
+        "usedFraction": 0.2405,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "380 of 500 left this month"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Used against the limit",
+        "value": "€120.25"
+      },
+      {
+        "label": "Monthly limit reached",
+        "value": "No"
+      },
+      {
+        "label": "No monthly limit configured",
+        "value": "No"
+      }
+    ]
+  }
+}

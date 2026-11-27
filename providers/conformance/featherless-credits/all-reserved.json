@@ -1,0 +1,28 @@
+{
+  "description": "Everything reserved: a 0.50 USD balance with 0.50 USD reserved, so the available credit is 0.00 USD and new requests are refused by the vendor.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balance_nano_usd": "500000000",
+        "balance_usd": "0.500000000",
+        "reserved_nano_usd": "500000000",
+        "reserved_usd": "0.500000000",
+        "available_nano_usd": "0",
+        "available_usd": "0.000000000",
+        "currency": "usd"
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Available credit", "value": "$0.00" },
+      { "label": "Balance", "value": "$0.50" },
+      { "label": "Reserved for requests in flight", "value": "$0.50" }
+    ]
+  }
+}

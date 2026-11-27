@@ -1,0 +1,22 @@
+{
+  "description": "The sample balance on the vendor's usage page, 295,932,027 points.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "current_point_balance": 295932027
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Points",
+        "value": "295,932,027"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401: invalid or missing API key.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 401,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

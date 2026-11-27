@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 401 with the documented message: authorization not provided.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 401, "bodyText": "Authorization not provided" }
+  },
+  "expect": { "error": "needsAuthentication" }
+}

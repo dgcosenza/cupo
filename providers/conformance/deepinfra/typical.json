@@ -1,0 +1,37 @@
+{
+  "description": "stripe_balance -12.5 means 12.5 ready to spend, and 4.75 was used since the last invoice; the vendor states no unit, so both numbers are shown without a currency.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "checklist": {
+      "status": 200,
+      "body": {
+        "email": true,
+        "suspended": false,
+        "stripe_balance": -12.5,
+        "recent": 4.75,
+        "limit": 50,
+        "suspend_reason": null,
+        "scoped_credits": []
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "checklist",
+      "method": "GET",
+      "url": "https://api.deepinfra.com/payment/checklist",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Ready to spend (no unit given)", "value": "12.5" },
+      { "label": "Usage since last invoice (no unit given)", "value": "4.75" }
+    ]
+  }
+}

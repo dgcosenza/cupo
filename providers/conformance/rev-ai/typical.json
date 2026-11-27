@@ -1,0 +1,45 @@
+{
+  "description": "A developer account with 5.50 USD free and 8.50 USD purchased, 14 USD in total; the e-mail field is not read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "account": {
+      "status": 200,
+      "body": {
+        "email": "developer@example.com",
+        "free_balance": 5.5,
+        "purchased_balance": 8.5,
+        "total_balance": 14,
+        "balance_seconds": 0,
+        "hipaa_enabled": false
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance",
+        "value": "$14.00"
+      },
+      {
+        "label": "Free balance",
+        "value": "$5.50"
+      },
+      {
+        "label": "Purchased balance",
+        "value": "$8.50"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "account",
+      "method": "GET",
+      "url": "https://api.rev.ai/speechtotext/v1/account",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

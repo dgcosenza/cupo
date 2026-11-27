@@ -1,0 +1,18 @@
+{
+  "description": "An empty limits list has no TOKENS_LIMIT entry, so there is no window and no fact.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 200,
+      "body": {
+        "data": {
+          "limits": []
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401: the error codes page documents 401 as Authentication Fails, caused by a wrong API key. The balance page itself lists only 200.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 401,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

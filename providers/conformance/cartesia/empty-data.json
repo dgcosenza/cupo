@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 200 with an empty data array: nothing can be summed, so no fact is shown and the answer is invalid. The endpoint documents zero-credit buckets for empty periods, so this is not a normal answer.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "data": []
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

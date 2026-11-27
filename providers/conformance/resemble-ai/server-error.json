@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 500, which the wallet page lists as an unexpected billing error: the schema reads it as a network failure.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "wallet": {
+      "status": 500,
+      "body": {
+        "error": "An unexpected billing error occurred."
+      }
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

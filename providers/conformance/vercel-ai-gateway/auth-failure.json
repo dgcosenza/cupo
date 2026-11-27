@@ -1,0 +1,18 @@
+{
+  "description": "HTTP 401 with the documented authentication message.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Authentication failed (invalid API key or OIDC token)."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

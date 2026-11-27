@@ -1,0 +1,46 @@
+{
+  "description": "Numbers sent as strings: 2.5 of 10 DIEM left and 3.00 USD.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "canConsume": true,
+        "consumptionCurrency": "DIEM",
+        "balances": {
+          "diem": "2.5",
+          "usd": "3.00"
+        },
+        "diemEpochAllocation": "10"
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "diem",
+        "title": "DIEM this epoch",
+        "kind": "daily",
+        "usedFraction": 0.75,
+        "resetsAt": "2026-10-13T00:00:00Z",
+        "durationSeconds": 86400,
+        "note": "2.5 of 10 DIEM left"
+      }
+    ],
+    "facts": [
+      {
+        "label": "Can make requests",
+        "value": "Yes"
+      },
+      {
+        "label": "USD balance",
+        "value": "$3.00"
+      },
+      {
+        "label": "Consumption currency",
+        "value": "DIEM"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "HTTP 400 Invalid Request, the only error the vendor documents for this operation. A status outside okStatuses that is not 401, 403, 429 or a 5xx is unavailable.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {
+    "projectId": "00000000-0000-4000-8000-0000000000a1"
+  },
+  "responses": {
+    "balances": {
+      "status": 400,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "unavailable"
+  }
+}

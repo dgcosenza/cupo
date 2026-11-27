@@ -1,0 +1,37 @@
+{
+  "description": "95.50 USD of credits left and 4.50 USD used, both strings as the vendor sample shows; the key is sent as a bearer token.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "balance": "95.50",
+        "total_used": "4.50"
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Credits left",
+        "value": "$95.50"
+      },
+      {
+        "label": "Credits used to date",
+        "value": "$4.50"
+      }
+    ]
+  },
+  "expectRequests": [
+    {
+      "id": "credits",
+      "method": "GET",
+      "url": "https://ai-gateway.vercel.sh/v1/credits",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ]
+}

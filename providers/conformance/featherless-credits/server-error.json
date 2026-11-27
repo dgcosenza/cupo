@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 500: an internal server error.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 500, "bodyText": "Internal Server Error" }
+  },
+  "expect": { "error": "network" }
+}

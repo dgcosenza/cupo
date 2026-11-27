@@ -1,0 +1,18 @@
+{
+  "description": "A 200 answer without the data object: none of the three balances can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "code": 0,
+        "scode": "0x0",
+        "status": true
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

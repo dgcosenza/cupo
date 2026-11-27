@@ -1,0 +1,34 @@
+{
+  "description": "VCU is in the consumption-currency enumeration but not in its description; with no DIEM and no USD balance, only two facts remain.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "canConsume": true,
+        "consumptionCurrency": "VCU",
+        "balances": {
+          "diem": null,
+          "usd": null,
+          "bundledCredits": 5,
+          "earnedCredits": null
+        },
+        "diemEpochAllocation": 0
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Can make requests",
+        "value": "Yes"
+      },
+      {
+        "label": "Consumption currency",
+        "value": "VCU"
+      }
+    ]
+  }
+}

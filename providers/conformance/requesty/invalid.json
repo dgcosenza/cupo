@@ -1,0 +1,16 @@
+{
+  "description": "A 200 answer without a balance is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "org": {
+      "status": 200,
+      "body": {
+        "name": "Example Organization"
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

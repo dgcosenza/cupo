@@ -1,0 +1,28 @@
+{
+  "description": "Both figures sent as strings that hold numbers, which the schema accepts: the same reading as the typical case.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "character_count": "125000",
+        "character_limit": "500000"
+      }
+    }
+  },
+  "expect": {
+    "windows": [
+      {
+        "id": "characters",
+        "title": "Characters",
+        "kind": "monthly",
+        "usedFraction": 0.25,
+        "resetsAt": null,
+        "durationSeconds": 2592000,
+        "note": "375k of 500k characters left"
+      }
+    ],
+    "facts": []
+  }
+}

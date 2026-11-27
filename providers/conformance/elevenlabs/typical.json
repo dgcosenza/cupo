@@ -1,0 +1,47 @@
+{
+  "description": "A creator subscription with 25,000 of 100,000 characters used. The refresh period is monthly and the reset is 2026-11-01, so the window lasts the 31 days of October.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "subscription": {
+      "status": 200,
+      "body": {
+        "tier": "creator",
+        "character_count": 25000,
+        "character_limit": 100000,
+        "max_credit_limit_extension": 0,
+        "can_extend_character_limit": false,
+        "status": "active",
+        "next_character_count_reset_unix": 1793491200,
+        "currency": "usd",
+        "billing_period": "monthly_period",
+        "character_refresh_period": "monthly_period"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "subscription",
+      "method": "GET",
+      "url": "https://api.elevenlabs.io/v1/user/subscription",
+      "headers": {
+        "xi-api-key": "<secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": "Creator",
+    "windows": [
+      {
+        "id": "characters",
+        "title": "Characters",
+        "kind": "monthly",
+        "usedFraction": 0.25,
+        "resetsAt": "2026-11-01T00:00:00Z",
+        "durationSeconds": 2678400,
+        "note": "75k of 100k characters left"
+      }
+    ],
+    "facts": []
+  }
+}

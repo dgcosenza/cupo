@@ -1,0 +1,386 @@
+import Foundation
+
+// CONTRACT FILE — shared by every target. Additive changes only.
+
+/// One user-editable override of a provider’s data source (shown under "Data Source" in the editor).
+public struct ProviderSettingField: Sendable, Hashable, Identifiable {
+    /// Key into `AgentAccount.settings`.
+    public var key: String
+    public var label: String
+    /// Shown as the text field’s placeholder; describes the default.
+    public var placeholder: String
+    public var help: String
+
+    public var id: String { key }
+
+    public init(key: String, label: String, placeholder: String, help: String) {
+        self.key = key
+        self.label = label
+        self.placeholder = placeholder
+        self.help = help
+    }
+}
+
+/// A vendor’s own mark, drawn by the interface as a vector when it reads better than any SF Symbol. The artwork of
+/// each mark lives in the interface; the contract only names it.
+public enum AgentMark: String, Sendable, Equatable, CaseIterable {
+    /// xAI’s Grok mark: the G the Grok icon shows, crossed by its long slash, as grok.com publishes it.
+    case xAI
+}
+
+/// Static, UI-facing description of a provider. Lives in Core so the UI never
+/// depends on provider implementations.
+public struct ProviderDescriptor: Sendable, Identifiable {
+    public var kind: ProviderKind
+    public var displayName: String
+    public var vendor: String
+    /// One sentence describing what Cupo shows for this agent.
+    public var summary: String
+    /// Short list of the windows this agent has, e.g. "5-hour · Weekly".
+    public var windowSummary: String
+    /// SF Symbol used when no installed app icon can be borrowed.
+    public var fallbackSymbol: String
+    /// A drawn mark shown in place of `fallbackSymbol` when the vendor’s own logo reads better.
+    public var mark: AgentMark? = nil
+    /// Default tint as `#RRGGBB`.
+    public var tintHex: String
+    /// Bundle identifiers of apps whose icon represents this agent, in preference order.
+    public var appBundleIdentifiers: [String]
+    /// Plain-language description of where the numbers come from. Shown in the editor and in Settings.
+    public var dataSourceNote: String
+    /// What the user should do when Cupo reports "needs sign-in".
+    public var signInHint: String
+    /// The provider’s own usage page, when one exists.
+    public var usagePageURL: URL?
+    public var settingsFields: [ProviderSettingField]
+    /// How this agent's windows behave: when they start, what they cover, when they reset.
+    /// Shown with the data-source note.
+    public var windowsNote: String
+    /// `true` when nothing can be read automatically and the user enters the windows by hand
+    /// (custom agents, and the Gemini app). The editor then offers the windows editor.
+    public var isManuallyTracked: Bool
+
+    public var id: String { kind.rawValue }
+}
+
+/// Setting keys understood by the built-in providers.
+public enum ProviderSettingKey {
+    /// Tool home directory override (Codex, Gemini CLI, Grok Build).
+    public static let homePath = "homePath"
+    /// Path to the tool’s executable (Claude Code, Codex, Antigravity, Gemini CLI, Grok Build).
+    public static let cliPath = "cliPath"
+    /// Keychain service name holding the Claude Code credentials.
+    public static let keychainService = "keychainService"
+    /// Path to a Claude Code `.credentials.json` file used instead of the keychain.
+    public static let credentialsPath = "credentialsPath"
+    /// Grok Bot application-support directory.
+    public static let supportPath = "supportPath"
+    /// Path to OpenCode’s SQLite database.
+    public static let databasePath = "databasePath"
+    /// Path to an env-style file (`NAME=value` lines) holding the provider keys OpenCode is run with.
+    public static let keysFilePath = "keysFilePath"
+    /// A token budget per calendar day, e.g. `5M`, `250k` or `1000000`. Empty means no budget.
+    public static let dailyTokenBudget = "dailyTokenBudget"
+    /// A token budget per calendar week. Empty means no budget.
+    public static let weeklyTokenBudget = "weeklyTokenBudget"
+    /// On a hand-maintained account: the identifier of the `AgentTemplate` it was created from. The interface
+    /// uses it to show the tool’s own icon and its usage page. Never shown as an editable field.
+    public static let templateID = "templateID"
+}
+
+public enum ProviderCatalog {
+    /// Every provider, in the order shown in the "Add Agent" gallery.
+    public static let all: [ProviderDescriptor] = [
+        claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, manual,
+    ]
+
+    public static func descriptor(for kind: ProviderKind) -> ProviderDescriptor {
+        switch kind {
+        case .claudeCode: return claudeCode
+        case .codex: return codex
+        case .antigravity: return antigravity
+        case .geminiApp: return geminiApp
+        case .geminiCLI: return geminiCLI
+        case .grokBuild: return grokBuild
+        case .grokBot: return grokBot
+        case .openCode: return openCode
+        case .gitHubCopilot: return gitHubCopilot
+        case .manual: return manual
+        }
+    }
+
+    public static let claudeCode = ProviderDescriptor(
+        kind: .claudeCode,
+        displayName: "Claude Code",
+        vendor: "Anthropic",
+        summary: "5-hour session and weekly limits of your Claude plan.",
+        windowSummary: "5-hour · Weekly",
+        fallbackSymbol: "staroflife.fill",
+        tintHex: "#D97757",
+        appBundleIdentifiers: ["com.anthropic.claudefordesktop"],
+        dataSourceNote: "Reads the Claude Code sign-in from the macOS keychain and asks api.anthropic.com for your current usage. The token is used in memory only and is never stored or logged.",
+        signInHint: "Open Claude Code (or run `claude`) to sign in again.",
+        usagePageURL: URL(string: "https://claude.ai/settings/usage"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Claude Code-credentials",
+                help: "Name of the keychain item that holds the Claude Code sign-in."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.credentialsPath,
+                label: "Credentials file",
+                placeholder: "Not used (keychain)",
+                help: "Optional path to a .credentials.json file to read instead of the keychain."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.cliPath,
+                label: "Claude executable",
+                placeholder: "Detected automatically",
+                help: "Path to the `claude` executable used to renew an expired session."
+            ),
+        ],
+        windowsNote: "The 5-hour window starts with your first request after the previous one has ended, and resets five hours later. The weekly limit resets at a fixed time each week.",
+        isManuallyTracked: false
+    )
+
+    public static let codex = ProviderDescriptor(
+        kind: .codex,
+        displayName: "Codex",
+        vendor: "OpenAI",
+        summary: "5-hour and weekly limits of your ChatGPT plan in Codex.",
+        windowSummary: "5-hour · Weekly",
+        fallbackSymbol: "chevron.left.forwardslash.chevron.right",
+        tintHex: "#10A37F",
+        appBundleIdentifiers: ["com.openai.codex", "com.openai.chat"],
+        dataSourceNote: "Reads the Codex sign-in from ~/.codex/auth.json and asks chatgpt.com for your Codex rate limits. If the session has expired, Cupo asks the Codex CLI itself for the numbers so the CLI renews its own session.",
+        signInHint: "Run `codex login` to sign in again.",
+        usagePageURL: URL(string: "https://chatgpt.com/codex/settings/usage"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.homePath,
+                label: "Codex home",
+                placeholder: "~/.codex",
+                help: "Directory that contains auth.json. Use this to track a second Codex profile."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.cliPath,
+                label: "Codex executable",
+                placeholder: "Detected automatically",
+                help: "Path to the `codex` executable used when the stored session has expired."
+            ),
+        ],
+        windowsNote: "The 5-hour window starts with your first request after the previous one has ended, and resets five hours later. The weekly limit runs for seven days from its own start.",
+        isManuallyTracked: false
+    )
+
+    public static let antigravity = ProviderDescriptor(
+        kind: .antigravity,
+        displayName: "Antigravity",
+        vendor: "Google",
+        summary: "5-hour and weekly limits for Google’s Gemini agents and for the Claude and GPT agents it also runs.",
+        windowSummary: "5-hour · Weekly — Gemini agents, Claude and GPT agents",
+        fallbackSymbol: "atom",
+        tintHex: "#6C5CE7",
+        appBundleIdentifiers: ["com.google.antigravity"],
+        dataSourceNote: "Runs the official Antigravity CLI (`agy -p \"/usage\"`), which reports your quota without starting an agent turn or spending quota. Cupo never reads the Antigravity token.",
+        signInHint: "Open Antigravity or run `agy` to sign in again.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.cliPath,
+                label: "Antigravity CLI",
+                placeholder: "Detected automatically",
+                help: "Path to the `agy` executable."
+            ),
+        ],
+        windowsNote: "Antigravity runs Google’s own agents and agents from other vendors, and limits them separately: the Gemini agents share one 5-hour window and one weekly limit, and the Claude and GPT agents share another pair. A 5-hour window starts with your first request; while a weekly limit is exhausted, its 5-hour window does not apply.",
+        isManuallyTracked: false
+    )
+
+    public static let geminiApp = ProviderDescriptor(
+        kind: .geminiApp,
+        displayName: "Gemini",
+        vendor: "Google",
+        summary: "5-hour and weekly chat limits of the Gemini app, entered by hand.",
+        windowSummary: "5-hour · Weekly (chat)",
+        fallbackSymbol: "sparkle",
+        tintHex: "#4E8DF5",
+        appBundleIdentifiers: ["com.google.GeminiMacOS"],
+        dataSourceNote: "Google offers no way for another app to read Gemini’s chat usage, so nothing is read or sent. Open Gemini’s Usage Limits page, enter what it shows, and Cupo keeps track of the resets.",
+        signInHint: "",
+        usagePageURL: URL(string: "https://gemini.google.com/usage"),
+        settingsFields: [],
+        windowsNote: "Gemini’s chat limit refreshes every five hours until the weekly limit is reached. These limits are separate from Antigravity’s agent limits. Google shows the current figures in Gemini under Settings, Usage Limits.",
+        isManuallyTracked: true
+    )
+
+    public static let geminiCLI = ProviderDescriptor(
+        kind: .geminiCLI,
+        displayName: "Gemini CLI",
+        vendor: "Google",
+        summary: "Per-model quota of Gemini CLI when signed in with a Google account.",
+        windowSummary: "Per-model quota",
+        fallbackSymbol: "terminal.fill",
+        tintHex: "#1A73E8",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Reads the Gemini CLI sign-in from ~/.gemini/oauth_creds.json, renews the short-lived Google access token in memory exactly as the CLI does, and asks Google’s Code Assist service for your per-model quota. Nothing is written back to disk.",
+        signInHint: "Run `gemini` and sign in with Google.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.homePath,
+                label: "Gemini home",
+                placeholder: "~/.gemini",
+                help: "Directory that contains oauth_creds.json."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.cliPath,
+                label: "Gemini executable",
+                placeholder: "Detected automatically",
+                help: "Path to the `gemini` executable. Cupo reads the CLI’s public OAuth client from its install folder."
+            ),
+        ],
+        windowsNote: "Each model has its own request quota. Models that share a quota are shown together.",
+        isManuallyTracked: false
+    )
+
+    public static let grokBuild = ProviderDescriptor(
+        kind: .grokBuild,
+        displayName: "Grok Build",
+        vendor: "xAI",
+        summary: "Weekly credit usage of your Grok plan.",
+        windowSummary: "Weekly",
+        fallbackSymbol: "hammer.fill",
+        mark: .xAI,
+        tintHex: "#475569",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Reads the Grok CLI sign-in from ~/.grok/auth.json and asks the Grok CLI service (cli-chat-proxy.grok.com) for your weekly credit usage. If the session has expired, Cupo runs `grok models` so the official CLI renews it.",
+        signInHint: "Run `grok login` to sign in again.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.homePath,
+                label: "Grok home",
+                placeholder: "~/.grok",
+                help: "Directory that contains auth.json."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.cliPath,
+                label: "Grok executable",
+                placeholder: "Detected automatically",
+                help: "Path to the `grok` executable used to renew an expired session."
+            ),
+        ],
+        windowsNote: "Grok meters usage as credits over a weekly period that all Grok products draw from.",
+        isManuallyTracked: false
+    )
+
+    public static let grokBot = ProviderDescriptor(
+        kind: .grokBot,
+        displayName: "Grok Bot",
+        vendor: "xAI",
+        summary: "Weekly usage as last reported by the Grok Bot app.",
+        windowSummary: "Weekly",
+        fallbackSymbol: "cpu",
+        tintHex: "#0F766E",
+        appBundleIdentifiers: ["com.anysphere.sand"],
+        dataSourceNote: "Reads the weekly-usage cache that the Grok Bot app keeps in ~/Library/Application Support/Grok Bot. No network request is made, so the reading is as fresh as the app’s own last update.",
+        signInHint: "Open Grok Bot and sign in.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.supportPath,
+                label: "Grok Bot data folder",
+                placeholder: "~/Library/Application Support/Grok Bot",
+                help: "Folder where the Grok Bot app stores its data."
+            ),
+        ],
+        windowsNote: "Grok Bot reports one weekly allowance and the time it resets.",
+        isManuallyTracked: false
+    )
+
+    public static let openCode = ProviderDescriptor(
+        kind: .openCode,
+        displayName: "OpenCode",
+        vendor: "OpenCode",
+        summary: "Tokens and cost recorded by OpenCode, the allowance of its OpenRouter key, and your own budgets.",
+        windowSummary: "Usage · Provider allowance · Budgets",
+        fallbackSymbol: "curlybraces",
+        tintHex: "#6B7280",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Reads token counts and cost from OpenCode’s own database on this Mac, read-only, with the system’s sqlite3 tool. When an OpenRouter key is saved for OpenCode, Cupo also asks openrouter.ai what that key has left. The key is used in memory only. Nothing else is read or sent.",
+        signInHint: "Run `opencode` once so that it creates its database.",
+        usagePageURL: nil,
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.dailyTokenBudget,
+                label: "Daily token budget",
+                placeholder: "None",
+                help: "Optional. A number of tokens per day, such as 5M or 250k. Cupo then shows how much of it today’s sessions have used."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.weeklyTokenBudget,
+                label: "Weekly token budget",
+                placeholder: "None",
+                help: "Optional. A number of tokens per week, such as 100M."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.databasePath,
+                label: "OpenCode database",
+                placeholder: "~/.local/share/opencode/opencode.db",
+                help: "Path to OpenCode’s database file."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.keysFilePath,
+                label: "Provider keys file",
+                placeholder: "~/.config/opencode/keys.env",
+                help: "Optional. A file of NAME=value lines that holds OPENROUTER_API_KEY. When it holds no key, ~/.config/opencode/keys.env and then OpenCode’s own saved credentials are tried."
+            ),
+        ],
+        windowsNote: "OpenCode sets no usage windows of its own: the limits come from the provider behind each model. Cupo shows what OpenCode recorded, the daily allowance of OpenRouter’s free models when OpenCode used one of them today, and the daily or weekly token budget you set.",
+        isManuallyTracked: false
+    )
+
+    public static let gitHubCopilot = ProviderDescriptor(
+        kind: .gitHubCopilot,
+        displayName: "GitHub Copilot",
+        vendor: "GitHub",
+        summary: "Monthly allowances for chat, completions and premium requests.",
+        windowSummary: "Monthly",
+        fallbackSymbol: "chevron.left.forwardslash.chevron.right",
+        tintHex: "#6E40C9",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Asks the GitHub CLI (`gh`) for the token of the account it is signed in to, and asks api.github.com what that account’s Copilot allowances have left. The token is used in memory only. Nothing else is read or sent.",
+        signInHint: "Install the GitHub CLI and run `gh auth login`.",
+        usagePageURL: URL(string: "https://github.com/settings/copilot"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.cliPath,
+                label: "GitHub CLI",
+                placeholder: "gh",
+                help: "Path to the `gh` command. Leave empty to find it automatically."
+            ),
+        ],
+        windowsNote: "Copilot’s allowances renew at the start of each month (UTC). Cupo shows every allowance your plan limits: chat messages, code completions and premium requests.",
+        isManuallyTracked: false
+    )
+
+    public static let manual = ProviderDescriptor(
+        kind: .manual,
+        displayName: "Custom Agent",
+        vendor: "Manual entry",
+        summary: "Track any other agent by entering its windows yourself.",
+        windowSummary: "You define the windows",
+        fallbackSymbol: "slider.horizontal.3",
+        tintHex: "#8E8E93",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Nothing is read or sent. You enter the usage and Cupo keeps track of the reset schedule.",
+        signInHint: "",
+        usagePageURL: nil,
+        settingsFields: [],
+        windowsNote: "You choose how long each window lasts and when it resets. Cupo starts a fresh window at each reset.",
+        isManuallyTracked: true
+    )
+}

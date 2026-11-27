@@ -1,0 +1,23 @@
+{
+  "description": "A Pro Classic answer that carries only the two character fields, so the Pro-only facts are left out.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 200,
+      "body": {
+        "character_count": 180118,
+        "character_limit": 1250000
+      }
+    }
+  },
+  "expect": {
+    "windows": [],
+    "facts": [
+      {
+        "label": "Characters used",
+        "value": "180,118"
+      }
+    ]
+  }
+}

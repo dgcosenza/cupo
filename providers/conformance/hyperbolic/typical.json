@@ -1,0 +1,31 @@
+{
+  "description": "A balance of 1250 cents: 12.50 USD of credit, with a zero maximum overdraft.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balanceCents": 1250,
+        "maxOverdraftCents": 0
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.hyperbolic.ai/v2/customer/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Credit balance", "value": "$12.50" }
+    ]
+  }
+}

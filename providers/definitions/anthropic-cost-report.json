@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "anthropic-cost-report",
+  "displayName": "Anthropic API cost this month",
+  "vendor": "Anthropic",
+  "summary": "What the organization's Claude API usage cost in the current UTC month, from the Admin API cost report.",
+  "status": "experimental",
+  "documentation": "https://platform.claude.com/docs/en/api/beta/organization/cost_report/retrieve",
+  "fallbackSymbol": "dollarsign.circle",
+  "tintHex": "#CC785C",
+  "usagePageURL": "https://platform.claude.com/cost",
+  "credentials": {
+    "secret": {
+      "label": "Admin API key",
+      "env": ["ANTHROPIC_ADMIN_KEY"],
+      "help": "An Admin API key (sk-ant-admin01-...) from the Claude Console; a workspace API key does not work."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "costReport",
+      "method": "GET",
+      "url": "https://api.anthropic.com/v1/organizations/cost_report?starting_at={{time:startOfMonthUTC:rfc3339}}&bucket_width=1d&limit=31",
+      "headers": {
+        "x-api-key": "{{secret}}",
+        "anthropic-version": "2023-06-01"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Cost this month (UTC)",
+      "value": { "path": "data[*].results[0].amount", "scale": 0.01, "aggregate": "sum" },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

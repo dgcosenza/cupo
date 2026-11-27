@@ -1,0 +1,16 @@
+{
+  "description": "A 200 answer with none of the fields the definition reads is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 422 Validation Error, the only error status the subscription page lists. The generic mapping gives unavailable.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "subscription": {
+      "status": 422,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "unavailable"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "A 200 answer that is not JSON maps to invalidResponse.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "quotaLimit": {
+      "status": 200,
+      "bodyText": "<html>Service page</html>"
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

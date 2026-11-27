@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 401 with the documented missing-header message maps to needsAuthentication.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "org": {
+      "status": 401,
+      "bodyText": "Unauthorized - missing or empty Authorization header."
+    }
+  },
+  "expect": {
+    "error": "needsAuthentication"
+  }
+}

@@ -1,0 +1,115 @@
+name: Bug report
+description: Report a problem with the macOS app, cupo-probe, the scripts or the documentation.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem.
+
+        Do not report a security vulnerability here. Follow SECURITY.md and use GitHub's private vulnerability reporting.
+
+        Before you paste anything, remove every token, API key, e-mail address, account identifier and path under your home folder. Cupo never prints a token, but the account label that cupo-probe prints is usually an e-mail address, so do not add --show-account to what you share.
+
+  - type: input
+    id: cupo-version
+    attributes:
+      label: Cupo version
+      description: Shown in Settings, About. If you built from source, give the commit hash instead.
+      placeholder: "1.0.0 or a commit hash"
+    validations:
+      required: true
+
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: Apple menu, About This Mac.
+      placeholder: "26.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How did you build or install Cupo?
+      options:
+        - Built from source with Scripts/build.sh or Scripts/bundle.sh
+        - Installed with Scripts/install.sh
+        - Other (describe it in the details)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does the problem appear?
+      options:
+        - Overview or menu bar
+        - Agent detail
+        - Agent editor or Update Usage sheet
+        - Settings or notifications
+        - A reading or status of one agent
+        - cupo-probe
+        - Build, test, bundle or install scripts
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent involved
+      description: Choose Not applicable when the problem is not about one agent.
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity
+        - Gemini (Google app)
+        - Gemini CLI
+        - Grok Build
+        - Grok Bot
+        - OpenCode
+        - Custom agent
+        - Not applicable
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem, and say what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps from a launch of Cupo. If the problem is not about your own accounts, demo mode (--demo) is enough to reproduce it.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic output (optional)
+      description: The output of cupo-probe for the affected agent kind, for example codex or claudeCode, with secrets and paths removed. Do not use --show-account.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console messages (optional)
+      description: Messages of the subsystem net.fnxlabs.cupo, with anything that looks like a token, an e-mail address or an account identifier removed.
+      render: shell
+    validations:
+      required: false

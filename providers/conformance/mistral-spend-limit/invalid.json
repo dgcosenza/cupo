@@ -1,0 +1,18 @@
+{
+  "description": "A completion object with none of the read fields is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "spendLimit": {
+      "status": 200,
+      "body": {
+        "limits": {
+          "completion": {}
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

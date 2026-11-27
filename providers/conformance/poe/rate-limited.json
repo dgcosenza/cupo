@@ -1,0 +1,18 @@
+{
+  "description": "HTTP 429 with Retry-After 60 maps to rateLimited; the route documents no 429 itself.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "60"
+      },
+      "bodyText": "Too many requests"
+    }
+  },
+  "expect": {
+    "error": "rateLimited",
+    "retryAfterSeconds": 60
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "xai-prepaid-balance",
+  "displayName": "xAI prepaid credit",
+  "vendor": "xAI",
+  "summary": "Prepaid API credit left on one xAI team, read with a management key.",
+  "status": "experimental",
+  "documentation": "https://docs.x.ai/developers/rest-api-reference/management/billing",
+  "fallbackSymbol": "creditcard",
+  "tintHex": "#111111",
+  "usagePageURL": "https://console.x.ai/team/default/billing",
+  "credentials": {
+    "secret": {
+      "label": "Management API key",
+      "env": ["XAI_MANAGEMENT_API_KEY"],
+      "help": "A management key from the xAI console (Settings, Management Keys); it is a different credential from a regular API key."
+    },
+    "settings": [
+      {
+        "key": "teamId",
+        "label": "Team ID",
+        "placeholder": "team-id",
+        "help": "The ID of the team whose prepaid credit is read; the management API takes it in the path.",
+        "required": true
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "prepaidBalance",
+      "method": "GET",
+      "url": "https://management-api.x.ai/v1/billing/teams/{{setting:teamId}}/prepaid/balance",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Prepaid credit left",
+      "value": { "path": "total.val", "scale": 0.01, "negate": true },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

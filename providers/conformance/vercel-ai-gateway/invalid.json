@@ -1,0 +1,16 @@
+{
+  "description": "A 200 answer with neither balance nor total_used is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "credits": "95.50"
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

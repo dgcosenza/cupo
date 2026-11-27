@@ -1,0 +1,1 @@
+{"parentID":"msg_FAKE","role":"assistant","mode":"build","agent":"build","path":{"cwd":"/Users/someone/project","root":"/"},"cost":0.0123,"tokens":{"input":1200,"output":340,"reasoning":120,"cache":{"read":56000,"write":0}},"modelID":"nemotron-3-ultra-free","providerID":"opencode","time":{"created":1791703016397,"completed":1791703021397}}

@@ -1,0 +1,17 @@
+{
+  "description": "A 200 answer with an empty balance_infos list: no amount can be read. The page does not say whether the list can be empty; the schema reads an empty list as invalidResponse.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "is_available": false,
+        "balance_infos": []
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

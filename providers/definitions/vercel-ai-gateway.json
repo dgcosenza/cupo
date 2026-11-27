@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "vercel-ai-gateway",
+  "displayName": "Vercel AI Gateway",
+  "vendor": "Vercel",
+  "summary": "AI Gateway Credits left on the team, and the credits used to date.",
+  "status": "experimental",
+  "documentation": "https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api",
+  "fallbackSymbol": "triangle",
+  "tintHex": "#111111",
+  "usagePageURL": "https://vercel.com/dashboard",
+  "credentials": {
+    "secret": {
+      "label": "AI Gateway API key",
+      "env": [
+        "AI_GATEWAY_API_KEY"
+      ],
+      "help": "The team is inferred from this AI Gateway API key."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "credits",
+      "method": "GET",
+      "url": "https://ai-gateway.vercel.sh/v1/credits",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Credits left",
+      "value": {
+        "path": "balance"
+      },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Credits used to date",
+      "value": {
+        "path": "total_used"
+      },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

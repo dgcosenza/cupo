@@ -1,0 +1,50 @@
+{
+  "description": "Balances as the documentation types them, strings with two decimals: 18.20 total, 3.20 balance, 15.00 charge balance. Read as numbers, so no trailing zeros.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "userinfo": {
+      "status": 200,
+      "body": {
+        "data": {
+          "id": "example-user-id",
+          "name": "",
+          "image": "",
+          "email": "",
+          "balance": "3.20",
+          "status": "normal",
+          "chargeBalance": "15.00",
+          "totalBalance": "18.20"
+        }
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "userinfo",
+      "method": "GET",
+      "url": "https://api.siliconflow.com/v1/user/info",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Total balance",
+        "value": "18.2"
+      },
+      {
+        "label": "Balance",
+        "value": "3.2"
+      },
+      {
+        "label": "Charge balance",
+        "value": "15"
+      }
+    ]
+  }
+}

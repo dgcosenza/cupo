@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 200 with a JSON body that carries none of the balance fields.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 200, "body": { "code": 0, "message": "ok" } }
+  },
+  "expect": { "error": "invalidResponse" }
+}

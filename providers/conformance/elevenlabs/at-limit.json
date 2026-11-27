@@ -1,0 +1,37 @@
+{
+  "description": "A pro subscription with all 100,000 characters used: nothing left, so the used fraction is 1.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "subscription": {
+      "status": 200,
+      "body": {
+        "tier": "pro",
+        "character_count": 100000,
+        "character_limit": 100000,
+        "max_credit_limit_extension": 0,
+        "can_extend_character_limit": false,
+        "status": "active",
+        "next_character_count_reset_unix": 1793491200,
+        "currency": "usd",
+        "billing_period": "monthly_period",
+        "character_refresh_period": "monthly_period"
+      }
+    }
+  },
+  "expect": {
+    "plan": "Pro",
+    "windows": [
+      {
+        "id": "characters",
+        "title": "Characters",
+        "kind": "monthly",
+        "usedFraction": 1,
+        "resetsAt": "2026-11-01T00:00:00Z",
+        "durationSeconds": 2678400,
+        "note": "0 of 100k characters left"
+      }
+    ],
+    "facts": []
+  }
+}

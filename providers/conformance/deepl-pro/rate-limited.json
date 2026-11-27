@@ -1,0 +1,20 @@
+{
+  "description": "HTTP 429 with a Retry-After header: the reading is rate limited and the wait is reported.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "usage": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "30"
+      },
+      "body": {
+        "message": "Too many requests. Please wait and resend your request."
+      }
+    }
+  },
+  "expect": {
+    "error": "rateLimited",
+    "retryAfterSeconds": 30
+  }
+}

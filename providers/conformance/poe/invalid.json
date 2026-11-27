@@ -1,0 +1,16 @@
+{
+  "description": "A 200 answer without current_point_balance is an invalid response.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "points": 5
+      }
+    }
+  },
+  "expect": {
+    "error": "invalidResponse"
+  }
+}

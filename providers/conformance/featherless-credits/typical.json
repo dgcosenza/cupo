@@ -1,0 +1,38 @@
+{
+  "description": "A 42.50 USD balance with 0.02 USD reserved for requests in flight, so 42.48 USD is available; the amounts are decimal strings with nine decimals.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "balance_nano_usd": "42500000000",
+        "balance_usd": "42.500000000",
+        "reserved_nano_usd": "20000000",
+        "reserved_usd": "0.020000000",
+        "available_nano_usd": "42480000000",
+        "available_usd": "42.480000000",
+        "currency": "usd"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.featherless.ai/credits/balance",
+      "headers": {
+        "Authorization": "Bearer <secret>"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Available credit", "value": "$42.48" },
+      { "label": "Balance", "value": "$42.50" },
+      { "label": "Reserved for requests in flight", "value": "$0.02" }
+    ]
+  }
+}

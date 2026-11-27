@@ -1,0 +1,14 @@
+{
+  "description": "HTTP 500, which the credits page lists as an internal server error.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 500,
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "network"
+  }
+}

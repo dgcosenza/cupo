@@ -1,0 +1,26 @@
+{
+  "description": "No credits bought: the window is left out because its limit is not above zero, and the balance is 0.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "credits": {
+      "status": 200,
+      "body": {
+        "data": {
+          "total_credits": 0,
+          "total_usage": 0
+        }
+      }
+    }
+  },
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      {
+        "label": "Balance",
+        "value": "0"
+      }
+    ]
+  }
+}

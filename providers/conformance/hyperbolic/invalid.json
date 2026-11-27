@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 200 with the overdraft field only, so no balance can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": { "status": 200, "body": { "maxOverdraftCents": 0 } }
+  },
+  "expect": { "error": "invalidResponse" }
+}

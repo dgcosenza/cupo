@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "rev-ai",
+  "displayName": "Rev AI",
+  "vendor": "Rev AI",
+  "summary": "Free, purchased and total balances of the developer account, in US dollars.",
+  "status": "experimental",
+  "documentation": "https://docs.rev.ai/api/asynchronous/reference/accounts/getaccount",
+  "fallbackSymbol": "mic",
+  "tintHex": "#0B5563",
+  "credentials": {
+    "secret": {
+      "label": "Access token",
+      "env": [
+        "REVAI_ACCESS_TOKEN"
+      ],
+      "help": "Access token generated on the Access Token page of your Rev AI account; the account may hold at most two."
+    },
+    "settings": []
+  },
+  "requests": [
+    {
+      "id": "account",
+      "method": "GET",
+      "url": "https://api.rev.ai/speechtotext/v1/account",
+      "headers": {
+        "Authorization": "Bearer {{secret}}"
+      }
+    }
+  ],
+  "windows": [],
+  "facts": [
+    {
+      "label": "Total balance",
+      "value": {
+        "path": "total_balance"
+      },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Free balance",
+      "value": {
+        "path": "free_balance"
+      },
+      "style": "currency",
+      "currency": "USD"
+    },
+    {
+      "label": "Purchased balance",
+      "value": {
+        "path": "purchased_balance"
+      },
+      "style": "currency",
+      "currency": "USD"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "description": "Credit balance 237.50 USD, top-up 150.00 USD, credit limit 50.00 USD and 12.00 USD owed; the amounts are strings in units of 1/10000 USD.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "balance": {
+      "status": 200,
+      "body": {
+        "availableBalance": "2375000",
+        "cashBalance": "1500000",
+        "creditLimit": "500000",
+        "pendingCharges": "0",
+        "outstandingInvoices": "120000"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "id": "balance",
+      "method": "GET",
+      "url": "https://api.novita.ai/openapi/v1/billing/balance/detail",
+      "headers": {
+        "Authorization": "Bearer <secret>",
+        "Content-Type": "application/json"
+      }
+    }
+  ],
+  "expect": {
+    "plan": null,
+    "windows": [],
+    "facts": [
+      { "label": "Credit balance", "value": "$237.50" },
+      { "label": "Top-up balance", "value": "$150.00" },
+      { "label": "Credit limit", "value": "$50.00" },
+      { "label": "Amount owed", "value": "$12.00" }
+    ]
+  }
+}

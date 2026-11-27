@@ -1,0 +1,9 @@
+{
+  "description": "HTTP 200 with the paging fields but no data list, so no cost can be read.",
+  "now": "2026-10-12T15:00:00Z",
+  "settings": {},
+  "responses": {
+    "costReport": { "status": 200, "body": { "has_more": false, "next_page": null } }
+  },
+  "expect": { "error": "invalidResponse" }
+}
