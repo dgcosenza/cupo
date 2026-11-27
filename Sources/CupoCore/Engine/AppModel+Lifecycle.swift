@@ -13,7 +13,9 @@ extension AppModel {
     public func start() async {
         isSchedulingRequested = true
         if loadTask == nil {
-            loadTask = Task { await self.loadSavedState() }
+            loadTask = Task { [weak self] in
+                await self?.loadSavedState()
+            }
         }
         await loadTask?.value
         reconcileScheduler()

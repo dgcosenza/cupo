@@ -22,9 +22,9 @@ extension AppModel {
         guard !isDataFolderInUse, !isTerminating else { return }
         for id in dueAccountIDs() {
             guard !refreshingAccountIDs.contains(id), backgroundRefreshes[id] == nil else { continue }
-            backgroundRefreshes[id] = Task {
-                await self.refresh(id: id, userInitiated: false)
-                self.backgroundRefreshes[id] = nil
+            backgroundRefreshes[id] = Task { [weak self] in
+                await self?.refresh(id: id, userInitiated: false)
+                self?.backgroundRefreshes[id] = nil
             }
         }
     }
