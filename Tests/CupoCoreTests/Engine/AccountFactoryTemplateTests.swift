@@ -74,7 +74,8 @@ import Testing
         let account = AccountFactory.makeAccount(template: AgentTemplateCatalog.chatGPT, existing: [], now: october)
 
         #expect(account.manualWindows.map(\.title) == ["3-hour window", "Weekly"])
-        #expect(account.manualWindows.map(\.periodSeconds) == [3 * 3_600, 7 * 86_400])
+        let expectedPeriods: [TimeInterval] = [3 * 3_600, 7 * 86_400]
+        #expect(account.manualWindows.map(\.periodSeconds) == expectedPeriods)
     }
 
     @Test func theNameIsMadeUniqueLikeTheNameOfAnyOtherAccount() {
