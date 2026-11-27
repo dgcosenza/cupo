@@ -17,6 +17,8 @@ public enum LiveProviders {
             GitHubCopilotProvider(),
             OpenRouterProvider(),
             DeepSeekProvider(),
+            MoonshotProvider(),
+            SiliconFlowProvider(),
             ManualProvider(),
         ])
     }

@@ -12,7 +12,8 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - GitHub Copilot, read automatically through the GitHub CLI (`gh`): the monthly allowances for premium requests, chat messages and completions that the plan limits.
 - OpenRouter, read automatically from an API key in the macOS keychain: the key’s spending limit as a window and the account’s credit as a fact.
 - DeepSeek, read automatically from an API key in the macOS keychain: the account balance as facts.
-- Eight agent templates that are tracked by hand: Cursor, Windsurf, ChatGPT, Qwen Code, Perplexity, Kiro, Augment Code and Factory Droid. Add Agent has a search field and the groups "Read automatically", "Tracked by hand" and "Custom Agent".
+- Moonshot AI and SiliconFlow, read automatically as experimental providers: each reads an API key from the macOS keychain and shows balance facts from the provider’s documented API, with attention when the available balance is not positive (Moonshot) or the account status is not normal (SiliconFlow).
+- Ten agent templates that are tracked by hand: Cursor, Windsurf, ChatGPT, Qwen Code, Perplexity, Kiro, Augment Code, Factory Droid, Groq and Mistral. Add Agent has a search field and the groups "Read automatically", "Tracked by hand" and "Custom Agent".
 - Monthly windows that reset on the same day each month, or every 30 days.
 - A "Tokens on this Mac" block in the window detail, with the input, output, written to cache and re-read from cache counts.
 - Token counts that finish by themselves. A background catch-up counts a first backlog of session logs without waiting for several refreshes.

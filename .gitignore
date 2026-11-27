@@ -6,3 +6,4 @@ build/
 .swiftpm/
 handoff/
 .claude/
+.lane/

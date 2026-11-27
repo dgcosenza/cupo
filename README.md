@@ -28,7 +28,7 @@ Cupo is a native macOS app that shows, for each AI agent you track, how much of 
 
 ## Agents read automatically
 
-Cupo reads eight agents by itself. Each is detected offline from its own files, keychain item, application or command-line tool, and nothing is requested during detection. The Data Source section of each agent’s editor shows the paths, service names, tool locations and budgets that can be changed.
+Cupo reads ten agents by itself. Each is detected offline from its own files, keychain item, application or command-line tool, and nothing is requested during detection. The Data Source section of each agent’s editor shows the paths, service names, tool locations and budgets that can be changed.
 
 | Agent (vendor) | Windows reported | Where the reading comes from | When the sign-in has expired | Checked against a real account |
 | --- | --- | --- | --- | --- |
@@ -42,6 +42,8 @@ Cupo reads eight agents by itself. Each is detected offline from its own files, 
 | OpenRouter (OpenRouter) | The key’s spending limit as a window when it has one; usage and credit as facts. | An OpenRouter API key read from the macOS keychain, then `openrouter.ai`. The key is used in memory only. | Not applicable. When the key is missing or rejected, the agent needs setup or sign-in. | Not checked: rests on fixtures of the documented shape. |
 | DeepSeek (DeepSeek) | No window; the account balance as facts. | A DeepSeek API key read from the macOS keychain, then `api.deepseek.com`. The key is used in memory only. | Not applicable. When the key is missing or rejected, the agent needs setup or sign-in. | Not checked: rests on fixtures of the documented shape. |
 | GitHub Copilot (GitHub) | Monthly windows for premium requests, chat messages and completions, for each allowance that the plan limits. | The token of the account that the GitHub CLI (`gh`) is signed in to, from `gh auth token`, and then `api.github.com`. The token is used for one request and kept nowhere else. | Cupo does not renew the token. When `gh` has no sign-in, or GitHub rejects it, the agent needs sign-in: run `gh auth login`. | Checked on 13 October 2026 (Free plan). Paid plans rest on fixtures of the same shape. |
+| Moonshot AI (Moonshot AI) | Balance facts, with attention when the available balance is not positive. | A Moonshot API key read from the macOS keychain, and then `api.moonshot.ai`. The key is used in memory only. | Cupo does not renew the key. When the key is missing, the agent needs setup; when Moonshot rejects it, the agent needs sign-in. | Not checked: experimental. |
+| SiliconFlow (SiliconFlow) | Balance and account-status facts, with attention when the status is not normal. | A SiliconFlow API key read from the macOS keychain, and then `api.siliconflow.com`. The key is used in memory only. | Cupo does not renew the key. When the key is missing, the agent needs setup; when SiliconFlow rejects it, the agent needs sign-in. | Not checked: experimental. |
 
 Each check is described in [docs/VERIFICATION.md](docs/VERIFICATION.md): what was read, on which plan, and what was not checked.
 
@@ -57,7 +59,7 @@ Some agents expose no usage that Cupo can read. For these you enter the windows 
 
 - **Custom Agent.** Any agent that you define, with the windows you choose.
 - **Gemini app.** Google offers no way to read the chat usage of the Gemini app, so its 5-hour and weekly windows are entered from Gemini’s Usage Limits page.
-- **Templates.** Eight well-known tools that Cupo recognizes on this Mac and tracks by hand. A template starts with the windows that its plans usually have. Plans differ, so you can change every window.
+- **Templates.** Ten well-known tools that Cupo recognizes on this Mac and tracks by hand. A template starts with the windows that its plans usually have. Plans differ, so you can change every window.
 
 | Template | Vendor | Windows it starts with | Found on this Mac when |
 | --- | --- | --- | --- |
@@ -70,6 +72,8 @@ Some agents expose no usage that Cupo can read. For these you enter the windows 
 | Kiro | Amazon Web Services | Credits, monthly on the billing day | `Kiro.app` is installed, or the `kiro-cli` command, or `~/.kiro` exists |
 | Augment Code | Augment | Credits, monthly on the billing day | The `auggie` command is installed, or `~/.augment` exists |
 | Factory Droid | Factory | Standard tokens, monthly on the billing day | The `droid` command is installed, or `~/.factory` exists |
+| Groq | Groq | Daily usage | Nothing is detected automatically; add it by hand. |
+| Mistral | Mistral AI | Monthly usage | Nothing is detected automatically; add it by hand. |
 
 Detection checks only that a bundle, a command or a folder exists. Nothing is opened, read or run.
 
@@ -91,8 +95,10 @@ Detection checks only that a bundle, a command or a folder exists. Nothing is op
   | `api.github.com` | The GitHub token in an `Authorization: token` header | GitHub Copilot allowances |
   | `openrouter.ai` | Bearer OpenRouter key | OpenRouter key limit and credit |
   | `api.deepseek.com` | Bearer DeepSeek key | DeepSeek account balance |
+  | `api.moonshot.ai` | Bearer Moonshot API key | Moonshot AI balance |
+  | `api.siliconflow.com` | Bearer SiliconFlow API key | SiliconFlow balance and account status |
 
-- **Local tools.** Some readings run the official tool as a local process: `agy -p /usage` for each Antigravity reading, `/usr/bin/sqlite3` for each OpenCode reading, `gh auth token` for each GitHub Copilot reading, the keychain tool to check and read the Claude Code item, and `codex app-server`, `claude -p /usage` and `grok models` only when a session has expired or been rejected. Every such process runs confined, as described under Features. These are the only command-line tools that the readings start.
+- **Local tools.** Some readings run the official tool as a local process: `agy -p /usage` for each Antigravity reading, `/usr/bin/sqlite3` for each OpenCode reading, `gh auth token` for each GitHub Copilot reading, the keychain tool to check and read the Claude Code, Moonshot AI and SiliconFlow items, and `codex app-server`, `claude -p /usage` and `grok models` only when a session has expired or been rejected. Every such process runs confined, as described under Features. These are the only command-line tools that the readings start.
 - **Data folder.** Cupo keeps its data in `~/Library/Application Support/Cupo`, or in the folder named by `CUPO_DATA_DIR` or `--data-dir`. The folder is created with mode 0700 and its files with mode 0600. It contains `accounts.json` (your agents, with their names, notes, manual windows and any settings you entered), `snapshots.json` (the latest reading of each agent, including the account label that the provider reported, usually an e-mail address, which the interface hides by default), `history/<agent id>.jsonl` (usage samples, kept for 45 days and at most 6,000 per agent), `token-ledger.json` (for each session log that Cupo has read, how far it was read and the token counts of each minute, with no text from the logs), `settings.json`, `notifications.json` and `cupo.lock`. No token is written to any of these files, and Cupo stores nothing in the keychain.
 - **What Cupo never does.** It does not store, cache or log a token. It never calls an inference, onboarding or account-changing endpoint. It never writes to another tool’s files, keychain items, OpenCode’s database or OpenCode’s key files.
 - **Why the app is not sandboxed.** Reading the sign-in files that other tools keep in your home folder, and the Claude Code keychain item, is the purpose of the app, and a sandboxed app cannot do that. The command-line tools that Cupo starts are sandboxed by Cupo itself, as described under Features.

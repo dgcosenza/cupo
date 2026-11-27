@@ -23,6 +23,10 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case openRouter
     /// DeepSeek API account balance.
     case deepSeek
+    /// Moonshot AI (Kimi platform). Balance is read from its documented API with a key kept in the macOS keychain.
+    case moonshot
+    /// SiliconFlow. Balance and account status are read from its documented API with a key kept in the macOS keychain.
+    case siliconFlow
     case manual
 
     public var id: String { rawValue }
