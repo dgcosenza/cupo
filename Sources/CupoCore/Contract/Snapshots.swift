@@ -61,20 +61,21 @@ public enum ProviderError: Error, Sendable, Equatable {
     /// The provider answered with something we could not interpret.
     case invalidResponse(String)
 
-    /// The user-presentable sentence for this error.
+    /// The user-presentable sentence for this error. Every sentence is filtered before it is returned, so a message that
+    /// a provider built from a response body cannot carry a credential into the interface, a report or a log.
     public var message: String {
         switch self {
         case .notInstalled(let m), .needsAuthentication(let m), .unavailable(let m),
              .network(let m), .invalidResponse(let m):
-            return m
+            return SecretRedactor.redact(m)
         case .rateLimited(let retryAfter):
             // The delay comes from a server header: never convert it without checking it first.
             if let seconds = HTTPResponse.sanitizedRetryAfter(retryAfter), seconds >= 1 {
                 // Interpolated as text so the number is not regrouped by the locale ("3.600").
                 let count = String(Int(seconds.rounded()))
-                return String(localized: "The provider asked Cupo to wait \(count) seconds before retrying.")
+                return SecretRedactor.redact(String(localized: "The provider asked Cupo to wait \(count) seconds before retrying."))
             }
-            return String(localized: "The provider asked Cupo to slow down. It will retry shortly.")
+            return SecretRedactor.redact(String(localized: "The provider asked Cupo to slow down. It will retry shortly."))
         }
     }
 

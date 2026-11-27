@@ -100,6 +100,19 @@ import CupoCore
         }
     }
 
+    /// The account label is supplied by a provider. The finished text report masks a credential-shaped value in it, and
+    /// does the same for a value that survived in an error sentence.
+    @Test func credentialsInAReadingOrAnErrorAreMaskedInTheTextReport() {
+        let key = "ya29.aaaaaaaaaaaaaaaaaaaa"
+        let reading = ProbeTestSupport.codexReading(label: key)
+        let withLabel = report([ProbeTestSupport.entry(.codex, reading: reading)], showAccount: true)
+        #expect(!withLabel.contains(key))
+        #expect(withLabel.contains("[REDACTED]"))
+        let withError = report([ProbeTestSupport.entry(.codex, error: .invalidResponse("Unreadable. \(key)"))])
+        #expect(!withError.contains(key))
+        #expect(withError.contains("[REDACTED]"))
+    }
+
     @Test func rateLimitedMessagesShowTheWaitOrTheDefaultSentence() {
         let withWait = report([ProbeTestSupport.entry(.codex, error: .rateLimited(retryAfter: 120))])
         #expect(lines(withWait).contains("  Message: The provider asked Cupo to wait 120 seconds before retrying."))

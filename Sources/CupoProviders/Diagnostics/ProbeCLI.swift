@@ -47,7 +47,8 @@ public enum ProbeCLI {
         case .help:
             return ProbeOutput(standardOutput: ProbeArguments.usage + "\n", standardError: "", exitCode: 0)
         case .invalid(let problem):
-            let error = "cupo-probe: \(problem)\n\n\(ProbeArguments.usage)\n"
+            // The problem names the argument the user typed, which may itself carry a token-shaped value.
+            let error = SecretRedactor.redact("cupo-probe: \(problem)\n\n\(ProbeArguments.usage)\n")
             return ProbeOutput(standardOutput: "", standardError: error, exitCode: 2)
         case .probe(let options):
             // By default every provider is checked except the hand-maintained agents: their windows are typed in, so there is

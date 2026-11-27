@@ -7,7 +7,7 @@ enum ProbeTokenFormatter {
     /// The text report: one block per agent, blocks separated by a blank line. Empty when there are no entries.
     static func text(_ entries: [ProbeTokenEntry]) -> String {
         guard !entries.isEmpty else { return "" }
-        return entries.map(block).joined(separator: "\n\n") + "\n"
+        return SecretRedactor.redact(entries.map(block).joined(separator: "\n\n") + "\n")
     }
 
     /// The JSON report: one array with one object per agent. Counts are whole numbers, and `seconds` is rounded to hundredths.
@@ -17,7 +17,7 @@ enum ProbeTokenFormatter {
         // fail; the fallback only keeps the output a valid JSON array.
         let data = (try? JSONSerialization.data(withJSONObject: objects, options: [.prettyPrinted, .sortedKeys]))
             ?? Data("[]".utf8)
-        return String(decoding: data, as: UTF8.self) + "\n"
+        return SecretRedactor.redact(String(decoding: data, as: UTF8.self) + "\n")
     }
 
     /// Seconds with two decimals, always written with a period. A negative or non-finite value reads as zero.

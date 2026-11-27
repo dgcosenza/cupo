@@ -101,4 +101,20 @@ struct AgentDiagnosticsTests {
         let report = AgentDiagnostics.make(account: paused, snapshot: nil, now: now, appVersion: "1.0.0")
         #expect(report.contains("Tracked: paused"))
     }
+
+    /// A report is pasted into an issue, so a key-shaped value in an agent name or a status sentence is masked as well.
+    @Test func aCredentialInTheNameOrTheStatusIsMasked() {
+        let key = "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        var named = account()
+        named.name = "Work \(key)"
+        let report = AgentDiagnostics.make(
+            account: named,
+            snapshot: snapshot(status: .failed("The request failed for \(key)")),
+            now: now,
+            appVersion: "1.0.0"
+        )
+        #expect(!report.contains(key))
+        #expect(report.contains("[REDACTED]"))
+        #expect(report.contains("Cupo diagnostics"))
+    }
 }
