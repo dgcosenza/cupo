@@ -1,6 +1,7 @@
 import Foundation
 
 /// The time axis of a usage history chart: where its ticks fall, and how each tick is written.
+@MainActor
 struct HistoryChartAxis: Equatable {
     /// What a tick’s label shows.
     enum Labels: Equatable {
@@ -50,18 +51,15 @@ struct HistoryChartAxis: Equatable {
     /// The text of a tick in `locale` and `calendar`. Hours follow the locale’s hour cycle, which the user’s clock format sets.
     func label(for tick: Date, locale: Locale, calendar: Calendar) -> String {
         let pattern = self.pattern
-        return Self.lock.withLock {
-            Self.formatter(for: pattern, locale: locale, calendar: calendar).string(from: tick)
-        }
+        return Self.formatter(for: pattern, locale: locale, calendar: calendar).string(from: tick)
     }
 
-    /// Guards `formatters`: a formatter is not safe for concurrent use, so every use happens while this lock is held.
-    private static let lock = NSLock()
     /// The tick formatters made so far, keyed by pattern, locale and calendar. The chart writes its axis labels on every
-    /// redraw, so a formatter is made once per combination and then reused.
+    /// redraw, so a formatter is made once per combination and then reused. The type is main-actor isolated, so its cache
+    /// is read and written on the main actor only.
     private static var formatters: [String: DateFormatter] = [:]
 
-    /// The formatter of one tick pattern, locale and calendar, made on first use. Call only while `lock` is held.
+    /// The formatter of one tick pattern, locale and calendar, made on first use. Call only from the main actor.
     private static func formatter(for pattern: (template: String, fallback: String), locale: Locale, calendar: Calendar) -> DateFormatter {
         let key = "\(pattern.template)|\(pattern.fallback)|\(locale.identifier)|\(calendar.identifier)|\(calendar.timeZone.identifier)"
         if let cached = formatters[key] {

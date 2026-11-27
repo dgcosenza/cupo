@@ -82,7 +82,7 @@ public struct WindowGaugeView: View {
 
 /// The ring and the numeral inside it. A countdown tick rebuilds the surrounding gauge every second, so this part is
 /// `Equatable` and is skipped unless its own inputs changed: the ring only moves when usage or the reset changes.
-private struct GaugeFace: View, Equatable {
+@MainActor private struct GaugeFace: View, Equatable {
     let value: String
     let caption: String
     let usedFraction: Double
@@ -139,7 +139,7 @@ private struct GaugeFace: View, Equatable {
         .frame(width: ringSize, height: ringSize)
     }
 
-    static func == (lhs: GaugeFace, rhs: GaugeFace) -> Bool {
+    nonisolated static func == (lhs: GaugeFace, rhs: GaugeFace) -> Bool {
         lhs.value == rhs.value && lhs.caption == rhs.caption && lhs.usedFraction == rhs.usedFraction
             && lhs.valueColor == rhs.valueColor && lhs.gaugeColor == rhs.gaugeColor
             && lhs.trackColor == rhs.trackColor
