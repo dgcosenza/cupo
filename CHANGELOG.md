@@ -39,6 +39,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Launch options `--show scan`, `--background` and `--motion on|off`. `--soak <seconds>` exists in debug builds only.
 - A local data folder, `~/Library/Application Support/Cupo` by default, with mode 0700 for the folder and 0600 for its files. A file that cannot be decoded is renamed, never deleted or overwritten.
 - CI, secret-scanning and release workflows in `.github/workflows/`, with `Scripts/lint.sh` and `Scripts/ci-local.sh` for the same checks before a push. The workflows are configured but have not run on GitHub yet.
+- A security audit in `docs/SECURITY-AUDIT.md`: the threat model, each control with the code and the test that proves it, and the risks that remain.
 
 ### Changed
 
@@ -58,6 +59,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Grok Build shows xAI’s official Grok mark — the G of the Grok icon, crossed by its long slash — drawn as a vector from the artwork grok.com publishes, in place of a generic symbol.
 - The Overview arranges the agent cards in a grid of even rows: every card of a row is as tall as the tallest card of that row, so the rows line up. The Antigravity card is the one exception: it is twice as tall as the others, so it spans two rows, and the cards beside it fill its height.
 - Performance: the history chart reuses one date formatter per axis pattern, clock format and time zone instead of building a new one per label, and the declarative interpreters reuse one number formatter instead of building a new one per value. Background refreshes and the launch load hold no strong reference to the model in the task that they keep.
+- Security hardening: HTTP requests now require HTTPS; credential-shaped values are masked in provider errors, Copy Diagnostics and `cupo-probe` reports; documents, the temporary files of atomic writes and exported files are owner-only; and helper tools receive only an allow-list of environment variables.
 
 ### Removed
 
