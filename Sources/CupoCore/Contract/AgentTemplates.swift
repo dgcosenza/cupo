@@ -100,6 +100,7 @@ public struct AgentTemplate: Sendable, Hashable, Identifiable {
 public enum AgentTemplateCatalog {
     public static let all: [AgentTemplate] = [
         cursor, windsurf, chatGPT, qwenCode, kimi, perplexity, kiro, augment, factoryDroid,
+        groq, mistral,
     ]
 
     /// The template with this identifier, or `nil` when the catalog has none (an account can outlive its template).
@@ -231,5 +232,29 @@ public enum AgentTemplateCatalog {
         homePaths: [".factory"],
         windows: [.monthly("Standard tokens")],
         planNote: "Factory’s included tokens renew on your billing date. Set the reset date to that day."
+    )
+
+    public static let groq = AgentTemplate(
+        id: "groq",
+        displayName: "Groq",
+        vendor: "Groq",
+        summary: "Daily usage, tracked by hand. Groq has no public balance API.",
+        fallbackSymbol: "bolt.fill",
+        tintHex: "#F55036",
+        windows: [.daily("Daily usage")],
+        planNote: "Groq has no public balance API, so this agent is tracked by hand. Set the window to match the limit your Groq plan shows.",
+        usagePageURL: URL(string: "https://console.groq.com/settings/limits")
+    )
+
+    public static let mistral = AgentTemplate(
+        id: "mistral",
+        displayName: "Mistral",
+        vendor: "Mistral AI",
+        summary: "Monthly usage, tracked by hand.",
+        fallbackSymbol: "wind",
+        tintHex: "#FF7000",
+        windows: [.monthly("Monthly usage")],
+        planNote: "Mistral has no public balance API, so this agent is tracked by hand. Set the reset date and window to match your plan.",
+        usagePageURL: URL(string: "https://console.mistral.ai/")
     )
 }

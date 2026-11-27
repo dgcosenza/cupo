@@ -19,6 +19,10 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case openCode
     /// GitHub Copilot. Its monthly allowances are read from GitHub with the sign-in of the GitHub CLI (`gh`).
     case gitHubCopilot
+    /// Moonshot AI (Kimi platform). Balance is read from its documented API with a key kept in the macOS keychain.
+    case moonshot
+    /// SiliconFlow. Balance and account status are read from its documented API with a key kept in the macOS keychain.
+    case siliconFlow
     case manual
 
     public var id: String { rawValue }

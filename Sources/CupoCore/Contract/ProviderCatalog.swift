@@ -91,7 +91,9 @@ public enum ProviderSettingKey {
 public enum ProviderCatalog {
     /// Every provider, in the order shown in the "Add Agent" gallery.
     public static let all: [ProviderDescriptor] = [
-        claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, manual,
+        claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot,
+        moonshot, siliconFlow,
+        manual,
     ]
 
     public static func descriptor(for kind: ProviderKind) -> ProviderDescriptor {
@@ -105,6 +107,8 @@ public enum ProviderCatalog {
         case .grokBot: return grokBot
         case .openCode: return openCode
         case .gitHubCopilot: return gitHubCopilot
+        case .moonshot: return moonshot
+        case .siliconFlow: return siliconFlow
         case .manual: return manual
         }
     }
@@ -364,6 +368,54 @@ public enum ProviderCatalog {
             ),
         ],
         windowsNote: "Copilot’s allowances renew at the start of each month (UTC). Cupo shows every allowance your plan limits: chat messages, code completions and premium requests.",
+        isManuallyTracked: false
+    )
+
+    public static let moonshot = ProviderDescriptor(
+        kind: .moonshot,
+        displayName: "Moonshot AI",
+        vendor: "Moonshot AI",
+        summary: "Experimental. Balance of your Moonshot AI (Kimi platform) account.",
+        windowSummary: "Balance",
+        fallbackSymbol: "moon.stars.fill",
+        tintHex: "#1E293B",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a Moonshot API key from the macOS keychain and asks api.moonshot.ai for your account balance. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a Moonshot API key to the macOS keychain.",
+        usagePageURL: URL(string: "https://platform.moonshot.ai/"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo Moonshot API key",
+                help: "Name of the macOS keychain generic-password item that holds your Moonshot API key."
+            ),
+        ],
+        windowsNote: "Moonshot AI reports an account balance, not a time window. Cupo shows the available, voucher and cash balances and flags attention when the available balance is not positive.",
+        isManuallyTracked: false
+    )
+
+    public static let siliconFlow = ProviderDescriptor(
+        kind: .siliconFlow,
+        displayName: "SiliconFlow",
+        vendor: "SiliconFlow",
+        summary: "Experimental. Balance and account status of your SiliconFlow account.",
+        windowSummary: "Balance",
+        fallbackSymbol: "drop.fill",
+        tintHex: "#7C3AED",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Experimental. Reads a SiliconFlow API key from the macOS keychain and asks api.siliconflow.com for your account information. The key is used in memory only and is never stored or logged.",
+        signInHint: "Add a SiliconFlow API key to the macOS keychain.",
+        usagePageURL: URL(string: "https://cloud.siliconflow.com/"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "Cupo SiliconFlow API key",
+                help: "Name of the macOS keychain generic-password item that holds your SiliconFlow API key."
+            ),
+        ],
+        windowsNote: "SiliconFlow reports an account balance and status, not a time window. Cupo shows the balance, charge balance, total balance and status, and flags attention when the status is not normal.",
         isManuallyTracked: false
     )
 

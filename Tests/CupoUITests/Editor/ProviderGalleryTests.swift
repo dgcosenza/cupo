@@ -8,6 +8,7 @@ struct ProviderGalleryTests {
     func builtInOrder() {
         #expect(ProviderGalleryLayout.builtInKinds == [
             .claudeCode, .codex, .antigravity, .geminiApp, .geminiCLI, .grokBuild, .grokBot, .openCode, .gitHubCopilot,
+            .moonshot, .siliconFlow,
         ])
         #expect(ProviderGalleryLayout.builtInKinds.contains(.manual) == false)
     }
@@ -25,8 +26,9 @@ struct ProviderGalleryTests {
         #expect(eightRows.count == 4)
         #expect(eightRows.allSatisfy { $0.count == 2 })
 
-        let nine = ProviderGalleryLayout.builtInKinds
-        #expect(ProviderGalleryLayout.rows(of: nine).last == [.gitHubCopilot])
+        let allBuiltIn = ProviderGalleryLayout.builtInKinds
+        #expect(allBuiltIn.count % 2 == 1)
+        #expect(ProviderGalleryLayout.rows(of: allBuiltIn).last == [.siliconFlow])
 
         let five = Array(eight.prefix(5))
         #expect(ProviderGalleryLayout.rows(of: five).last == [.geminiCLI])
