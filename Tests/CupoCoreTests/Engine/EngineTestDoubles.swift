@@ -67,14 +67,15 @@ struct EngineNoProcesses: ProcessRunner {
 }
 
 /// The environment every engine test uses. Its clock is the one the test holds.
-func engineEnvironment(clock: EngineClock) -> ProviderEnvironment {
+func engineEnvironment(clock: EngineClock, randomUnit: @escaping @Sendable () -> Double = { 1 }) -> ProviderEnvironment {
     ProviderEnvironment(
         http: EngineNoHTTP(),
         files: EngineNoFiles(),
         keychain: EngineNoKeychain(),
         processes: EngineNoProcesses(),
         homeDirectory: URL(fileURLWithPath: "/Users/engine-tests"),
-        now: { clock.now }
+        now: { clock.now },
+        randomUnit: randomUnit
     )
 }
 

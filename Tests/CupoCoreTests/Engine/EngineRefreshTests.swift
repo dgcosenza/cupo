@@ -72,6 +72,11 @@ final class EngineEventLog {
             #expect(snapshot.status == expected)
             #expect(snapshot.windows == windows)
             #expect(snapshot.lastSuccessAt == start)
+            // Reset resilience state so the test exercises each failure class mapping independently.
+            harness.model.consecutiveFailures[id] = 0
+            harness.model.lastErrors[id] = nil
+            harness.model.backoffRandomUnit[id] = nil
+            harness.model.circuitBreakers[id] = nil
         }
     }
 
