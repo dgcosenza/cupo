@@ -30,7 +30,7 @@ enum GitHubCopilotRequest {
     }
 
     /// The reading of a response, or the error that says why there is none. The status codes map as the other providers map them.
-    static func reading(for response: HTTPResponse) throws -> ProviderReading {
+    static func reading(for response: HTTPResponse, now: Date) throws -> ProviderReading {
         switch response.status {
         case 200:
             return try GitHubCopilotUsageMapper.reading(fromBody: response.body)
@@ -38,8 +38,14 @@ enum GitHubCopilotRequest {
             throw ProviderError.needsAuthentication(ProviderCatalog.gitHubCopilot.signInHint)
         case 403, 404:
             throw ProviderError.unavailable(GitHubCopilotMessage.noCopilotAccess)
-        case 429:
-            throw ProviderError.rateLimited(retryAfter: response.retryAfter)
+        case 429, 503:
+            if let retryAfter = response.retryAfter(relativeTo: now) {
+                throw ProviderError.rateLimited(retryAfter: retryAfter)
+            }
+            if response.status == 429 {
+                throw ProviderError.rateLimited(retryAfter: nil)
+            }
+            throw ProviderError.network(GitHubCopilotMessage.temporarilyUnavailable)
         case 500...599:
             throw ProviderError.network(GitHubCopilotMessage.temporarilyUnavailable)
         default:

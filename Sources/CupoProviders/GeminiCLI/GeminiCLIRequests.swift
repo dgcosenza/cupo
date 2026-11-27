@@ -32,10 +32,10 @@ enum GeminiCLIRequests {
         return try await environment.http.send(request)
     }
 
-    /// The JSON object of a 200 response. Every other status is mapped by `failure(for:)`.
-    static func payload(of response: HTTPResponse) throws -> JSONValue {
+    /// The JSON object of a 200 response. Every other status is mapped by `failure(for:now:)`.
+    static func payload(of response: HTTPResponse, now: Date) throws -> JSONValue {
         guard response.status == 200 else {
-            throw failure(for: response)
+            throw failure(for: response, now: now)
         }
         guard let json = try? JSONValue.parse(response.body), json.objectValue != nil else {
             throw ProviderError.invalidResponse(GeminiCLIMessage.unreadable)
@@ -45,14 +45,20 @@ enum GeminiCLIRequests {
 
     /// The error that the status rules give a response which is not a usable 200.
     /// A 401 is a rejected sign-in; callers renew the token before they get here when they still can.
-    static func failure(for response: HTTPResponse) -> ProviderError {
+    static func failure(for response: HTTPResponse, now: Date) -> ProviderError {
         switch response.status {
         case 401:
             return .needsAuthentication(GeminiCLIMessage.signInExpired)
         case 403:
             return .unavailable(GeminiCLIMessage.noLicense)
-        case 429:
-            return .rateLimited(retryAfter: response.retryAfter)
+        case 429, 503:
+            if let retryAfter = response.retryAfter(relativeTo: now) {
+                return .rateLimited(retryAfter: retryAfter)
+            }
+            if response.status == 429 {
+                return .rateLimited(retryAfter: nil)
+            }
+            return .network(GeminiCLIMessage.temporarilyUnavailable)
         case 500...599:
             return .network(GeminiCLIMessage.temporarilyUnavailable)
         default:

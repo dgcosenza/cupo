@@ -51,7 +51,7 @@ public struct GeminiCLIProvider: UsageProvider {
                 response = try await GeminiCLIRequests.post(
                     method, body: body, accessToken: accessToken, environment: environment)
             }
-            return try GeminiCLIRequests.payload(of: response)
+            return try GeminiCLIRequests.payload(of: response, now: environment.now())
         }
 
         let load = try await call("loadCodeAssist", body: GeminiCLIRequests.loadCodeAssistBody)

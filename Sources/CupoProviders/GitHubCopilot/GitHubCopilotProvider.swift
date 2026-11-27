@@ -23,7 +23,7 @@ public struct GitHubCopilotProvider: UsageProvider {
         do {
             let token = try await GitHubCopilotToken.read(for: account, in: environment)
             let response = try await GitHubCopilotRequest.send(token: token, in: environment)
-            return try GitHubCopilotRequest.reading(for: response)
+            return try GitHubCopilotRequest.reading(for: response, now: environment.now())
         } catch let error as ProviderError {
             throw error
         } catch is CancellationError {

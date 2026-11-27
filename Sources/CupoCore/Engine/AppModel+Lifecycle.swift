@@ -27,8 +27,18 @@ extension AppModel {
     }
 
     /// Runs a scheduling pass now. Call it after the Mac wakes or the app becomes active.
+    /// Coalesced: overlapping wake requests share one pass.
     public func handleWake() async {
+        guard !wakeRefreshInFlight else { return }
+        wakeRefreshInFlight = true
+        defer { wakeRefreshInFlight = false }
         await tick()
+    }
+
+    /// Cancels in-flight refresh work before the Mac sleeps. Wake triggers a fresh coalesced pass.
+    public func handleSleep() {
+        for task in backgroundRefreshes.values { task.cancel() }
+        for task in editRefreshTasks.values { task.cancel() }
     }
 
     /// Asks every registered provider whether its agent is installed and signed in on this Mac.

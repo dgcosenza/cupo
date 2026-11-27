@@ -57,16 +57,28 @@ public struct Forecast: Sendable, Equatable {
                                   duration: duration, history: history, anchor: anchor) else {
             return Forecast(outlook: .notEnoughData, elapsedFraction: elapsed)
         }
-        guard rate > 0 else {
+        guard rate.isFinite, rate > 0 else {
             return Forecast(outlook: .idle, burnPerHour: 0, projectedUsedAtReset: used, elapsedFraction: elapsed)
         }
-        let projected = used + rate * resetsAt.timeIntervalSince(anchor) / 3600
+        let hoursRemaining = resetsAt.timeIntervalSince(anchor) / 3600
+        guard hoursRemaining.isFinite, hoursRemaining > 0 else {
+            return Forecast(outlook: .notEnoughData, elapsedFraction: elapsed)
+        }
+        let projected = used + rate * hoursRemaining
+        guard projected.isFinite else {
+            return Forecast(outlook: .notEnoughData, burnPerHour: rate, elapsedFraction: elapsed)
+        }
         guard projected >= 1 else {
             let outlook: Outlook = projected >= tightLevel ? .tight : .onTrack
             return Forecast(outlook: outlook, burnPerHour: rate, projectedUsedAtReset: projected,
                             elapsedFraction: elapsed)
         }
-        let runsOutAt = anchor.addingTimeInterval((1 - used) / rate * 3600)
+        let secondsUntilExhausted = (1 - used) / rate * 3600
+        guard secondsUntilExhausted.isFinite, secondsUntilExhausted >= 0 else {
+            return Forecast(outlook: .willRunOut, burnPerHour: rate, projectedUsedAtReset: projected,
+                            elapsedFraction: elapsed)
+        }
+        let runsOutAt = anchor.addingTimeInterval(secondsUntilExhausted)
         return Forecast(outlook: .willRunOut, burnPerHour: rate, projectedUsedAtReset: projected,
                         runsOutAt: runsOutAt, elapsedFraction: elapsed)
     }

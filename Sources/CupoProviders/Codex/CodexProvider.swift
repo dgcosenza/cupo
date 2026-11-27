@@ -80,8 +80,14 @@ public struct CodexProvider: UsageProvider {
             return try CodexUsageMapper.reading(fromUsageBody: response.body, now: environment.now())
         case 401, 403:
             return try await CodexCLIBridge.reading(for: account, in: environment)
-        case 429:
-            throw ProviderError.rateLimited(retryAfter: response.retryAfter)
+        case 429, 503:
+            if let retryAfter = response.retryAfter(relativeTo: environment.now()) {
+                throw ProviderError.rateLimited(retryAfter: retryAfter)
+            }
+            if response.status == 429 {
+                throw ProviderError.rateLimited(retryAfter: nil)
+            }
+            throw ProviderError.network(CodexMessage.temporarilyUnavailable)
         case 500...599:
             throw ProviderError.network(CodexMessage.temporarilyUnavailable)
         default:

@@ -70,7 +70,8 @@ extension AppModel {
             consecutiveFailures: consecutiveFailures[id, default: 0],
             lastError: lastErrors[id],
             windows: snapshots[id]?.windows ?? [],
-            now: lastAttemptAt[id] ?? time
+            now: lastAttemptAt[id] ?? time,
+            randomUnit: backoffRandomUnit[id] ?? 1
         )
     }
 
@@ -110,6 +111,18 @@ extension AppModel {
                 return
             }
         }
+
+        var breaker = circuitBreakers[id] ?? CircuitBreaker()
+        breaker.beginProbeIfDue(at: startedAt)
+        if !breaker.allowsRead(at: startedAt), let until = breaker.opensUntil {
+            guard userInitiated else {
+                circuitBreakers[id] = breaker
+                applyCircuitOpenStatus(for: id, until: until)
+                return
+            }
+            breaker = CircuitBreaker(state: .halfOpen)
+        }
+        circuitBreakers[id] = breaker
 
         let token = UUID()
         let revision = configRevisions[id, default: 0]
@@ -248,11 +261,33 @@ extension AppModel {
         case .success(let reading):
             consecutiveFailures[id] = 0
             lastErrors[id] = nil
+            backoffRandomUnit[id] = nil
+            circuitBreakers[id, default: CircuitBreaker()].recordSuccess()
             recordHistory(for: id, windows: reading.windows, at: time)
             planNotifications(account: current, previous: previous, current: snapshot, at: time)
         case .failure(let error):
             consecutiveFailures[id, default: 0] += 1
             lastErrors[id] = error
+            if backoffRandomUnit[id] == nil {
+                backoffRandomUnit[id] = environment.randomUnit()
+            }
+            let retryAt = scheduledRefresh(for: id, at: time)
+            var breaker = circuitBreakers[id, default: CircuitBreaker()]
+            let previousState = breaker.state
+            breaker.recordFailure(consecutiveFailures: consecutiveFailures[id, default: 0], retryAt: retryAt)
+            circuitBreakers[id] = breaker
+            if case .open = breaker.state, case .failed = snapshot.status {
+                let shouldSurface = previousState == .halfOpen
+                    || (previousState == .closed && consecutiveFailures[id, default: 0] >= CircuitBreaker.failureThreshold)
+                if shouldSurface {
+                    let message = Self.nextAttemptMessage(until: retryAt)
+                    if snapshot.status.message != message {
+                        snapshot.status = .failed(message)
+                        setSnapshot(snapshot)
+                        persistSnapshots()
+                    }
+                }
+            }
         }
     }
 
@@ -284,5 +319,22 @@ extension AppModel {
         ledger = NotificationPlanner.recording(events, in: ledger, now: time)
         persistLedger()
         notificationHandler?(events)
+    }
+
+    /// Marks an account as circuit-open without consuming a read slot or counting a new failure.
+    private func applyCircuitOpenStatus(for id: UUID, until: Date) {
+        let message = Self.nextAttemptMessage(until: until)
+        var snapshot = snapshots[id] ?? UsageSnapshot(accountID: id, fetchedAt: now, status: .failed(message), source: .liveAPI)
+        snapshot.accountID = id
+        snapshot.fetchedAt = now
+        snapshot.status = .failed(message)
+        setSnapshot(snapshot)
+        persistSnapshots()
+    }
+
+    /// User-facing status message for a deferred retry.
+    static func nextAttemptMessage(until: Date) -> String {
+        let time = until.formatted(date: .omitted, time: .shortened)
+        return String(localized: "Could not update. Next attempt at \(time).")
     }
 }

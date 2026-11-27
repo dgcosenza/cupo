@@ -68,6 +68,11 @@ extension AppModel {
                 deleteStoredHistory(for: account.id)
             }
             configRevisions[account.id, default: 0] += 1
+            consecutiveFailures[account.id] = 0
+            lastErrors[account.id] = nil
+            backoffRandomUnit[account.id] = nil
+            circuitBreakers[account.id] = nil
+            lastAttemptAt[account.id] = nil
             if updated.isEnabled {
                 scheduleEditRefresh(for: account.id)
             }
@@ -143,6 +148,8 @@ extension AppModel {
         lastAttemptAt[id] = nil
         consecutiveFailures[id] = nil
         lastErrors[id] = nil
+        backoffRandomUnit[id] = nil
+        circuitBreakers[id] = nil
         configRevisions[id] = nil
         attemptTokens[id] = nil
         pendingTokenFigures[id] = nil

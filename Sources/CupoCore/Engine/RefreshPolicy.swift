@@ -10,29 +10,34 @@ public enum RefreshPolicy {
     public static let resetGrace: TimeInterval = 20
     /// Retry cadence for failures that need the user to act (sign-in, installation, unsupported plan).
     public static let blockedRetryInterval: TimeInterval = 600
+    /// Upper bound for exponential transient backoff.
+    public static let maximumBackoff: TimeInterval = 30 * 60
 
-    /// Delay after the n-th consecutive transient failure: 60 s, 120 s, 300 s, then 900 s.
-    public static func backoff(consecutiveFailures: Int) -> TimeInterval {
-        switch consecutiveFailures {
-        case ..<2: return 60
-        case 2: return 120
-        case 3: return 300
-        default: return 900
-        }
+    /// Exponential backoff with full jitter for the n-th consecutive transient failure.
+    /// The unjittered ceiling is `min(maximumBackoff, 60 * 2^(n-1))` for n >= 1. `randomUnit` in `0...1`
+    /// scales that ceiling; `1` gives the maximum delay, `0` gives zero. Values outside `0...1` are clamped.
+    public static func backoff(consecutiveFailures: Int, randomUnit: Double = 1) -> TimeInterval {
+        let n = max(1, consecutiveFailures)
+        let exponent = min(n - 1, 10)
+        let ceiling = min(maximumBackoff, 60 * pow(2, Double(exponent)))
+        let unit = FractionMath.clampedUnit(randomUnit.isFinite ? randomUnit : 1)
+        return ceiling * unit
     }
 
     /// The earliest instant at which the account should be refreshed again.
     ///
     /// Without a previous attempt the answer is `now`. After a success the next refresh is one `interval`
-    /// after the last attempt. After a transient failure the delay is the back-off, or the provider’s
-    /// `Retry-After` when that is longer. After any other failure the delay is the longer of `interval`
-    /// and `blockedRetryInterval`. A window whose reset lies in the future pulls the refresh forward to that
-    /// reset plus `resetGrace` when that is sooner. The result is never earlier than
+    /// after the last attempt. After a transient failure the delay is the exponential backoff with full
+    /// jitter, or the provider’s `Retry-After` when that is longer. After any other failure the delay is the
+    /// longer of `interval` and `blockedRetryInterval`. A window whose reset lies in the future pulls the
+    /// refresh forward to that reset plus `resetGrace` when that is sooner. The result is never earlier than
     /// `lastAttempt + minimumSpacing`. A window counts here when `WindowRanking.reportsUsage` says so.
     public static func nextRefreshDate(lastAttempt: Date?, interval: TimeInterval, consecutiveFailures: Int,
-                                       lastError: ProviderError?, windows: [QuotaWindow], now: Date) -> Date {
+                                       lastError: ProviderError?, windows: [QuotaWindow], now: Date,
+                                       randomUnit: Double = 1) -> Date {
         guard let lastAttempt else { return now }
-        let delay = retryDelay(interval: interval, consecutiveFailures: consecutiveFailures, lastError: lastError)
+        let delay = retryDelay(interval: interval, consecutiveFailures: consecutiveFailures,
+                               lastError: lastError, randomUnit: randomUnit)
         var next = lastAttempt.addingTimeInterval(delay)
         if let reset = earliestUpcomingReset(windows, now: now) {
             let pulledForward = reset.addingTimeInterval(resetGrace)
@@ -50,13 +55,13 @@ public enum RefreshPolicy {
     }
 
     private static func retryDelay(interval: TimeInterval, consecutiveFailures: Int,
-                                   lastError: ProviderError?) -> TimeInterval {
+                                   lastError: ProviderError?, randomUnit: Double) -> TimeInterval {
         guard let lastError else { return interval }
         switch lastError {
         case .rateLimited(let retryAfter):
-            return max(retryAfterHint(retryAfter), backoff(consecutiveFailures: consecutiveFailures))
+            return max(retryAfterHint(retryAfter), backoff(consecutiveFailures: consecutiveFailures, randomUnit: randomUnit))
         case .network:
-            return backoff(consecutiveFailures: consecutiveFailures)
+            return backoff(consecutiveFailures: consecutiveFailures, randomUnit: randomUnit)
         case .notInstalled, .needsAuthentication, .unavailable, .invalidResponse:
             return max(interval, blockedRetryInterval)
         }

@@ -30,7 +30,7 @@ enum ClaudeCodeFetch {
                 throw ClaudeCodeFailure.sessionRejected
             }
         }
-        return try reading(from: response, session: signIn.session)
+        return try reading(from: response, session: signIn.session, now: environment.now())
     }
 
     private static func send(token: String, in environment: ProviderEnvironment) async throws -> HTTPResponse {
@@ -46,7 +46,7 @@ enum ClaudeCodeFetch {
         ))
     }
 
-    private static func reading(from response: HTTPResponse, session: ClaudeCodeSession) throws -> ProviderReading {
+    private static func reading(from response: HTTPResponse, session: ClaudeCodeSession, now: Date) throws -> ProviderReading {
         switch response.status {
         case 200:
             let plan = ClaudeCodePlanName.make(
@@ -56,8 +56,14 @@ enum ClaudeCodeFetch {
             return try ClaudeCodeUsageMapper.reading(from: response.body, planName: plan)
         case 403:
             throw ClaudeCodeFailure.noUsageAccess
-        case 429:
-            throw ProviderError.rateLimited(retryAfter: response.retryAfter)
+        case 429, 503:
+            if let retryAfter = response.retryAfter(relativeTo: now) {
+                throw ProviderError.rateLimited(retryAfter: retryAfter)
+            }
+            if response.status == 429 {
+                throw ProviderError.rateLimited(retryAfter: nil)
+            }
+            throw ClaudeCodeFailure.temporarilyUnavailable
         case 500...599:
             throw ClaudeCodeFailure.temporarilyUnavailable
         default:
