@@ -240,7 +240,7 @@ import CupoTestSupport
             typical.replacingOccurrences(of: #""status": 200"#, with: #""status": "200""#),
             invalid.replacingOccurrences(
                 of: #""status": 200,"#,
-                with: #""status": 200, "bodyText": "duplicate encoding","# 
+                with: #""status": 200, "bodyText": "duplicate encoding","#
             ),
         ]
         for mutation in mutations {
