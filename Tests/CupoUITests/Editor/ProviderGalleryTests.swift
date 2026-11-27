@@ -7,7 +7,7 @@ struct ProviderGalleryTests {
     @Test("The built-in agents come in catalog order, Gemini and GitHub Copilot among them, and the custom agent is not one of them")
     func builtInOrder() {
         #expect(ProviderGalleryLayout.builtInKinds == [
-            .claudeCode, .codex, .antigravity, .geminiApp, .geminiCLI, .grokBuild, .grokBot, .openCode, .gitHubCopilot,
+            .claudeCode, .codex, .antigravity, .geminiApp, .geminiCLI, .grokBuild, .grokBot, .openCode, .gitHubCopilot, .openRouter, .deepSeek,
         ])
         #expect(ProviderGalleryLayout.builtInKinds.contains(.manual) == false)
     }
@@ -25,8 +25,8 @@ struct ProviderGalleryTests {
         #expect(eightRows.count == 4)
         #expect(eightRows.allSatisfy { $0.count == 2 })
 
-        let nine = ProviderGalleryLayout.builtInKinds
-        #expect(ProviderGalleryLayout.rows(of: nine).last == [.gitHubCopilot])
+        let all = ProviderGalleryLayout.builtInKinds
+        #expect(ProviderGalleryLayout.rows(of: all).last == [.deepSeek])
 
         let five = Array(eight.prefix(5))
         #expect(ProviderGalleryLayout.rows(of: five).last == [.geminiCLI])
