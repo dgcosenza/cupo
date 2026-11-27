@@ -191,7 +191,7 @@ struct PrivacySettingsTab: View {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try data.write(to: url, options: .atomic)
+            try SecureFileWrite.write(data, to: url)
             outcome = BackupOutcome(title: "Backup exported",
                                     message: "Your agents and settings were saved in \(url.lastPathComponent).")
         } catch {
@@ -218,7 +218,7 @@ struct PrivacySettingsTab: View {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try Data(csv.utf8).write(to: url, options: .atomic)
+            try SecureFileWrite.write(Data(csv.utf8), to: url)
             outcome = BackupOutcome(title: "Usage history exported",
                                     message: "The samples were saved in \(url.lastPathComponent).")
         } catch {

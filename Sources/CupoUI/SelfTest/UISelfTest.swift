@@ -23,7 +23,7 @@ public enum UISelfTest {
     private static func finish(_ steps: [SelfTestStep], focusHolders: [String], reportPath: String?) -> Never {
         if let reportPath {
             do {
-                try SelfTestReport.json(steps).write(to: URL(fileURLWithPath: reportPath), options: .atomic)
+                try SecureFileWrite.write(SelfTestReport.json(steps), to: URL(fileURLWithPath: reportPath))
             } catch {
                 write("Could not write the report to \(reportPath).\n", to: .standardError)
             }
