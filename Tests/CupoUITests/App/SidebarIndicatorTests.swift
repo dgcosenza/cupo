@@ -31,7 +31,7 @@ struct SidebarIndicatorTests {
         #expect(unavailable == .status(symbol: "minus.circle", needsAttention: false, spoken: "Unavailable"))
 
         let failed = make(status: .failed("Timed out."), window: window)
-        #expect(failed == .status(symbol: "exclamationmark.triangle.fill", needsAttention: true, spoken: "Could not update"))
+        #expect(failed == .status(symbol: "exclamationmark.triangle.fill", needsAttention: true, spoken: "Timed out."))
     }
 
     @Test("A healthy enabled agent shows the ring of its most constrained window")
