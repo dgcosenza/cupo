@@ -16,6 +16,8 @@ This is the reference for each provider: where its data lives, the exact request
   | Grok Build | `cli-chat-proxy.grok.com` |
   | GitHub Copilot | `api.github.com` (the token from `gh auth token`) |
   | OpenCode | `openrouter.ai` (its key allowance), and its own database through the system `sqlite3` tool |
+  | Moonshot AI | `api.moonshot.ai` |
+  | SiliconFlow | `api.siliconflow.com` |
   | Antigravity, Grok Bot, Gemini app, Custom | none |
 
 - Redirects are refused, so a 3xx response is returned as it is and treated by the status rules below.
@@ -35,7 +37,7 @@ This is the reference for each provider: where its data lives, the exact request
 - Paths: a provider’s default location is replaced by the account’s setting when one is set (see the table below). A leading `~` is expanded with `environment.expandingTilde`.
 - Parse with `JSONValue` and `FlexibleDateParser`. Unknown fields are ignored, and a missing optional field never fails the reading.
 - Percentages from providers are `0...100`; divide by 100. A fraction that the provider reports as "remaining" is converted with `1 - remaining`.
-- `detect(in:)` is offline and cheap. It checks that a file, a folder or a keychain item exists. It never performs a request, and it never launches a tool. The one exception is the keychain check of Claude Code, which runs `/usr/bin/security` without printing the secret.
+- `detect(in:)` is offline and cheap. It checks that a file, a folder or a keychain item exists. It never performs a request, and it never launches a tool. The exceptions are the keychain checks of Claude Code, Moonshot AI and SiliconFlow, which run `/usr/bin/security` without printing the secret.
 - Child processes are started in a process group of their own, at the working directory `/`. A timeout or a cancellation signals that group, so a helper that the tool started is stopped with it. Every child runs confined, as section "How Cupo runs other tools" describes.
 - Each provider’s settings are read with `account.setting(ProviderSettingKey.…)`. A blank setting counts as not set.
 
@@ -49,6 +51,8 @@ This is the reference for each provider: where its data lives, the exact request
   | Grok Bot | `supportPath` | the app’s data folder (default `~/Library/Application Support/Grok Bot`) |
   | OpenCode | `databasePath`, `keysFilePath`, `dailyTokenBudget`, `weeklyTokenBudget` | OpenCode’s database (default `~/.local/share/opencode/opencode.db`), a keys file read before OpenCode’s own sign-in file, and the two token budgets |
   | GitHub Copilot | `cliPath` | the `gh` executable that prints the token |
+  | Moonshot AI | `keychainService` | the macOS keychain generic-password service name holding the Moonshot API key (default `Cupo Moonshot API key`) |
+  | SiliconFlow | `keychainService` | the macOS keychain generic-password service name holding the SiliconFlow API key (default `Cupo SiliconFlow API key`) |
   | Gemini app, Custom | none | — |
 
 - Standard window identities, used wherever a window is one of these. Every provider uses this one definition:
@@ -408,6 +412,52 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 **Fixtures**: `docs/fixtures/gitHubCopilot/` holds `user-free.json`, the sanitized answer of the owner’s account, and `user-premium.json`, `user-unlimited.json` and `no-access.json`, written to the same shape for the other cases, with `gh-auth-token.txt` for the token.
 
+
+## Moonshot AI (`MoonshotProvider`)
+
+**Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
+
+**Credentials**: the macOS keychain generic-password item of service `keychainService` (default `Cupo Moonshot API key`), account `nil`, read with `KeychainAccess`. The secret is the API key as plain text. A missing or empty key → `.notInstalled("Moonshot is not set up. Add a Moonshot API key to the macOS keychain.")`. A keychain item that exists but cannot be read → `.needsAuthentication("The keychain item could not be read. Unlock your keychain and try again.")` (thrown by the keychain).
+
+**Request**: `GET https://api.moonshot.ai/v1/users/me/balance` with `Authorization: Bearer <key>`, `Accept: application/json` and the Cupo user agent.
+
+**Status overrides**: 200 → the mapping below. 401 → `.needsAuthentication("Moonshot rejected the API key. Check the key in the macOS keychain.")`. 403 → `.unavailable("Moonshot balance is not available for this account.")`. 429 → `.rateLimited(retryAfter: response.retryAfter)`. 500–599 → `.network("Moonshot is temporarily unavailable.")`. Any other status → `.invalidResponse("Moonshot answered with an unexpected status (HTTP <code>).")`.
+
+**Response** (`fixtures/moonshot/balance.json`): a JSON object whose `data` object contains `available_balance`, `voucher_balance` and `cash_balance` as numbers (or decimal strings accepted by `JSONValue`). Unknown fields are ignored.
+
+- `data` missing or not an object → `.invalidResponse("Moonshot sent a response Cupo could not read.")`.
+- A balance field that is missing or not a number is left out. When no balance field can be read, the response is `.invalidResponse("Moonshot sent a response Cupo could not read.")`.
+
+**Mapping**: one fact per balance that is present, in this order: `Available balance`, `Voucher balance`, `Cash balance`. Each value is the amount formatted with two decimals. When `available_balance` is present and not greater than zero, the reading also has one window: id `balance`, kind `.custom`, title `Balance`, `usedFraction` 1, no reset time, no duration, and the note "The available balance is not positive." When `available_balance` is greater than zero, no window is produced. `source: .liveAPI`. `planName` and `accountLabel` are `nil`.
+
+**Window note** (shown with the data-source note on the agent’s detail): Moonshot AI reports an account balance, not a time window. Cupo shows the available, voucher and cash balances and flags attention when the available balance is not positive.
+
+**detect**: found when the default keychain service `Cupo Moonshot API key` holds a generic-password item. The check asks whether the item exists and does not read its secret. Found → `A Moonshot API key was found in the macOS keychain.`; otherwise `Moonshot is not set up. Add a Moonshot API key to the macOS keychain.`
+
+---
+
+## SiliconFlow (`SiliconFlowProvider`)
+
+**Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
+
+**Credentials**: the macOS keychain generic-password item of service `keychainService` (default `Cupo SiliconFlow API key`), account `nil`, read with `KeychainAccess`. The secret is the API key as plain text. A missing or empty key → `.notInstalled("SiliconFlow is not set up. Add a SiliconFlow API key to the macOS keychain.")`. A keychain item that exists but cannot be read → `.needsAuthentication("The keychain item could not be read. Unlock your keychain and try again.")` (thrown by the keychain).
+
+**Request**: `GET https://api.siliconflow.com/v1/user/info` with `Authorization: Bearer <key>`, `Accept: application/json` and the Cupo user agent.
+
+**Status overrides**: 200 → the mapping below. 401 → `.needsAuthentication("SiliconFlow rejected the API key. Check the key in the macOS keychain.")`. 403 → `.unavailable("SiliconFlow account information is not available for this account.")`. 429 → `.rateLimited(retryAfter: response.retryAfter)`. 500–599 → `.network("SiliconFlow is temporarily unavailable.")`. Any other status → `.invalidResponse("SiliconFlow answered with an unexpected status (HTTP <code>).")`.
+
+**Response** (`fixtures/siliconFlow/user-info.json`): a JSON object whose `data` object contains `balance`, `chargeBalance`, `totalBalance` as numbers (or decimal strings accepted by `JSONValue`) and `status` as a string. Unknown fields are ignored.
+
+- `data` missing or not an object → `.invalidResponse("SiliconFlow sent a response Cupo could not read.")`.
+- A field that is missing or not of the expected type is left out. When no balance field and no status can be read, the response is `.invalidResponse("SiliconFlow sent a response Cupo could not read.")`.
+
+**Mapping**: one fact per field that is present, in this order: `Balance`, `Charge balance`, `Total balance`, `Status`. Balance values are formatted with two decimals; status is the string as sent. When `status`, trimmed and compared case-insensitively, is not `normal`, the reading also has one window: id `account_status`, kind `.custom`, title `Account status`, `usedFraction` 1, no reset time, no duration, and the note "The account status is not normal." When `status` is `normal`, no window is produced. `source: .liveAPI`. `planName` and `accountLabel` are `nil`.
+
+**Window note** (shown with the data-source note on the agent’s detail): SiliconFlow reports an account balance and status, not a time window. Cupo shows the balance, charge balance, total balance and status, and flags attention when the status is not normal.
+
+**detect**: found when the default keychain service `Cupo SiliconFlow API key` holds a generic-password item. The check asks whether the item exists and does not read its secret. Found → `A SiliconFlow API key was found in the macOS keychain.`; otherwise `SiliconFlow is not set up. Add a SiliconFlow API key to the macOS keychain.`
+
+---
 
 ## Custom agent and `cupo-probe`
 

@@ -1,0 +1,15 @@
+{
+  "code": 20000,
+  "message": "Ok",
+  "status": true,
+  "data": {
+    "id": "user_example",
+    "name": "example",
+    "image": "",
+    "email": "user@example.invalid",
+    "balance": 8.50,
+    "chargeBalance": 10.00,
+    "totalBalance": 18.50,
+    "status": "normal"
+  }
+}
