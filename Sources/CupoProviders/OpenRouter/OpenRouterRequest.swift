@@ -93,7 +93,8 @@ enum OpenRouterRequest {
             }
             let note: String?
             if let remaining {
-                let clampedRemaining = min(limit, max(0, remaining))
+                let safeRemaining = remaining.isFinite ? remaining : 0
+                let clampedRemaining = min(limit, max(0, safeRemaining))
                 note = String(localized: "\(OpenRouterFormat.compact(clampedRemaining)) of \(OpenRouterFormat.compact(limit)) USD left")
             } else {
                 note = nil
