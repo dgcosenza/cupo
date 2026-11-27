@@ -3,21 +3,19 @@ import CupoCore
 
 /// The clock time of a reset, written by the user’s clock format: "3:40 PM" or "15:40", without a date. The sentences that
 /// use it keep the words around it localizable.
+@MainActor
 enum ClockTimeText {
     /// The clock time of `date` in `locale`, read in the time zone of `calendar`.
     static func make(_ date: Date, locale: Locale, calendar: Calendar = .current) -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        return formatter(locale: locale, calendar: calendar).string(from: date)
+        formatter(locale: locale, calendar: calendar).string(from: date)
     }
 
-    /// Guards `formatters`: a formatter is not safe for concurrent use, so every use happens while this lock is held.
-    private static let lock = NSLock()
     /// The formatters made so far. Creating one costs far more than using it, and the Overview writes every card’s clock
-    /// time on each of its redraws, so each combination of locale, hour cycle and calendar is made once.
+    /// time on each of its redraws, so each combination of locale, hour cycle and calendar is made once. The type is
+    /// main-actor isolated, so its cache is read and written on the main actor only.
     private static var formatters: [String: DateFormatter] = [:]
 
-    /// The formatter for `locale` and `calendar`, made on first use. Call only while `lock` is held.
+    /// The formatter for `locale` and `calendar`, made on first use. Call only from the main actor.
     private static func formatter(locale: Locale, calendar: Calendar) -> DateFormatter {
         let key = "\(locale.identifier)|\(String(describing: locale.hourCycle))|\(calendar.identifier)|\(calendar.timeZone.identifier)"
         if let cached = formatters[key] {

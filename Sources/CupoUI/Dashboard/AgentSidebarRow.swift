@@ -3,7 +3,7 @@ import CupoCore
 
 /// One agent in the sidebar: its icon, its name, and at the trailing edge the indicator that `SidebarIndicator` chose.
 /// The row redraws every 30 seconds on its own, so a window that has reset shows as fresh without the list being rebuilt.
-struct AgentSidebarRow: View, Equatable {
+@MainActor struct AgentSidebarRow: View, Equatable {
     let account: AgentAccount
     /// The latest reading of this agent, passed in so that the row is redrawn when its own reading changes, not every row.
     let snapshot: UsageSnapshot?
@@ -12,7 +12,7 @@ struct AgentSidebarRow: View, Equatable {
     @State private var isHovered = false
 
     /// Two rows are equal when they would show the same agent with the same reading. The clock is the row’s own timeline.
-    static func == (lhs: AgentSidebarRow, rhs: AgentSidebarRow) -> Bool {
+    nonisolated static func == (lhs: AgentSidebarRow, rhs: AgentSidebarRow) -> Bool {
         lhs.account == rhs.account && lhs.snapshot == rhs.snapshot
     }
 

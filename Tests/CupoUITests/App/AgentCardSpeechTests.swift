@@ -3,6 +3,7 @@ import Testing
 import CupoCore
 @testable import CupoUI
 
+@MainActor
 @Suite("The spoken sentence of an Overview card")
 struct AgentCardSpeechTests {
     /// 15:40 UTC on 12 October 2026, read in UTC so that the clock time is the same on every machine.

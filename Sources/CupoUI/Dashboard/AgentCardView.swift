@@ -10,7 +10,7 @@ import CupoCore
 ///
 /// The card reads its reading and its refresh state from its inputs, not from the model. The Overview passes them in, so a
 /// refresh of one agent redraws that card alone, and a card whose inputs are unchanged is not drawn again.
-struct AgentCardView: View, Equatable {
+@MainActor struct AgentCardView: View, Equatable {
     let account: AgentAccount
     /// The latest reading of this agent, as the model holds it.
     let snapshot: UsageSnapshot?
@@ -28,7 +28,7 @@ struct AgentCardView: View, Equatable {
 
     /// Two cards are equal when they would show the same thing. The environment is not compared: it does not change what the
     /// card shows, and the card redraws itself when a setting it reads changes.
-    static func == (lhs: AgentCardView, rhs: AgentCardView) -> Bool {
+    nonisolated static func == (lhs: AgentCardView, rhs: AgentCardView) -> Bool {
         lhs.account == rhs.account && lhs.snapshot == rhs.snapshot && lhs.isRefreshing == rhs.isRefreshing
             && lhs.now == rhs.now && lhs.entranceDelay == rhs.entranceDelay
     }

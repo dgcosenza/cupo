@@ -104,7 +104,7 @@ extension WindowRowView {
 }
 
 /// The usage bar of a row. Equal inputs skip the body, so a countdown tick does not redraw it.
-private struct RowBar: View, Equatable {
+@MainActor private struct RowBar: View, Equatable {
     let usedFraction: Double
     let isDisabled: Bool
     let hasReading: Bool
@@ -119,7 +119,7 @@ private struct RowBar: View, Equatable {
                  entranceDelay: entranceDelay, gaugeColor: gaugeColor, trackColor: trackColor)
     }
 
-    static func == (lhs: RowBar, rhs: RowBar) -> Bool {
+    nonisolated static func == (lhs: RowBar, rhs: RowBar) -> Bool {
         lhs.usedFraction == rhs.usedFraction && lhs.isDisabled == rhs.isDisabled && lhs.hasReading == rhs.hasReading
             && lhs.entranceDelay == rhs.entranceDelay && lhs.gaugeColor == rhs.gaugeColor
             && lhs.trackColor == rhs.trackColor
@@ -128,7 +128,7 @@ private struct RowBar: View, Equatable {
 
 /// The headline numeral and its caption ("78%" "left"). Equal inputs skip the body, so a countdown tick does not
 /// redraw it, and the numeral rolls only when its value changes and movement is allowed.
-private struct RowHeadline: View, Equatable {
+@MainActor private struct RowHeadline: View, Equatable {
     let value: String
     let caption: String
     let usedFraction: Double
@@ -157,7 +157,7 @@ private struct RowHeadline: View, Equatable {
         .animation(motion.animation(Motion.state), value: valueColor)
     }
 
-    static func == (lhs: RowHeadline, rhs: RowHeadline) -> Bool {
+    nonisolated static func == (lhs: RowHeadline, rhs: RowHeadline) -> Bool {
         lhs.value == rhs.value && lhs.caption == rhs.caption && lhs.usedFraction == rhs.usedFraction
             && lhs.valueColor == rhs.valueColor
     }
