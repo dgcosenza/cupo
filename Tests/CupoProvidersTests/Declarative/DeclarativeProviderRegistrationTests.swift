@@ -88,6 +88,8 @@ import CupoTestSupport
         case needsAuthentication
         case rateLimited(retryAfter: TimeInterval)
         case network
+        case unavailable
+        case invalidResponse
     }
 
     private func assertStatusMapping(
@@ -121,6 +123,10 @@ import CupoTestSupport
             case (.needsAuthentication, .needsAuthentication):
                 break
             case (.network, .network):
+                break
+            case (.unavailable, .unavailable):
+                break
+            case (.invalidResponse, .invalidResponse):
                 break
             case (.rateLimited(let expectedRetry), .rateLimited(let actual)):
                 let actualValue = try #require(actual, "\(spec.definitionID) should include retryAfter")
