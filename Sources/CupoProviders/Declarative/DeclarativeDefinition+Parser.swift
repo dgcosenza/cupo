@@ -100,6 +100,7 @@ extension DeclarativeDefinition {
                 let method = try text(fields["method"])
                 guard method == "GET" || method == "POST" else { throw invalid }
                 let urlTemplate = try text(fields["url"])
+                try rejectSecret(in: urlTemplate)
                 try validateURLTemplate(urlTemplate, selfHosted: selfHosted)
                 let headers = try stringObject(fields["headers"])
                 try validateHeaderTemplates(headers)
@@ -107,6 +108,7 @@ extension DeclarativeDefinition {
                 let body: JSONValue?
                 if let bodyValue = fields["body"] {
                     guard method == "POST" else { throw invalid }
+                    try rejectSecret(in: bodyValue)
                     body = bodyValue
                 } else {
                     body = nil
@@ -124,7 +126,9 @@ extension DeclarativeDefinition {
 
                 let captures = try (fields["capture"].map { try array($0) } ?? []).map { value -> Capture in
                     let fields = try object(value, required: ["name", "path"])
-                    return Capture(name: try text(fields["name"]), path: try sourcePath(fields["path"]))
+                    let path = try sourcePath(fields["path"])
+                    try rejectSecret(in: path)
+                    return Capture(name: try text(fields["name"]), path: path)
                 }
 
                 return Request(
@@ -174,10 +178,17 @@ extension DeclarativeDefinition {
                     resetsAt = nil
                 }
 
+                let id = try text(fields["id"])
+                let title = try text(fields["title"])
+                let group = try fields["group"].map { try text($0) }
+                let note = try fields["note"].map { let note = try text($0); try rejectSecret(in: note); return note }
+                try rejectSecret(in: id)
+                try rejectSecret(in: title)
+                if let group { try rejectSecret(in: group) }
                 return Window(
-                    id: try text(fields["id"]),
-                    title: try text(fields["title"]),
-                    group: try fields["group"].map { try text($0) },
+                    id: id,
+                    title: title,
+                    group: group,
                     kind: kind,
                     kindFrom: kindFrom,
                     periodSeconds: periodSeconds,
@@ -189,7 +200,7 @@ extension DeclarativeDefinition {
                     fractionUsed: try fields["fractionUsed"].map { try parseValueSource($0) },
                     fractionRemaining: try fields["fractionRemaining"].map { try parseValueSource($0) },
                     resetsAt: resetsAt,
-                    note: try fields["note"].map { try text($0) }
+                    note: note
                 )
             }
         }
@@ -202,8 +213,10 @@ extension DeclarativeDefinition {
                     throw invalid
                 }
                 guard let valueField = fields["value"] else { throw invalid }
+                let label = try text(fields["label"])
+                try rejectSecret(in: label)
                 return Fact(
-                    label: try text(fields["label"]),
+                    label: label,
                     value: try parseValueSource(valueField),
                     style: style,
                     currency: try fields["currency"].map { try parseValueSource($0) },
@@ -223,7 +236,9 @@ extension DeclarativeDefinition {
             if let members = value.objectValue {
                 if members.keys.contains("literal") {
                     let fields = try object(value, required: ["literal"])
-                    return .literal(fields["literal"] ?? .null)
+                    let literal = fields["literal"] ?? .null
+                    try rejectSecret(in: literal)
+                    return .literal(literal)
                 }
                 let fields = try object(value, required: ["path"], optional: ["from", "scale", "negate", "aggregate"])
                 let path = try sourcePath(fields["path"])
@@ -242,6 +257,7 @@ extension DeclarativeDefinition {
             }
             switch value {
             case .string, .number, .bool, .null:
+                try rejectSecret(in: value)
                 return .literal(value)
             default:
                 throw invalid
@@ -274,14 +290,36 @@ extension DeclarativeDefinition {
             guard !authority.contains("{{"), !authority.contains("}}"), !authority.isEmpty else { throw invalid }
         }
 
+        /// The secret placeholder may appear only in header values. URL templates (including query), request bodies,
+        /// capture/path selectors, facts, plans, notes and every other definition string reject `{{secret}}`, so the
+        /// secret never reaches a URL, a body field or a rendered fact.
         private func validateHeaderTemplates(_ headers: [String: String]) throws {
             for (name, value) in headers {
                 guard !name.isEmpty else { throw invalid }
-                // Secret may only appear in header values as template.
-                if value.contains("{{secret}}") { continue }
-                // Allow other placeholders? schema says secret appears only in header values as part of template.
-                // settings/captures in headers are not stated; be permissive only for secret.
-                guard !value.contains("{{secret") else { throw invalid }
+                try rejectSecret(in: name)
+                // `{{secret}}` is the only secret placeholder form accepted, and only in a header value.
+                let withoutSecret = value.replacingOccurrences(of: "{{secret}}", with: "")
+                guard !withoutSecret.contains("{{secret") else { throw invalid }
+            }
+        }
+
+        private func rejectSecret(in text: String) throws {
+            guard !text.contains("{{secret}}") else { throw invalid }
+        }
+
+        private func rejectSecret(in value: JSONValue) throws {
+            switch value {
+            case .string(let text):
+                try rejectSecret(in: text)
+            case .array(let values):
+                for value in values { try rejectSecret(in: value) }
+            case .object(let members):
+                for (key, value) in members {
+                    try rejectSecret(in: key)
+                    try rejectSecret(in: value)
+                }
+            case .null, .bool, .number:
+                break
             }
         }
 
@@ -359,6 +397,7 @@ extension DeclarativeDefinition {
 
         private func sourcePath(_ value: JSONValue?) throws -> String {
             let path = try text(value)
+            try rejectSecret(in: path)
             // Allow dotted identifiers, [n], [key=value], [*], and key=value may include {{setting:...}}
             let pattern = #"^[A-Za-z_][A-Za-z0-9_-]*(\[(\d+|\*|[A-Za-z_][A-Za-z0-9_-]*=(\{\{setting:[A-Za-z][A-Za-z0-9]*\}\}|[^\]\.]+))\])?(\.[A-Za-z_][A-Za-z0-9_-]*(\[(\d+|\*|[A-Za-z_][A-Za-z0-9_-]*=(\{\{setting:[A-Za-z][A-Za-z0-9]*\}\}|[^\]\.]+))\])?)*$"#
             guard path.range(of: pattern, options: .regularExpression) != nil else { throw invalid }

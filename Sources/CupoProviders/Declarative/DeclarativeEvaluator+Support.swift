@@ -9,6 +9,8 @@ extension DeclarativeEvaluator {
             throw ProviderError.needsAuthentication("Check the API key.")
         case 429:
             throw ProviderError.rateLimited(retryAfter: response.retryAfter(relativeTo: now))
+        case 300...399:
+            throw ProviderError.invalidResponse("The provider sent a redirect that Cupo does not follow.")
         case 500...599:
             throw ProviderError.network(NetworkMessages.connectionFailed)
         default:
@@ -24,27 +26,92 @@ extension DeclarativeEvaluator {
         selfHosted: Bool,
         now: Date
     ) throws -> URL {
-        let resolved = resolveTemplate(template, secret: secret, settings: settings, captures: captures, now: now, percentEncode: true)
-        guard let components = URLComponents(string: resolved) else {
+        let resolved: String
+        if selfHosted {
+            resolved = try resolveSelfHostedURL(
+                template, secret: secret, settings: settings, captures: captures, now: now
+            )
+        } else {
+            resolved = resolveTemplate(
+                template, secret: secret, settings: settings, captures: captures, now: now, percentEncode: true
+            )
+        }
+
+        guard let components = URLComponents(string: resolved),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host, !host.isEmpty else {
             throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
         }
-        if selfHosted {
-            if components.scheme == "http" {
-                guard let host = components.host?.lowercased(), host == "localhost" || host == "127.0.0.1" || host == "::1" else {
-                    throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
-                }
-            } else if components.scheme != "https" {
-                throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
-            }
-        } else {
-            guard components.scheme?.lowercased() == "https" else {
+
+        guard scheme == "https" else {
+            throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
+        }
+
+        if !selfHosted {
+            guard let templateHost = templateLiteralHost(template),
+                  host.lowercased() == templateHost.lowercased() else {
                 throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
             }
         }
+
         guard let url = components.url else {
             throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
         }
         return url
+    }
+
+    private static func resolveSelfHostedURL(
+        _ template: String,
+        secret: String,
+        settings: [String: String],
+        captures: [String: JSONValue],
+        now: Date
+    ) throws -> String {
+        let prefix = "{{setting:baseURL}}"
+        guard template.hasPrefix(prefix) else {
+            throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
+        }
+        let rawBaseURL = settings["baseURL"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !rawBaseURL.isEmpty,
+              let baseComponents = URLComponents(string: rawBaseURL),
+              let scheme = baseComponents.scheme?.lowercased(),
+              scheme == "https",
+              let host = baseComponents.host, !host.isEmpty,
+              baseComponents.user == nil,
+              baseComponents.password == nil,
+              baseComponents.query == nil,
+              baseComponents.fragment == nil else {
+            throw ProviderError.invalidResponse("The declarative provider definition is invalid or uses unsupported syntax.")
+        }
+
+        let baseString = baseComponents.string ?? rawBaseURL
+        let normalizedBase = baseString.hasSuffix("/") ? String(baseString.dropLast()) : baseString
+        let remainder = String(template.dropFirst(prefix.count))
+        let resolvedRemainder = resolveTemplate(
+            remainder, secret: secret, settings: settings, captures: captures, now: now, percentEncode: true
+        )
+        return normalizedBase + resolvedRemainder
+    }
+
+    private static func templateLiteralHost(_ template: String) -> String? {
+        if let components = URLComponents(string: template), let host = components.host {
+            return host
+        }
+        guard let schemeRange = template.range(of: "://") else { return nil }
+        let afterScheme = template[schemeRange.upperBound...]
+        let authorityEnd = afterScheme.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) ?? afterScheme.endIndex
+        var authority = String(afterScheme[..<authorityEnd])
+        if let at = authority.lastIndex(of: "@") {
+            authority = String(authority[authority.index(after: at)...])
+        }
+        if authority.hasPrefix("["),
+           let closeBracket = authority.firstIndex(of: "]") {
+            return String(authority[authority.index(after: authority.startIndex)..<closeBracket])
+        }
+        if let colon = authority.lastIndex(of: ":"), !authority.contains("]") {
+            authority = String(authority[..<colon])
+        }
+        return authority.isEmpty ? nil : authority
     }
 
     static func resolveTemplate(
@@ -186,7 +253,7 @@ extension DeclarativeEvaluator {
 
     static func percentEncodeValue(_ value: String) -> String {
         var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
+        allowed.insert(charactersIn: "-_~")
         return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 }
