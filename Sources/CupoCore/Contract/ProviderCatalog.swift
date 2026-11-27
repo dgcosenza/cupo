@@ -91,7 +91,7 @@ public enum ProviderSettingKey {
 public enum ProviderCatalog {
     /// Every provider, in the order shown in the "Add Agent" gallery.
     public static let all: [ProviderDescriptor] = [
-        claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, manual,
+        claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, openRouter, deepSeek, manual,
     ]
 
     public static func descriptor(for kind: ProviderKind) -> ProviderDescriptor {
@@ -105,6 +105,8 @@ public enum ProviderCatalog {
         case .grokBot: return grokBot
         case .openCode: return openCode
         case .gitHubCopilot: return gitHubCopilot
+        case .openRouter: return openRouter
+        case .deepSeek: return deepSeek
         case .manual: return manual
         }
     }
@@ -364,6 +366,55 @@ public enum ProviderCatalog {
             ),
         ],
         windowsNote: "Copilot’s allowances renew at the start of each month (UTC). Cupo shows every allowance your plan limits: chat messages, code completions and premium requests.",
+        isManuallyTracked: false
+    )
+
+
+    public static let openRouter = ProviderDescriptor(
+        kind: .openRouter,
+        displayName: "OpenRouter",
+        vendor: "OpenRouter",
+        summary: "Spending limit, usage and credit of an OpenRouter API key.",
+        windowSummary: "Key limit",
+        fallbackSymbol: "key",
+        tintHex: "#6366F1",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Reads an OpenRouter API key from the macOS keychain and asks openrouter.ai what that key has left. The key is used in memory only. Nothing else is read or sent.",
+        signInHint: "Save an OpenRouter API key in the keychain to use this agent.",
+        usagePageURL: URL(string: "https://openrouter.ai/settings/credits"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "OpenRouter",
+                help: "Name of the keychain item that holds the OpenRouter API key."
+            ),
+        ],
+        windowsNote: "The key’s own spending limit becomes a window when the key has one. Credit and usage are shown as facts.",
+        isManuallyTracked: false
+    )
+
+    public static let deepSeek = ProviderDescriptor(
+        kind: .deepSeek,
+        displayName: "DeepSeek",
+        vendor: "DeepSeek",
+        summary: "Balance of a DeepSeek API account.",
+        windowSummary: "Balance",
+        fallbackSymbol: "cpu",
+        tintHex: "#2563EB",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Reads a DeepSeek API key from the macOS keychain and asks api.deepseek.com for the account balance. The key is used in memory only. Nothing else is read or sent.",
+        signInHint: "Save a DeepSeek API key in the keychain to use this agent.",
+        usagePageURL: URL(string: "https://platform.deepseek.com/"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.keychainService,
+                label: "Keychain service",
+                placeholder: "DeepSeek",
+                help: "Name of the keychain item that holds the DeepSeek API key."
+            ),
+        ],
+        windowsNote: "No usage window is reported; the account balance is shown as facts.",
         isManuallyTracked: false
     )
 

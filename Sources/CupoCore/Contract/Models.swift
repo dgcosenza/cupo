@@ -19,6 +19,10 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case openCode
     /// GitHub Copilot. Its monthly allowances are read from GitHub with the sign-in of the GitHub CLI (`gh`).
     case gitHubCopilot
+    /// OpenRouter API key usage and credit.
+    case openRouter
+    /// DeepSeek API account balance.
+    case deepSeek
     case manual
 
     public var id: String { rawValue }

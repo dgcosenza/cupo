@@ -16,7 +16,7 @@ import Testing
 
             #expect(loaded.offeredProviders == ["codex", "geminiApp", "someKindFromANewerVersion"])
             #expect(loaded.providersNotYetOffered == [.claudeCode, .antigravity, .geminiCLI, .grokBuild, .grokBot, .openCode,
-                                                      .gitHubCopilot])
+                                                      .gitHubCopilot, .openRouter, .deepSeek])
         }
     }
 

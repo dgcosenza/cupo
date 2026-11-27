@@ -15,6 +15,8 @@ This is the reference for each provider: where its data lives, the exact request
   | Gemini CLI | `oauth2.googleapis.com`, `cloudcode-pa.googleapis.com` |
   | Grok Build | `cli-chat-proxy.grok.com` |
   | GitHub Copilot | `api.github.com` (the token from `gh auth token`) |
+  | OpenRouter | `openrouter.ai` (an API key from the keychain) |
+  | DeepSeek | `api.deepseek.com` (an API key from the keychain) |
   | OpenCode | `openrouter.ai` (its key allowance), and its own database through the system `sqlite3` tool |
   | Antigravity, Grok Bot, Gemini app, Custom | none |
 
@@ -407,6 +409,36 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 **detect**: found when `gh` can be located → "The GitHub CLI is installed. Cupo asks it for your sign-in when it reads Copilot."; otherwise "The GitHub CLI is not installed on this Mac." Nothing is run during detection.
 
 **Fixtures**: `docs/fixtures/gitHubCopilot/` holds `user-free.json`, the sanitized answer of the owner’s account, and `user-premium.json`, `user-unlimited.json` and `no-access.json`, written to the same shape for the other cases, with `gh-auth-token.txt` for the token.
+
+
+
+## OpenRouter (`OpenRouterProvider`)
+
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `OpenRouter`), or from the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key...")`? Actually needs setup.
+
+**Requests**: `GET https://openrouter.ai/api/v1/key` and `GET https://openrouter.ai/api/v1/credits`, with `Authorization: Bearer <key>`.
+
+**Status overrides**: 401 → needs authentication; 403 → unavailable; 429 → rate limited; 5xx → network; other → invalid response.
+
+**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. Its kind is daily, weekly or monthly from `limit_reset` (default monthly). `usedFraction` is `1 - limit_remaining / limit`. Its note is "<remaining> of <limit> USD left".
+
+**Facts.** "Used this month (UTC)" and "Used in total" from `usage_monthly` and `usage`; "Limit reset" from `limit_reset`; "Balance" from the credits endpoint.
+
+**detect**: found when a key exists in the keychain or an OpenCode key source.
+
+## DeepSeek (`DeepSeekProvider`)
+
+**Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `DeepSeek`).
+
+**Request**: `GET https://api.deepseek.com/user/balance`, with `Authorization: Bearer <key>`.
+
+**Status overrides**: 401 → needs authentication; 403 → unavailable; 429 → rate limited; 5xx → network; other → invalid response. When `is_available` is false → unavailable.
+
+**Windows.** None.
+
+**Facts.** One set per entry of `balance_infos`: "Balance", "Topped up" and "Granted, not expired", formatted in the entry’s currency.
+
+**detect**: found when a key exists in the keychain.
 
 
 ## Custom agent and `cupo-probe`
