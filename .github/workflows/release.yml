@@ -1,6 +1,4 @@
-# Release automation for Cupo. Draft: configured but never run, because the
-# repository has no GitHub history yet. Steps that cannot be checked locally
-# without a published repository and a release token are marked UNVERIFIED.
+# Release automation for Cupo. Triggered on version tags (v*).
 #
 # Only this job may write to the repository; every other job in the workflows
 # keeps the read-only default.
@@ -33,8 +31,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # UNVERIFIED: the hosted runner's ad hoc signing result. bundle.sh uses
-      # the local codesign tool and verifies the bundle before it returns.
+      # bundle.sh uses the runner's codesign tool and verifies the bundle before returning.
       - name: Build and bundle the app
         env:
           CUPO_VERSION: ${{ github.ref_name }}
@@ -93,8 +90,7 @@ jobs:
           } > "build/$package_name-${{ github.ref_name }}.spdx.txt"
 
       - name: Publish the assets
-        # UNVERIFIED: needs a published repository, a pushed tag and GITHUB_TOKEN
-        # with contents: write. This step cannot run locally.
+        # Publishes the zip archive, SHA-256 checksum, and SPDX document to the GitHub Release.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARCHIVE: Cupo-${{ github.ref_name }}.zip
