@@ -1,8 +1,7 @@
 # Continuous integration for Cupo.
 #
-# The repository does not have a GitHub history yet: this workflow is configured
-# but has never run. Steps that cannot be checked locally are marked UNVERIFIED.
-# Scripts/ci-local.sh runs the same lint, build and test steps on a Mac.
+# Runs on hosted macos-26 runners. Scripts/ci-local.sh runs the same lint,
+# build and test steps locally on a Mac.
 
 name: CI
 
@@ -38,9 +37,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-swiftpm-
 
-      # UNVERIFIED: the exact Xcode version and Swift toolchain of the hosted
-      # macos-26 image. Scripts/env.sh applies its SDK workarounds only when
-      # xcode-select points at the Command Line Tools.
+      # Scripts/env.sh applies SDK workarounds only when xcode-select points
+      # at the Command Line Tools.
       - name: Show the toolchain
         run: |
           xcode-select -p
