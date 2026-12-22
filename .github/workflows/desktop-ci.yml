@@ -189,10 +189,11 @@ jobs:
               pacman -Sy --noconfirm --needed pacman-contrib namcap desktop-file-utils >/dev/null
               desktop-file-validate /pkg/xdg/net.fnxlabs.cupo.desktop
               bash -n /pkg/arch/PKGBUILD
+              useradd -m builder
               cp -r /pkg/arch /tmp/arch-pkg
-              chown -R nobody:nobody /tmp/arch-pkg
-              su -s /bin/bash nobody -c "cd /tmp/arch-pkg && makepkg --printsrcinfo > /tmp/generated.SRCINFO"
-              diff -uB /pkg/arch/.SRCINFO /tmp/generated.SRCINFO
+              chown -R builder:builder /tmp/arch-pkg
+              runuser -u builder -- bash -c "cd /tmp/arch-pkg && makepkg --printsrcinfo > /tmp/arch-pkg/generated.SRCINFO"
+              diff -uB /pkg/arch/.SRCINFO /tmp/arch-pkg/generated.SRCINFO
               namcap_out="$(namcap /tmp/arch-pkg/PKGBUILD || true)"
               printf "%s\n" "$namcap_out"
               if printf "%s\n" "$namcap_out" | grep -q " E: "; then

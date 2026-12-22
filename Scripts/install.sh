@@ -134,6 +134,8 @@ if ! mv "$staging" "$dest"; then
   fi
   fail "could not move the new bundle into $install_dir"
 fi
+# Refresh LaunchServices registration so macOS picks up the updated bundle cleanly.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest" >/dev/null 2>&1 || true
 # The new app is already in place, so a leftover old copy is reported rather than failing the run.
 rm -rf "$previous" || echo "warning: could not remove the old copy at $previous" >&2
 echo "Installed $dest."

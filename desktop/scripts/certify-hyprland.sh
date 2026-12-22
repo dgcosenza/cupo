@@ -450,7 +450,7 @@ fi
 if [[ "$WITH_DOCKER" -eq 1 ]]; then
   if command -v docker >/dev/null 2>&1; then
     if docker run --rm -v "$LINUX_DIR/arch:/pkg:ro" archlinux:latest \
-      bash -c 'pacman -Sy --noconfirm pacman-contrib >/dev/null 2>&1 && su -s /bin/bash nobody -c "cd /pkg && makepkg --printsrcinfo" >/dev/null'; then
+      bash -c 'pacman -Sy --noconfirm pacman-contrib >/dev/null 2>&1 && useradd -m builder && runuser -u builder -- bash -c "cd /pkg && makepkg --printsrcinfo" >/dev/null'; then
       pass "Docker Arch Linux makepkg --printsrcinfo verified"
     else
       fail "Docker Arch Linux makepkg check failed"
