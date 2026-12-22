@@ -34,6 +34,12 @@ import Testing
         #expect(ResetInstant.rounded(minute.addingTimeInterval(30.0)) == minute.addingTimeInterval(60))
     }
 
+    @Test func aHalfMinuteOnAnEvenMinuteRoundsUp() {
+        // 17:40:30 is halfway to an even minute count. It still moves to 17:41, not back to 17:40.
+        let even = PinnedFormatting.date(2026, 10, 11, 17, 40)
+        #expect(ResetInstant.rounded(even.addingTimeInterval(30)) == even.addingTimeInterval(60))
+    }
+
     @Test func aWholeMinuteIsUnchanged() {
         #expect(ResetInstant.rounded(minute.addingTimeInterval(120)) == minute.addingTimeInterval(120))
     }

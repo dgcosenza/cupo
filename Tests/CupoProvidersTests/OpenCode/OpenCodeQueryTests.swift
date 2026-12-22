@@ -10,21 +10,21 @@ import CupoTestSupport
     /// 2026-10-11 10:53:20 UTC (five hours back), 2026-10-11 00:00 UTC (today) and 2026-10-05 00:00 UTC (the Monday that
     /// starts the week), in milliseconds.
     static let referenceStatement = """
-    SELECT COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_5h,
+    SELECT COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN input_tokens END), 0) AS input_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN output_tokens END), 0) AS output_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN cache_read_tokens END), 0) AS cache_read_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN cache_write_tokens END), 0) AS cache_write_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN cost_usd END), 0) AS cost_5h,
       COUNT(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN 1 END) AS messages_5h,
-      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_today,
+      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN input_tokens END), 0) AS input_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN output_tokens END), 0) AS output_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN cache_read_tokens END), 0) AS cache_read_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN cache_write_tokens END), 0) AS cache_write_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN cost_usd END), 0) AS cost_today,
       COUNT(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN 1 END) AS messages_today,
-      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_week,
+      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_week,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN input_tokens END), 0) AS input_week,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN output_tokens END), 0) AS output_week,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN cache_read_tokens END), 0) AS cache_read_week,
@@ -39,7 +39,6 @@ import CupoTestSupport
           json_extract(data, '$.model.id') AS id,
           SUM(COALESCE(json_extract(data, '$.tokens.input'), 0)
             + COALESCE(json_extract(data, '$.tokens.output'), 0)
-            + COALESCE(json_extract(data, '$.tokens.cache.read'), 0)
             + COALESCE(json_extract(data, '$.tokens.cache.write'), 0)) AS tokens
         FROM session_message
         WHERE json_valid(data) AND type = 'assistant' AND time_created >= 1791158400000
@@ -64,21 +63,21 @@ import CupoTestSupport
     /// The statement for a legacy database, for the same clock. Its table is `message`, its role and its model come from
     /// the JSON data, and its boundaries are the same.
     static let legacyStatement = """
-    SELECT COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_5h,
+    SELECT COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN input_tokens END), 0) AS input_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN output_tokens END), 0) AS output_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN cache_read_tokens END), 0) AS cache_read_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN cache_write_tokens END), 0) AS cache_write_5h,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN cost_usd END), 0) AS cost_5h,
       COUNT(CASE WHEN role = 'assistant' AND created >= 1791716000000 THEN 1 END) AS messages_5h,
-      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_today,
+      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN input_tokens END), 0) AS input_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN output_tokens END), 0) AS output_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN cache_read_tokens END), 0) AS cache_read_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN cache_write_tokens END), 0) AS cache_write_today,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN cost_usd END), 0) AS cost_today,
       COUNT(CASE WHEN role = 'assistant' AND created >= 1791676800000 THEN 1 END) AS messages_today,
-      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_week,
+      COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_week,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN input_tokens END), 0) AS input_week,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN output_tokens END), 0) AS output_week,
       COALESCE(SUM(CASE WHEN role = 'assistant' AND created >= 1791158400000 THEN cache_read_tokens END), 0) AS cache_read_week,
@@ -93,7 +92,6 @@ import CupoTestSupport
           json_extract(data, '$.modelID') AS id,
           SUM(COALESCE(json_extract(data, '$.tokens.input'), 0)
             + COALESCE(json_extract(data, '$.tokens.output'), 0)
-            + COALESCE(json_extract(data, '$.tokens.cache.read'), 0)
             + COALESCE(json_extract(data, '$.tokens.cache.write'), 0)) AS tokens
         FROM message
         WHERE json_valid(data) AND json_extract(data, '$.role') = 'assistant' AND time_created >= 1791158400000

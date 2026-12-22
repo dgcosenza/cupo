@@ -53,9 +53,9 @@ import CupoTestSupport
 
     /// The facts that `boundaryRows` produce at the reference clock.
     static let expectedFacts = [
-        UsageFact(label: "Last 5 hours", value: "1.16k tokens · $0.50"),
-        UsageFact(label: "Today", value: "1.69k tokens · $0.85"),
-        UsageFact(label: "This week", value: "3.23k tokens · $2.05"),
+        UsageFact(label: "Last 5 hours", value: "160 tokens · $0.50"),
+        UsageFact(label: "Today", value: "690 tokens · $0.85"),
+        UsageFact(label: "This week", value: "2.23k tokens · $2.05"),
     ]
 
     /// The provider's calendar: UTC with Monday as the first weekday, as in the other OpenCode suites.
@@ -137,9 +137,10 @@ import CupoTestSupport
         let totals = try await OpenCodeDatabase.totals(at: database, periods: periods, in: env)
 
         // Five hours: the row at the cut-off, 100 + 50 + 1000 + 10 tokens. Today adds 200 and 330; the week adds 440 and 1 100.
-        #expect(isSpan(totals.fiveHours, tokens: 1_160, cost: 0.5))
-        #expect(isSpan(totals.today, tokens: 1_690, cost: 0.85))
-        #expect(isSpan(totals.week, tokens: 3_230, cost: 2.05))
+        // Cache reads stay in their own column. 100 input + 50 output + 10 cache write.
+        #expect(isSpan(totals.fiveHours, tokens: 160, cost: 0.5))
+        #expect(isSpan(totals.today, tokens: 690, cost: 0.85))
+        #expect(isSpan(totals.week, tokens: 2_230, cost: 2.05))
         // No row names a provider, so no OpenRouter message was counted today.
         #expect(totals.usedOpenRouterToday == false)
     }
@@ -155,12 +156,12 @@ import CupoTestSupport
         let periods = OpenCodePeriods(now: TestEnvironment.referenceNow, calendar: calendar)
         let totals = try await OpenCodeDatabase.totals(at: database, periods: periods, in: env)
 
-        // 1200 input + 340 output + 56 000 cache read + 0 cache write. The 120 reasoning tokens are part of the output count.
+        // 1200 input + 340 output. The 56 000 cache reads are not usage. The 120 reasoning tokens are part of the output count.
         #expect(totals.fiveHours == .zero)
-        #expect(isSpan(totals.today, tokens: 57_540, cost: 0.0123))
-        #expect(isSpan(totals.week, tokens: 57_540, cost: 0.0123))
+        #expect(isSpan(totals.today, tokens: 1_540, cost: 0.0123))
+        #expect(isSpan(totals.week, tokens: 1_540, cost: 0.0123))
         // The fixture message names its model, so the models column of the legacy statement has it.
-        #expect(totals.models == [OpenCodeModelUse(providerID: "opencode", modelID: "nemotron-3-ultra-free", tokens: 57_540)])
+        #expect(totals.models == [OpenCodeModelUse(providerID: "opencode", modelID: "nemotron-3-ultra-free", tokens: 1_540)])
     }
 
     @Test func theCurrentSchemaIsReadWithItsModels() async throws {
@@ -173,14 +174,14 @@ import CupoTestSupport
         let periods = OpenCodePeriods(now: TestEnvironment.referenceNow, calendar: calendar)
         let totals = try await OpenCodeDatabase.totals(at: database, periods: periods, in: env)
 
-        // The fixture message and its second row are one model: 57 540 + 1 000 tokens.
+        // The fixture message and its second row are one model: 1 540 + 1 000 tokens. Cache reads are not usage.
         #expect(totals.fiveHours == .zero)
-        #expect(isSpan(totals.today, tokens: 158_540, cost: 0.0123))
-        #expect(isSpan(totals.week, tokens: 158_540, cost: 0.0123))
+        #expect(isSpan(totals.today, tokens: 102_540, cost: 0.0123))
+        #expect(isSpan(totals.week, tokens: 102_540, cost: 0.0123))
         #expect(totals.usedOpenRouterToday)
         #expect(totals.models == [
             OpenCodeModelUse(providerID: "openrouter", modelID: "nvidia/nemotron-3-super-120b-a12b:free", tokens: 100_000),
-            OpenCodeModelUse(providerID: "opencode", modelID: "deepseek-v4.1-flash-free", tokens: 58_540),
+            OpenCodeModelUse(providerID: "opencode", modelID: "deepseek-v4.1-flash-free", tokens: 2_540),
         ])
     }
 
@@ -205,7 +206,7 @@ import CupoTestSupport
 
         let periods = OpenCodePeriods(now: TestEnvironment.referenceNow, calendar: calendar)
         let totals = try await OpenCodeDatabase.totals(at: database, periods: periods, in: env)
-        #expect(isSpan(totals.today, tokens: 158_540, cost: 0.0123))
+        #expect(isSpan(totals.today, tokens: 102_540, cost: 0.0123))
         #expect(totals.models.first?.modelID == "nvidia/nemotron-3-super-120b-a12b:free")
     }
 

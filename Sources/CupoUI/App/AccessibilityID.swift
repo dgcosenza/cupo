@@ -45,6 +45,22 @@ enum AccessibilityID {
     static let settingsClockFormat = "settings-clock-format"
     /// The manual AI-Rewire action in Privacy & Data settings.
     static let runAIRewire = "run-ai-rewire"
+    /// The shared-profile field.
+    static let aiRewireProfile = "ai-rewire-profile"
+    /// The operating-memory field.
+    static let aiRewireMemory = "ai-rewire-memory"
+    /// Saves the shared profile.
+    static let aiRewireSaveProfile = "ai-rewire-save-profile"
+    /// Saves the operating memory.
+    static let aiRewireSaveMemory = "ai-rewire-save-memory"
+    /// Adds a skill from a local file.
+    static let aiRewireAddSkill = "ai-rewire-add-skill"
+    /// Replaces a skill from a local file.
+    static let aiRewireReplaceSkill = "ai-rewire-replace-skill"
+    /// Removes the selected skill.
+    static let aiRewireRemoveSkill = "ai-rewire-remove-skill"
+    /// Locks or unlocks the selected skill.
+    static let aiRewireToggleSkillLock = "ai-rewire-toggle-skill-lock"
     /// The prefix of every agent's card on the Overview; the agent's identifier follows it.
     static let overviewCardPrefix = "overview-card-"
     /// One agent's card on the Overview, named by the agent's identifier.

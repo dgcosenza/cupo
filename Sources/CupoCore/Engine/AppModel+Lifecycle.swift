@@ -80,6 +80,7 @@ extension AppModel {
             task.cancel()
         }
         catchUpCounts.removeAll()
+        catchUpEpoch.removeAll()
         await tokenLedger.flush()
         guard hasLoaded else { return }
         persistAccounts()

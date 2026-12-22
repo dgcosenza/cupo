@@ -34,6 +34,8 @@
 	<false/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSSystemPolicyAppDataDetailedUsageDescription</key>
+	<string>Cupo reads the Gemini chat limits from the Chrome sign-in already on this Mac. Those cookies stay in memory for that one request and are not saved.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 	<key>NSPrincipalClass</key>

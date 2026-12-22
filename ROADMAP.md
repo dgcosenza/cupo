@@ -9,7 +9,7 @@ This page says where Cupo stands and where it goes. Cupo is a macOS app only. It
 | macOS app (Swift) | Built from source; version 1.0.0 not yet released | The features described in the README are implemented in `Sources/`, with Swift Testing suites in `Tests/`. The bundle is signed ad hoc. It needs macOS 26. |
 | Declarative provider format | Format final (schema 1); production provider for 9 shipped definitions | `providers/SCHEMA.md` is normative. All 30 definitions have conformance cases and are `experimental`. A production schema-1 `DeclarativeProvider` reads the nine shipped definitions (Synthetic, DeepInfra, StepFun, Resemble AI, Vercel AI Gateway, Z.AI, Hyperbolic, xAI prepaid credit and Novita AI balance) through `ProviderEnvironment`, with keychain-backed API keys and conformance tests that run the checked-in cases through the production provider. The remaining definitions still need production coverage and product integration. |
 | Verified providers | None among the definitions | No definition is marked `verified`. The data source of the built-in GitHub Copilot reader was checked on the owner’s Mac. |
-| Agents tracked by hand | Available in the macOS app | The custom agent, the Gemini app and eight templates take windows entered by hand. A service that can be read only with browser cookies or a password is tracked by hand, because Cupo reads neither. |
+| Agents tracked by hand | Available in the macOS app | The custom agent, the Gemini app and the templates take windows entered by hand. Cupo does not read browser cookies. |
 
 ## Where Cupo goes next
 

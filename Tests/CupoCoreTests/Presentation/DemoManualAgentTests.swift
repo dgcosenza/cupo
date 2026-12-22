@@ -16,7 +16,7 @@ import Testing
     @Test func anAgentAddedInDemoModeReadsTheUsageTheUserEntered() async throws {
         // An agent added in demo mode has no catalogue entry of its own, so its reading must come from its windows. The
         // usage is entered now, as the Update Usage sheet records it: a window's first period starts with the agent.
-        var added = AccountFactory.makeAccount(kind: .geminiApp, existing: [], now: now)
+        var added = AccountFactory.makeAccount(kind: .manual, existing: [], now: now)
         added.manualWindows[0].usedPercent = 40
         added.manualWindows[0].usedUpdatedAt = now
         let reading = try await answer(for: added)

@@ -11,6 +11,17 @@ struct AgentDiscoveryList: View {
 
     var body: some View {
         let groups = AgentDiscoveryRules.groups(agents)
+        ScrollView {
+            discovery(groups)
+        }
+        .frame(maxHeight: 320)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.insetCornerRadius, style: .continuous)
+                .fill(.quaternary)
+        )
+    }
+
+    private func discovery(_ groups: (readAutomatically: [DiscoveredAgent], trackedByHand: [DiscoveredAgent])) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             if !groups.readAutomatically.isEmpty {
                 group("Read automatically", agents: groups.readAutomatically, firstIndex: 0)
@@ -21,10 +32,6 @@ struct AgentDiscoveryList: View {
         }
         .padding(Theme.Spacing.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.insetCornerRadius, style: .continuous)
-                .fill(.quaternary)
-        )
     }
 
     /// A group's heading and its rows. `firstIndex` is the row's place in the whole list, which sets when it appears.

@@ -156,6 +156,7 @@ extension AppModel {
         setRefreshing(id, false)
         editRefreshTasks.removeValue(forKey: id)?.cancel()
         catchUpCounts.removeValue(forKey: id)?.cancel()
+        catchUpEpoch[id] = nil
         deleteStoredHistory(for: id)
     }
 

@@ -18,7 +18,12 @@ import Testing
             #expect(loaded.providersNotYetOffered == [.claudeCode, .antigravity, .geminiCLI, .grokBuild, .grokBot, .openCode,
                                                       .gitHubCopilot, .openRouter, .deepSeek, .moonshot, .siliconFlow,
                                                       .synthetic, .deepInfra, .stepFun, .resembleAI, .vercelAIGateway, .zai,
-                                                      .hyperbolic, .xaiPrepaidBalance, .novita])
+                                                      .hyperbolic, .xaiPrepaidBalance, .novita, .anthropicCostReport,
+                                                      .cartesia, .deepgram, .deeplFree, .deeplPro, .deepseekAccount,
+                                                      .elevenLabs, .featherlessCredits, .linkup, .mistralSpendLimit,
+                                                      .moonshotCN, .moonshotInternational, .openRouterCredits,
+                                                      .openRouterKey, .poe, .requesty, .revAI, .siliconFlowAccount,
+                                                      .tavily, .venice, .zhipuBigModel])
         }
     }
 

@@ -17,6 +17,10 @@ extension AppModel {
     /// returned unchanged. Demo mode and agents without a token reader are never counted.
     func withTokenFigures(_ reading: ProviderReading, for account: AgentAccount) async -> ProviderReading {
         guard !isDemo, let reader = tokenLogs.reader(for: account.provider) else { return reading }
+        let epoch = (tokenFigureEpoch[account.id] ?? 0) + 1
+        tokenFigureEpoch[account.id] = epoch
+        catchUpEpoch[account.id] = epoch
+        catchUpCounts[account.id]?.cancel()
         let time = now
         var counted: [(index: Int, target: TokenCountTarget)] = []
         for (index, window) in reading.windows.enumerated() where WindowRanking.reportsUsage(window) {

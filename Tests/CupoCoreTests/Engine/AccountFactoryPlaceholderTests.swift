@@ -8,7 +8,7 @@ import Testing
     private let october = Date(timeIntervalSince1970: 1_791_806_400)
 
     @Test func theDefaultWindowsOfAHandMaintainedAgentArePlaceholders() {
-        let account = AccountFactory.makeAccount(kind: .geminiApp, existing: [], now: october)
+        let account = AccountFactory.makeAccount(kind: .manual, existing: [], now: october)
 
         let windows = account.manualWindows
         let allPlaceholders = windows.allSatisfy { $0.scheduleIsPlaceholder }

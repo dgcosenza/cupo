@@ -53,6 +53,12 @@ public final class AppModel {
     /// The catch-up counts that run now, at most one per account: each one counts again until a backlog of logs is read
     /// (E4.2). Removed when it ends, when its account is deleted and by `prepareForTermination()`.
     @ObservationIgnored var catchUpCounts: [UUID: Task<Void, Never>] = [:]
+    /// The reading generation a catch-up count belongs to. A later reading bumps `tokenFigureEpoch`, and the older count
+    /// then keeps its figures to itself.
+    @ObservationIgnored var catchUpEpoch: [UUID: UInt64] = [:]
+    /// How many readings have asked for token figures for each account. A catch-up count writes only while this is still
+    /// the generation it started in.
+    @ObservationIgnored var tokenFigureEpoch: [UUID: UInt64] = [:]
     /// `true` once `prepareForTermination()` has run. No catch-up count starts or goes on after that.
     @ObservationIgnored var isTerminating = false
     /// The figures of a catch-up count that finished while a refresh of its account was in flight. That refresh stores a new

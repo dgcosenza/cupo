@@ -60,7 +60,7 @@ import CupoTestSupport
         #expect(!output.standardOutput.contains("(geminiApp)"))
     }
 
-    @Test func aHandMaintainedKindIsCheckedWhenItIsNamed() async {
+    @Test func aNamedKindIsCheckedEvenWhenTheDefaultRunAlsoIncludesIt() async {
         let log = ProbeCallLog()
         let parts = TestEnvironment.make()
 

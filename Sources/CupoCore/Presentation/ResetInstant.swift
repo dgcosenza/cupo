@@ -9,6 +9,8 @@ public enum ResetInstant {
     public static func rounded(_ date: Date) -> Date {
         let seconds = date.timeIntervalSince1970
         guard seconds.isFinite else { return date }
-        return Date(timeIntervalSince1970: (seconds / 60).rounded() * 60)
+        // `.rounded()` is banker's rounding, so a half minute on an even minute goes down.
+        // Half a minute is shown as the next minute, on an even minute as well as an odd one.
+        return Date(timeIntervalSince1970: (seconds / 60).rounded(.toNearestOrAwayFromZero) * 60)
     }
 }

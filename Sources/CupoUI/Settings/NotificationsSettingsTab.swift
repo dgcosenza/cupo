@@ -8,6 +8,8 @@ struct NotificationsSettingsTab: View {
     /// What macOS currently allows. Read when the tab appears, after each request and when Cupo becomes active again,
     /// because the permission is changed in System Settings.
     @State private var authorization: NotificationAuthorization = .notDetermined
+    /// `true` while one permission prompt is already in flight, so the toggle and the button cannot open a second one.
+    @State private var isRequestingPermission = false
 
     var body: some View {
         @Bindable var model = appModel
@@ -31,6 +33,7 @@ struct NotificationsSettingsTab: View {
                         Button("Request Permission") {
                             requestPermission()
                         }
+                        .disabled(isRequestingPermission)
                     case nil:
                         EmptyView()
                     }
@@ -87,11 +90,8 @@ struct NotificationsSettingsTab: View {
             Task { await refreshAuthorization() }
         }
         .onChange(of: model.settings.notificationsEnabled) { _, enabled in
-            guard enabled, !appModel.isDemo else { return }
-            Task {
-                _ = await NotificationService.shared.requestAuthorization()
-                await refreshAuthorization()
-            }
+            guard enabled else { return }
+            requestPermission()
         }
     }
 
@@ -147,10 +147,12 @@ struct NotificationsSettingsTab: View {
     /// Asks macOS for the permission, then reads what the user answered. Demo mode never asks: the prompt would be real,
     /// and the demo promises to change nothing on the Mac.
     private func requestPermission() {
-        guard !appModel.isDemo else { return }
+        guard !appModel.isDemo, !isRequestingPermission else { return }
+        isRequestingPermission = true
         Task {
             _ = await NotificationService.shared.requestAuthorization()
             await refreshAuthorization()
+            isRequestingPermission = false
         }
     }
 

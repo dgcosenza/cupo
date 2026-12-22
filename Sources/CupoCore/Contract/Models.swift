@@ -9,7 +9,7 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case claudeCode
     case codex
     case antigravity
-    /// The Gemini app (chat). Google offers no way to read its usage, so its windows are entered by hand.
+    /// The Gemini app (chat). Its 5-hour and weekly limits are entered by hand. Google offers no reading for another app.
     case geminiApp
     case geminiCLI
     case grokBuild
@@ -45,6 +45,48 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case xaiPrepaidBalance
     /// Novita AI. Balance facts read from the documented API with a key kept in the macOS keychain.
     case novita
+    /// Anthropic Admin API cost report for the current UTC month. Read with an admin key kept in the keychain.
+    case anthropicCostReport
+    /// Cartesia credit usage for the current UTC month.
+    case cartesia
+    /// Deepgram project balance.
+    case deepgram
+    /// DeepL API Free character quota.
+    case deeplFree
+    /// DeepL API Pro usage.
+    case deeplPro
+    /// DeepSeek balance read by the schema-1 definition, separate from the handwritten DeepSeek reader.
+    case deepseekAccount
+    /// ElevenLabs subscription character quota.
+    case elevenLabs
+    /// Featherless credit balance.
+    case featherlessCredits
+    /// Linkup credit balance.
+    case linkup
+    /// Mistral organization monthly spending limit.
+    case mistralSpendLimit
+    /// Moonshot China platform balance (`api.moonshot.cn`).
+    case moonshotCN
+    /// Moonshot international platform balance, separate from the handwritten Moonshot reader.
+    case moonshotInternational
+    /// OpenRouter account credits, read with a management key.
+    case openRouterCredits
+    /// OpenRouter key spending limit, separate from the handwritten OpenRouter reader.
+    case openRouterKey
+    /// Poe current balance.
+    case poe
+    /// Requesty organization balance.
+    case requesty
+    /// Rev AI account balance.
+    case revAI
+    /// SiliconFlow balance read by the schema-1 definition, separate from the handwritten SiliconFlow reader.
+    case siliconFlowAccount
+    /// Tavily plan and key credits.
+    case tavily
+    /// Venice AI DIEM epoch and USD balance.
+    case venice
+    /// Zhipu BigModel five-hour token usage.
+    case zhipuBigModel
     case manual
 
     public var id: String { rawValue }
@@ -210,11 +252,18 @@ public struct QuotaWindow: Codable, Hashable, Sendable, Identifiable {
         guard hasReset(at: now) else { return self }
         var copy = self
         copy.usedFraction = 0
-        if let duration = copy.duration, duration > 0, let oldReset = copy.resetsAt,
-           (copy.kind == .weekly || copy.kind == .daily || copy.kind == .monthly) {
+        // A daily or weekly duration is a fixed step, so the next reset is that many periods ahead.
+        // A calendar month is 28 to 31 days. Adding the length that was read lands on the wrong day,
+        // so a monthly window waits for the next reading instead of inventing a date.
+        if let duration = copy.duration, duration > 0, duration.isFinite, let oldReset = copy.resetsAt,
+           copy.kind == .daily || copy.kind == .weekly {
             let elapsed = now.timeIntervalSince(oldReset)
-            let k = (elapsed / duration).rounded(.down) + 1
-            copy.resetsAt = oldReset.addingTimeInterval(k * duration)
+            let step = ((elapsed / duration).rounded(.down) + 1) * duration
+            if elapsed.isFinite, step.isFinite {
+                copy.resetsAt = oldReset.addingTimeInterval(step)
+            } else {
+                copy.resetsAt = nil
+            }
         } else {
             copy.resetsAt = nil
         }
@@ -313,9 +362,16 @@ public struct ManualWindow: Codable, Hashable, Sendable, Identifiable {
         scheduleIsPlaceholder = try c.decodeIfPresent(Bool.self, forKey: .scheduleIsPlaceholder) ?? false
     }
 
-    /// The next reset to show at `now`, or `nil` while the schedule is a placeholder.
+    /// The next reset to show at `now`, or `nil` while the schedule is a placeholder or the anchor
+    /// is too far away to describe a quota the user set.
     public func knownNextReset(after now: Date) -> Date? {
-        scheduleIsPlaceholder ? nil : nextReset(after: now)
+        guard !scheduleIsPlaceholder else { return nil }
+        let elapsed = now.timeIntervalSince(anchor)
+        guard elapsed.isFinite, abs(elapsed) <= Self.maximumScheduleDistance else { return nil }
+        let period = Self.normalizedPeriod(periodSeconds)
+        let steps = (elapsed / period).rounded(.down) + 1
+        guard (steps * period).isFinite else { return nil }
+        return nextReset(after: now)
     }
 
     /// The longest schedule distance Cupo computes. It is far beyond any real quota period, but small enough that adding

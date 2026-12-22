@@ -54,30 +54,7 @@ struct PrivacySettingsTab: View {
                 }
             }
             if aiRewire.isAvailable {
-                Section {
-                    Button {
-                        aiRewire.start()
-                    } label: {
-                        if aiRewire.isRunning {
-                            Label("AI-Rewire is running", systemImage: "arrow.triangle.2.circlepath")
-                        } else {
-                            Label("Run AI-Rewire Now", systemImage: "brain")
-                        }
-                    }
-                    .disabled(appModel.isDemo || aiRewire.isRunning)
-                    .accessibilityIdentifier(AccessibilityID.runAIRewire)
-                    if aiRewire.isRunning {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                    SettingsNote(text: appModel.isDemo
-                        ? String(localized: "AI-Rewire is unavailable in demo mode.")
-                        : aiRewire.statusText)
-                } header: {
-                    Text("AI-Rewire")
-                } footer: {
-                    Text("Reads local AI session history and refreshes ~/AI-Brain. Cupo starts it only when you click the button and does not display or save its output.")
-                }
+                AIRewireSettingsSection()
             }
             Section {
                 // A scroll region of fixed height. The descriptions are long, and the window that hosts these settings is

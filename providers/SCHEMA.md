@@ -2,9 +2,9 @@
 
 Most AI services that publish a usage, quota or balance endpoint are read the same way: one or two
 HTTPS requests with an API key, then a few fields of a JSON answer. Cupo describes each of them in
-one JSON file under `providers/definitions/`. Offline fixture evaluators in Swift exercise
-selected definitions against the shared conformance cases under `providers/conformance/`. Full
-schema-1 production interpretation and app integration are not implemented yet.
+one JSON file under `providers/definitions/`. The macOS app embeds those files and reads each one
+through `DeclarativeProvider`. The conformance cases under `providers/conformance/` run through
+that same provider.
 
 Cupo does not read browser cookies and does not ask for passwords. A service that can only be read
 that way is covered as a hand-tracked agent instead.

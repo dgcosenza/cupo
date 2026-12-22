@@ -35,7 +35,7 @@ Out of scope:
 ## What Cupo never does
 
 - **No telemetry.** Cupo has no analytics, no crash reporting and no update check. Its own code sends requests only to the usage endpoints that the documentation lists for each provider. The tools that it starts make whatever requests they make themselves.
-- **No browser cookies.** Cupo does not read cookies, or any other data, from a web browser.
+- **No browser cookie jar.** Cupo does not keep cookies and does not read Safari, Chrome, or any other browser.
 - **No passwords.** Cupo never asks for a password and never enters one.
 - **Tokens stay in memory.** A sign-in token of another tool is held in a local variable for one request. It is not stored, cached or logged. Once declarative providers are available, an API key entered for one is the only secret that Cupo stores. providers/SCHEMA.md specifies that it is kept only in the macOS keychain, under Cupo's own item, and deleted with its agent. Outside macOS, the planned command-line key store keeps such keys in a file with mode 0600 until a platform secret store is added. That file is in scope.
 

@@ -36,7 +36,7 @@ struct UpdateUsageRouteTests {
         #expect(router.usageUpdate?.accountID == gemini.id)
 
         let manual = AppRouter()
-        manual.apply(.update(.manual), accounts: [custom], hasCompletedOnboarding: true)
+        manual.apply(.update(.manual), accounts: [codex, custom], hasCompletedOnboarding: true)
         #expect(manual.usageUpdate?.accountID == custom.id)
     }
 

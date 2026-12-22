@@ -26,7 +26,7 @@ import Testing
     @Test func theDemoHasEveryBuiltInAgentTheExtraAccountsAndTheCustomAgent() {
         let accounts = DemoData.accounts(now: now)
         #expect(accounts.map(\.name) == [
-            "Claude Code", "Claude Code — Work account",
+            "Claude Code", "Claude Code — Work account for the organization",
             "Codex", "Codex — Team account",
             "Antigravity",
             "Gemini",
@@ -85,7 +85,6 @@ import Testing
         #expect(gemini.windows.map(\.id) == ["manual:CA5E0000-0000-4000-8000-000000000121", "manual:CA5E0000-0000-4000-8000-000000000122"])
         #expect(gemini.windows.map(\.usedFraction) == [0.23, 0])
         #expect(gemini.windows.map(\.note) == [nil, WindowNotes.notEntered])
-        // The window nobody has entered has a placeholder schedule, so it shows no reset time (E4.7).
         #expect(gemini.windows[0].resetsAt != nil)
         #expect(gemini.windows[1].resetsAt == nil)
     }
@@ -124,7 +123,7 @@ import Testing
     }
 
     @Test func theLongNameIsLongerThanEveryBuiltInName() throws {
-        let long = try account(named: "Claude Code — Work account")
+        let long = try account(named: "Claude Code — Work account for the organization")
         let longestBuiltIn = ProviderCatalog.all.map { $0.displayName.count }.max() ?? 0
         #expect(long.name.count > longestBuiltIn)
         #expect(long.isEnabled)
@@ -174,7 +173,7 @@ import Testing
     }
 
     @Test func theLongNameAccountHasItsOwnHealthyNumbers() async throws {
-        let work = try account(named: "Claude Code — Work account")
+        let work = try account(named: "Claude Code — Work account for the organization")
         let provider = try #require(DemoData.registry().provider(for: .claudeCode))
         let answer = try await provider.fetchUsage(for: work, in: PresentationTestEnvironment.make(now: now))
         #expect(window(answer, "five_hour")?.usedFraction == 0.18)

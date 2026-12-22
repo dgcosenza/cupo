@@ -133,7 +133,11 @@ extension DeclarativeEvaluator {
             }
             let token = String(afterOpen[..<close.lowerBound])
             let replacement = resolveToken(token, secret: secret, settings: settings, captures: captures, now: now)
-            result += percentEncode ? percentEncodeValue(replacement) : replacement
+            // Settings and captures are caller-supplied and are percent-encoded in a URL. Time tokens are
+            // produced by Cupo in a fixed alphabet (`2026-10-01T00:00:00Z`) and the conformance fixtures
+            // require those characters to stay literal in the query string.
+            let encode = percentEncode && (token.hasPrefix("setting:") || token.hasPrefix("capture:"))
+            result += encode ? percentEncodeValue(replacement) : replacement
             remainder = afterOpen[close.upperBound...]
         }
         result += String(remainder)

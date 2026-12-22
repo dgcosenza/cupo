@@ -31,11 +31,12 @@ extension SelfTestScenario {
         }) else {
             return .fail("The time format picker did not choose 24-hour.")
         }
-        guard await driver.waitUntil(3, { !overviewClockTimes().isEmpty }) else {
-            return .fail("The Overview shows no reset time with a clock.")
+        let cleared = await driver.waitUntil(3) {
+            let times = overviewClockTimes()
+            return !times.isEmpty && times.allSatisfy { !SelfTestClock.hasMarker($0, markers: markers) }
         }
         let twentyFour = overviewClockTimes()
-        guard twentyFour.allSatisfy({ !SelfTestClock.hasMarker($0, markers: markers) }) else {
+        guard cleared else {
             return .fail("In 24-hour form a reset time on the Overview still shows an AM/PM marker: "
                 + "“\(twentyFour.joined(separator: "”, “"))”.")
         }

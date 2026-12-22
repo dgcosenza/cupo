@@ -57,12 +57,15 @@ private struct UsageUpdateForm: View {
         VStack(spacing: 0) {
             header
             Divider()
-            Form {
-                ForEach($rows) { $row in
-                    UsageWindowSection(row: $row, locale: model.settings.displayLocale)
+            ScrollView {
+                Form {
+                    ForEach($rows) { $row in
+                        UsageWindowSection(row: $row, locale: model.settings.displayLocale)
+                    }
                 }
+                .formStyle(.grouped)
             }
-            .formStyle(.grouped)
+            .frame(maxHeight: 480)
             Divider()
             bottomBar
         }

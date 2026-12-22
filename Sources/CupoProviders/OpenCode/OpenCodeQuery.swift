@@ -90,7 +90,6 @@ enum OpenCodeQuery {
               json_extract(data, \(source.model)) AS id,
               SUM(COALESCE(json_extract(data, '$.tokens.input'), 0)
                 + COALESCE(json_extract(data, '$.tokens.output'), 0)
-                + COALESCE(json_extract(data, '$.tokens.cache.read'), 0)
                 + COALESCE(json_extract(data, '$.tokens.cache.write'), 0)) AS tokens
             FROM \(source.table)
             WHERE json_valid(data) AND \(source.assistant) AND time_created >= \(start)
@@ -105,7 +104,7 @@ enum OpenCodeQuery {
     private static func periodColumns(suffix: String, since start: Int64) -> [String] {
         let when = "CASE WHEN role = 'assistant' AND created >= \(start) THEN"
         return [
-            "COALESCE(SUM(\(when) input_tokens + output_tokens + cache_read_tokens + cache_write_tokens END), 0) AS tokens_\(suffix)",
+            "COALESCE(SUM(\(when) input_tokens + output_tokens + cache_write_tokens END), 0) AS tokens_\(suffix)",
             "COALESCE(SUM(\(when) input_tokens END), 0) AS input_\(suffix)",
             "COALESCE(SUM(\(when) output_tokens END), 0) AS output_\(suffix)",
             "COALESCE(SUM(\(when) cache_read_tokens END), 0) AS cache_read_\(suffix)",

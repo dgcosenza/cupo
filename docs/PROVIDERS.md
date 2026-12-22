@@ -26,9 +26,10 @@ This is the reference for each provider: where its data lives, the exact request
   | Resemble AI | `app.resemble.ai` (an API key from the keychain) |
   | Vercel AI Gateway | `api.vercel.com` (an API key from the keychain) |
   | Z.AI GLM Coding Plan | `api.z.ai` (an API key from the keychain) |
-  | Hyperbolic credit balance | `api.hyperbolic.xyz` (an API key from the keychain) |
+  | Hyperbolic credit balance | `api.hyperbolic.ai` (an API key from the keychain) |
   | xAI prepaid credit | `management-api.x.ai` (an API key from the keychain) |
   | Novita AI balance | `api.novita.ai` (an API key from the keychain) |
+  | Schema-1 catalogue (DeclarativeProvider) | the host written in each `providers/definitions/<id>.json` file. The key stays in the macOS keychain. These readers do not use browser cookies, passwords, or Anthropic, OpenAI, or xAI token refresh. |
   | Antigravity, Grok Bot, Gemini app, Custom | none |
 
 - Redirects are refused, so a 3xx response is returned as it is and treated by the status rules below.
@@ -570,7 +571,7 @@ cupo-probe --scan [--json]
 
 **Checking providers** (the default):
 
-- With no kinds, every registered provider except the hand-maintained ones (`geminiApp` and `manual`) is checked, one after another. A hand-maintained kind is checked when it is named.
+- With no kinds, every registered provider except the hand-maintained one (`manual`) is checked, one after another. A hand-maintained kind is checked when it is named.
 - For each provider it runs `detect` and then `fetchUsage` for a default account (`AccountFactory.makeAccount(kind:existing:now:)`), in `ProviderEnvironment.live()`.
 - It prints one block per provider: `<name> (<kind>)`, the detection line (`Detected: yes.` or `no.` and the summary), the account label when asked (`Account:`), then either `Error:` with the case name and `Message:` with the sentence, or the plan, the source, `Data as of:` when the reading has one, one line per window and the facts (`Facts: none` when there are none).
 - A window line reads the title (with its group in brackets), then `used` and `left` percentages when the window has a current reading or `reading <state>` when it has not, then `resets <ISO 8601 UTC> (<countdown>)` or `reset unknown`, the token figures when the reading has them (`tokens used`, and `… tokens left` with `(exact)` for a budget or `≈ … tokens left` for an estimate), and the note.

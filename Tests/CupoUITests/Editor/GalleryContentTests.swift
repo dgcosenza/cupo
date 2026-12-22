@@ -25,7 +25,7 @@ struct GalleryContentTests {
 
     @Test("A search matches a tile’s vendor, for built-in agents and templates alike")
     func searchMatchesVendor() {
-        #expect(GalleryContent.make(query: "anthropic").readAutomatically == [.claudeCode])
+        #expect(GalleryContent.make(query: "anthropic").readAutomatically == [.claudeCode, .anthropicCostReport])
         #expect(GalleryContent.make(query: "amazon").trackedByHand == [AgentTemplateCatalog.kiro])
         #expect(GalleryContent.make(query: "OPENAI").readAutomatically == [.codex])
         #expect(GalleryContent.make(query: "openai").trackedByHand == [AgentTemplateCatalog.chatGPT])

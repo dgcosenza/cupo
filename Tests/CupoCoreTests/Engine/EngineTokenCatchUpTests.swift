@@ -211,6 +211,29 @@ private final class CatchUpHarness {
         #expect(harness.model.snapshot(for: CatchUpHarness.account.id)?.windows.first?.tokensUsed == nil)
     }
 
+    @Test func aCatchUpFromAnOlderReadingDoesNotReplaceANewerFigure() async {
+        let harness = CatchUpHarness(limits: TokenLedger.Limits())
+        harness.writeFourLines()
+        await harness.model.loadSavedState()
+        let id = CatchUpHarness.account.id
+        let resetsAt = now.addingTimeInterval(9_000)
+        var window = EngineFixtures.window("five_hour", used: 0.5, resetsAt: resetsAt)
+        window.tokensUsed = 5_000
+        harness.model.setSnapshot(EngineFixtures.snapshot(id, windows: [window]))
+        let target = TokenCountTarget(windowID: "five_hour", resetsAt: resetsAt,
+                                      interval: DateInterval(start: now.addingTimeInterval(-9_000), end: now))
+        let reader = TestLogReader(files: [CatchUpHarness.log])
+
+        harness.model.tokenFigureEpoch[id] = 1
+        harness.model.startCatchUp(for: CatchUpHarness.account, reader: reader, targets: [target])
+        harness.model.tokenFigureEpoch[id] = 2
+        let stopped = await pollUntil { harness.model.catchUpCounts.isEmpty }
+
+        #expect(stopped)
+        #expect(harness.model.snapshot(for: id)?.windows.first?.tokensUsed == 5_000)
+        await harness.model.prepareForTermination()
+    }
+
     @Test func aSecondCatchUpForTheSameAccountDoesNotStartWhileTheFirstIsRegistered() async {
         // Both requests are made without a suspension in between, so the first catch-up has not run when the second is asked for.
         let harness = CatchUpHarness(limits: backlogLimits)

@@ -174,6 +174,20 @@ import Testing
         let fallback = distant.nextReset(after: now)
         #expect(fallback.timeIntervalSinceReferenceDate.isFinite)
         #expect(fallback == now.addingTimeInterval(604_800))
+        #expect(distant.knownNextReset(after: now) == nil)
+    }
+
+    @Test func projectionRollsAFixedDailyResetAndDoesNotInventAMonth() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let daily = QuotaWindow(id: "day", kind: .daily, title: "Daily", usedFraction: 0.4,
+                                resetsAt: now.addingTimeInterval(-60), duration: 86_400)
+        #expect(daily.projected(at: now).resetsAt == now.addingTimeInterval(-60 + 86_400))
+        #expect(daily.projected(at: now).usedFraction == 0)
+
+        let month = QuotaWindow(id: "month", kind: .monthly, title: "Monthly", usedFraction: 0.4,
+                                resetsAt: now.addingTimeInterval(-60), duration: 31 * 86_400)
+        #expect(month.projected(at: now).resetsAt == nil)
+        #expect(month.projected(at: now).usedFraction == 0)
     }
 
     @Test func catalogCoversEveryKind() {

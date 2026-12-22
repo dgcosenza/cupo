@@ -56,6 +56,7 @@ extension AppModel {
         editRefreshTasks = [:]
         for task in catchUpCounts.values { task.cancel() }
         catchUpCounts = [:]
+        catchUpEpoch = [:]
         for task in backgroundRefreshes.values { task.cancel() }
         backgroundRefreshes = [:]
         for id in refreshingAccountIDs { setRefreshing(id, false) }

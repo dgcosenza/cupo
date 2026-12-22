@@ -175,7 +175,7 @@ A sheet 560 pt wide and at most 640 pt high, titled "Add Agent" or "Edit Agent".
 
 - *Agent.* The name (`TextField`), and "Track this agent" (`Toggle`), which sets whether the agent is enabled.
 - *Appearance.* The icon source is "App icon" (the default) or "Symbol". With "Symbol", a grid of about 24 curated SF Symbols is shown. A row of tint swatches follows: the provider default first, then nine presets. A live `ProviderIconView` previews the choice.
-- *Windows* (agents tracked by hand: the custom agent, the Gemini app and the templates). An editable list of windows. Each window has:
+- *Windows* (agents tracked by hand: the custom agent and the templates). An editable list of windows. Each window has:
   - a title, which is shown verbatim, and falls back to "Window" when empty;
   - a length, chosen from 5 hours, 1 day, 7 days, 30 days or Custom. Custom shows an hours field that accepts whole hours from 1 to 8 760;
   - "Used", a slider from 0 to 100 with the value beside it. The value is the usage of the current period. A window whose period has ended counts nothing until a new value is entered, so the field never shows a value that the card no longer counts: it shows an em dash for usage that was never entered or belongs to an earlier period. Changing the slider records the time of the change;

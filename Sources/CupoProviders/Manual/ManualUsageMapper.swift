@@ -3,7 +3,7 @@ import CupoCore
 
 /// Turns the windows that the user of a hand-maintained agent enters into the reading shown at a given instant.
 ///
-/// The custom agent and the Gemini app both report this way. The reset schedule and the usage rule belong to
+/// The custom agent reports this way. The reset schedule and the usage rule belong to
 /// `ManualWindow`, which the editor’s preview uses too, so this type only maps those values to windows.
 enum ManualUsageMapper {
     /// The reading of a hand-maintained agent at `now`, with one window per entry in the order entered.

@@ -74,20 +74,20 @@ enum DemoCatalog {
         }
     }
 
-    /// The custom agent’s windows. The usage is entered, so every window has a share used.
-    private static let manualWindowSpecs: [ManualSpec] = [
-        ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000101"), title: StandardWindow.fiveHour.title,
-                   kind: .fiveHour, period: StandardWindow.fiveHour.duration, resetsIn: 10_800, usedFraction: 0.35),
-        ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000102"), title: StandardWindow.weekly.title,
-                   kind: .weekly, period: StandardWindow.weekly.duration, resetsIn: 432_000, usedFraction: 0.20),
-    ]
-
     /// The Gemini app’s windows. The 5-hour window has been entered; the weekly window has not, yet.
     private static let geminiManualSpecs: [ManualSpec] = [
         ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000121"), title: StandardWindow.fiveHour.title,
                    kind: .fiveHour, period: StandardWindow.fiveHour.duration, resetsIn: 9_000, usedFraction: 0.23),
         ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000122"), title: StandardWindow.weekly.title,
                    kind: .weekly, period: StandardWindow.weekly.duration, resetsIn: 388_800, usedFraction: nil),
+    ]
+
+    /// The custom agent’s windows. The usage is entered, so every window has a share used.
+    private static let manualWindowSpecs: [ManualSpec] = [
+        ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000101"), title: StandardWindow.fiveHour.title,
+                   kind: .fiveHour, period: StandardWindow.fiveHour.duration, resetsIn: 10_800, usedFraction: 0.35),
+        ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000102"), title: StandardWindow.weekly.title,
+                   kind: .weekly, period: StandardWindow.weekly.duration, resetsIn: 432_000, usedFraction: 0.20),
     ]
 
     /// The demo accounts in catalogue order. Each built-in agent is followed by the extra demo accounts of its provider,
@@ -309,7 +309,7 @@ enum DemoCatalog {
     /// A long name, to show how titles truncate in the sidebar and on the card.
     private static let claudeCodeWork = Account(
         id: uuid("CA5E0000-0000-4000-8000-000000000008"), kind: .claudeCode,
-        name: "Claude Code — Work account", planName: "Team",
+        name: "Claude Code — Work account for the organization", planName: "Team",
         windows: [
             WindowSpec(id: StandardWindow.fiveHour.id, kind: .fiveHour, title: StandardWindow.fiveHour.title,
                        duration: StandardWindow.fiveHour.duration, resetsIn: 13_200, usedFraction: 0.18),

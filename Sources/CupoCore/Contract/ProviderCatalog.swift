@@ -57,10 +57,19 @@ public struct ProviderDescriptor: Sendable, Identifiable {
     /// Shown with the data-source note.
     public var windowsNote: String
     /// `true` when nothing can be read automatically and the user enters the windows by hand
-    /// (custom agents, and the Gemini app). The editor then offers the windows editor.
+    /// (the custom agent). The editor then offers the windows editor.
     public var isManuallyTracked: Bool
+    /// Schema-1 definition id when this catalogue entry is built from `providers/definitions/<id>.json`.
+    public var definitionID: String? = nil
 
     public var id: String { kind.rawValue }
+
+    /// A copy of this descriptor tagged with the checked-in definition it ships.
+    public func identified(as definitionID: String) -> ProviderDescriptor {
+        var copy = self
+        copy.definitionID = definitionID
+        return copy
+    }
 }
 
 /// Setting keys understood by the built-in providers.
@@ -92,39 +101,30 @@ public enum ProviderSettingKey {
 
 public enum ProviderCatalog {
     /// Every provider, in the order shown in the "Add Agent" gallery.
-    public static let all: [ProviderDescriptor] = [
-        claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, openRouter, deepSeek,
-        moonshot, siliconFlow,
-        synthetic, deepInfra, stepFun, resembleAI, vercelAIGateway, zai, hyperbolic, xaiPrepaidBalance, novita,
-        manual,
-    ]
+    public static let all: [ProviderDescriptor] = {
+        var providers: [ProviderDescriptor] = [
+            claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, openRouter, deepSeek,
+            moonshot, siliconFlow,
+            synthetic.identified(as: "synthetic"),
+            deepInfra.identified(as: "deepinfra"),
+            stepFun.identified(as: "stepfun"),
+            resembleAI.identified(as: "resemble-ai"),
+            vercelAIGateway.identified(as: "vercel-ai-gateway"),
+            zai.identified(as: "zai"),
+            hyperbolic.identified(as: "hyperbolic"),
+            xaiPrepaidBalance.identified(as: "xai-prepaid-balance"),
+            novita.identified(as: "novita"),
+        ]
+        providers.append(contentsOf: DeclarativeCatalogAdditions.descriptors)
+        providers.append(manual)
+        return providers
+    }()
 
     public static func descriptor(for kind: ProviderKind) -> ProviderDescriptor {
-        switch kind {
-        case .claudeCode: return claudeCode
-        case .codex: return codex
-        case .antigravity: return antigravity
-        case .geminiApp: return geminiApp
-        case .geminiCLI: return geminiCLI
-        case .grokBuild: return grokBuild
-        case .grokBot: return grokBot
-        case .openCode: return openCode
-        case .gitHubCopilot: return gitHubCopilot
-        case .openRouter: return openRouter
-        case .deepSeek: return deepSeek
-        case .moonshot: return moonshot
-        case .siliconFlow: return siliconFlow
-        case .synthetic: return synthetic
-        case .deepInfra: return deepInfra
-        case .stepFun: return stepFun
-        case .resembleAI: return resembleAI
-        case .vercelAIGateway: return vercelAIGateway
-        case .zai: return zai
-        case .hyperbolic: return hyperbolic
-        case .xaiPrepaidBalance: return xaiPrepaidBalance
-        case .novita: return novita
-        case .manual: return manual
+        if let descriptor = all.first(where: { $0.kind == kind }) {
+            return descriptor
         }
+        preconditionFailure("ProviderCatalog has no descriptor for \(kind.rawValue)")
     }
 
     public static let claudeCode = ProviderDescriptor(

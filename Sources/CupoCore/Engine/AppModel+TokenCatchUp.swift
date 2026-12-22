@@ -9,24 +9,32 @@ extension AppModel {
     /// of utility priority per account at most. It reads the agent’s logs only: no provider is asked (E4.2).
     func startCatchUp(for account: AgentAccount, reader: any TokenLogReader, targets: [TokenCountTarget]) {
         let id = account.id
-        guard catchUpCounts[id] == nil, !isTerminating else { return }
+        guard !isTerminating else { return }
+        if let existing = catchUpCounts[id], !existing.isCancelled { return }
+        let epoch = tokenFigureEpoch[id] ?? 0
+        catchUpEpoch[id] = epoch
         catchUpCounts[id] = Task(priority: .utility) { [weak self] in
-            await self?.runCatchUp(accountID: id, reader: reader, targets: targets)
-            self?.catchUpCounts[id] = nil
+            await self?.runCatchUp(accountID: id, reader: reader, targets: targets, startedEpoch: epoch)
+            guard let self, self.catchUpEpoch[id] == epoch else { return }
+            self.catchUpCounts[id] = nil
+            self.catchUpEpoch[id] = nil
         }
     }
 
     /// The loop of one catch-up count. It counts again, yielding between the calls, until the logs have no backlog, the account
     /// is deleted or disabled, the app is quitting, or `maximumCatchUpCalls` calls have been made. A count without a backlog is
     /// written into the snapshot.
-    func runCatchUp(accountID: UUID, reader: any TokenLogReader, targets: [TokenCountTarget]) async {
+    func runCatchUp(accountID: UUID, reader: any TokenLogReader, targets: [TokenCountTarget],
+                    startedEpoch: UInt64? = nil) async {
         let intervals = targets.map(\.interval)
         for _ in 0..<Self.maximumCatchUpCalls {
-            guard !isTerminating, let target = account(id: accountID), target.isEnabled else { return }
+            guard !Task.isCancelled, !isTerminating, let target = account(id: accountID), target.isEnabled else { return }
             switch await tokenLedger.count(for: target, reader: reader, intervals: intervals) {
             case .backlog:
                 await Task.yield()
             case .ready(let tallies):
+                guard !Task.isCancelled, !isTerminating, account(id: accountID)?.isEnabled == true else { return }
+                if let startedEpoch, tokenFigureEpoch[accountID] != startedEpoch { return }
                 writeTokenFigures(accountID: accountID, targets: targets, tallies: tallies)
                 return
             case .unavailable:
