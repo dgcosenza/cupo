@@ -232,14 +232,10 @@ pub async fn send_test_notification(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn open_data_folder(
-    app: AppHandle,
-    engine: State<'_, AppEngine>,
-) -> Result<(), String> {
+pub async fn open_data_folder(app: AppHandle, engine: State<'_, AppEngine>) -> Result<(), String> {
     let dir = engine.data_dir();
     if !dir.exists() && !engine.is_demo() {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| format!("Could not create data folder: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("Could not create data folder: {e}"))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -293,16 +289,48 @@ pub async fn quit_app(app: AppHandle, engine: State<'_, AppEngine>) -> Result<()
 }
 
 #[tauri::command]
+pub async fn get_ai_rewire_status(
+    engine: State<'_, AppEngine>,
+) -> Result<AiRewireStatusDto, String> {
+    Ok(engine.ai_rewire_status().await)
+}
+
+#[tauri::command]
+pub async fn run_ai_rewire(
+    app: AppHandle,
+    engine: State<'_, AppEngine>,
+) -> Result<AiRewireStatusDto, String> {
+    let mut starting = engine.ai_rewire_status().await;
+    if starting.available {
+        starting.running = true;
+        let _ = app.emit("cupo://ai-rewire-updated", &starting);
+    }
+    let result = engine.run_ai_rewire().await;
+    if let Ok(ref dto) = result {
+        let _ = app.emit("cupo://ai-rewire-updated", dto);
+    } else {
+        let fallback = engine.ai_rewire_status().await;
+        let _ = app.emit("cupo://ai-rewire-updated", &fallback);
+    }
+    result
+}
+
+#[tauri::command]
 pub async fn ai_rewire_status(engine: State<'_, AppEngine>) -> Result<AiRewireStatusDto, String> {
     Ok(engine.ai_rewire_status().await)
 }
 
 #[tauri::command]
 pub async fn ai_rewire_action(
+    app: AppHandle,
     engine: State<'_, AppEngine>,
     request: AiRewireActionRequest,
 ) -> Result<AiRewireStatusDto, String> {
-    engine.ai_rewire_action(request).await
+    let res = engine.ai_rewire_action(request).await;
+    if let Ok(ref dto) = res {
+        let _ = app.emit("cupo://ai-rewire-updated", dto);
+    }
+    res
 }
 
 #[cfg(test)]

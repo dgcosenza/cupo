@@ -1,8 +1,9 @@
 import CoreGraphics
+import CupoCore
 
 /// The geometry of the menu bar gauge on its square canvas, in points. The arc starts at 12 o'clock and runs clockwise,
-/// so its end angle falls from `startAngle` as usage grows. Angles are in degrees, counter-clockwise from 3 o'clock, the
-/// way AppKit’s arc drawing takes them.
+/// so its end angle falls from `startAngle` as its fill grows. Angles are in degrees, counter-clockwise from 3 o'clock,
+/// the way AppKit’s arc drawing takes them.
 enum MenuBarGaugeGeometry {
     /// The side of the square canvas: the size of a menu bar glyph.
     static let side: CGFloat = 18
@@ -10,12 +11,20 @@ enum MenuBarGaugeGeometry {
     static let lineWidth: CGFloat = 2.5
     /// The radius of the stroke’s centre line. The round caps then stay inside the canvas with a margin of 0.75 points.
     static let radius: CGFloat = 7
-    /// The opacity of the track, which shows the part of the window that is still unused.
+    /// The opacity of the track, which shows the unfilled part of the ring.
     static let trackAlpha: CGFloat = 0.35
     /// 12 o'clock, where the arc starts.
     static let startAngle: CGFloat = 90
 
-    /// The used share of a window as a whole percentage in `0...100`. A window with no reading counts as nothing used.
+    /// The fraction the menu bar ring fills in `mode`: the remaining share in `.remaining`, the used share in `.used`,
+    /// and `nil` when there is no reading.
+    static func fillFraction(usedFraction: Double?, mode: UsageDisplayMode) -> Double? {
+        guard let usedFraction else { return nil }
+        let clamped = UnitFraction.clamped(usedFraction)
+        return mode == .remaining ? 1 - clamped : clamped
+    }
+
+    /// The drawn share of a window as a whole percentage in `0...100`. A window with no reading counts as empty.
     static func percent(for usedFraction: Double?) -> Int {
         guard let usedFraction else { return 0 }
         return Int((UnitFraction.clamped(usedFraction) * 100).rounded())

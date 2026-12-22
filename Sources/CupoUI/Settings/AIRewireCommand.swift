@@ -122,6 +122,15 @@ enum AIRewireFiles {
         return text
     }
 
+    /// Extracts the session count from the footer line of `BRAIN.md` ("The store holds N sessions..."), if present.
+    static func sessionCount(inBrainMarkdown text: String) -> Int? {
+        guard let marker = text.range(of: "The store holds ") else { return nil }
+        let remainder = text[marker.upperBound...]
+        let digits = remainder.prefix { $0.isNumber }
+        guard !digits.isEmpty else { return nil }
+        return Int(digits)
+    }
+
     /// Directory names under `skills` that contain a `SKILL.md` and are names AI-Rewire accepts.
     private static func skillNames(in directory: URL, fileManager: FileManager) -> [String] {
         guard let children = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {

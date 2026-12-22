@@ -135,15 +135,13 @@ impl<'de> Deserialize<'de> for AppSettings {
         let display_mode = get_field("displayMode")
             .and_then(|v| serde_json::from_value::<UsageDisplayMode>(v).ok())
             .or_else(|| {
-                get_field("showLeft")
-                    .and_then(|v| v.as_bool())
-                    .map(|left| {
-                        if left {
-                            UsageDisplayMode::Remaining
-                        } else {
-                            UsageDisplayMode::Used
-                        }
-                    })
+                get_field("showLeft").and_then(|v| v.as_bool()).map(|left| {
+                    if left {
+                        UsageDisplayMode::Remaining
+                    } else {
+                        UsageDisplayMode::Used
+                    }
+                })
             })
             .unwrap_or(d.display_mode);
 

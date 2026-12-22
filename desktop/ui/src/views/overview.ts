@@ -190,7 +190,14 @@ function renderCardFooter(
   const identity = getAccountIdentity(account);
   const projected = snapshot.windows.map((w) => projectWindow(w, state.now));
 
-  if (identity.isManuallyTracked) {
+  const isManualFooter =
+    identity.isManuallyTracked ||
+    snapshot.source === 'manual' ||
+    (account.provider === 'geminiApp' &&
+      account.manualWindows.length > 0 &&
+      snapshot.source === 'demo');
+
+  if (isManualFooter) {
     const hasMissing = projected.some((w) => w.reading === 'missing');
     const hasOutdated = projected.some((w) => w.reading === 'outdated');
     const prompt = hasMissing

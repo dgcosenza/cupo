@@ -83,11 +83,7 @@ pub fn run_demo_probe(kinds: Option<&[ProviderKind]>, now: DateTime<Utc>) -> Vec
         .collect()
 }
 
-pub fn format_probe_text(
-    entries: &[ProbeEntry],
-    now: DateTime<Utc>,
-    show_account: bool,
-) -> String {
+pub fn format_probe_text(entries: &[ProbeEntry], now: DateTime<Utc>, show_account: bool) -> String {
     if entries.is_empty() {
         return String::new();
     }
@@ -100,7 +96,10 @@ pub fn format_probe_text(
             } else {
                 "no"
             };
-            lines.push(format!("  Detected: {verdict}. {}", entry.detection.summary));
+            lines.push(format!(
+                "  Detected: {verdict}. {}",
+                entry.detection.summary
+            ));
             if show_account {
                 let label = entry
                     .outcome
@@ -184,7 +183,10 @@ fn format_window_text(window: &QuotaWindow, now: DateTime<Utc>) -> String {
     }
     if let Some(left) = window.estimated_tokens_left {
         if window.tokens_left_is_exact {
-            parts.push(format!("{} tokens left (exact)", TokenFormatter::format(left)));
+            parts.push(format!(
+                "{} tokens left (exact)",
+                TokenFormatter::format(left)
+            ));
         } else {
             parts.push(format!("≈ {} tokens left", TokenFormatter::format(left)));
         }

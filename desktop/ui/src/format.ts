@@ -107,7 +107,12 @@ export function roundResetInstant(date: Date): Date {
 
 export function parseDate(iso?: string | null): Date | null {
   if (!iso) return null;
-  const d = new Date(iso);
+  const trimmed = iso.trim();
+  if (!trimmed) return null;
+  let d = new Date(trimmed);
+  if (!Number.isFinite(d.getTime()) && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(trimmed)) {
+    d = new Date(trimmed.replace(' ', 'T'));
+  }
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
@@ -348,23 +353,16 @@ export function presentWindow(
     ? clampUnit(mode === 'remaining' ? 1 - shown.usedFraction : shown.usedFraction)
     : 0;
 
-  let headlineColor: string | null = null;
-  if (mode === 'remaining' && hasReading && !shown.isDisabled) {
-    headlineColor = usedFraction < 1 ? SEVERITY_COLORS.normal : SEVERITY_COLORS.exhausted;
-  }
+  const severity =
+    hasReading && !shown.isDisabled ? severityForUsedFraction(usedFraction) : null;
 
-  let gaugeColor = 'var(--text-secondary)';
-  if (hasReading && !shown.isDisabled) {
-    gaugeColor =
-      mode === 'remaining'
-        ? usedFraction < 1
-          ? SEVERITY_COLORS.normal
-          : SEVERITY_COLORS.exhausted
-        : severityColor(severityForUsedFraction(usedFraction));
-  }
+  const headlineColor =
+    mode === 'remaining' && severity ? severityColor(severity) : null;
+
+  const gaugeColor = severity ? severityColor(severity) : 'var(--text-secondary)';
 
   const gaugeTrackColor =
-    mode === 'remaining' && hasReading && !shown.isDisabled && usedFraction >= 1
+    mode === 'remaining' && hasReading && !shown.isDisabled && usedFraction >= 0.995
       ? SEVERITY_COLORS.exhausted
       : null;
 
@@ -524,11 +522,17 @@ export function computeForecast(
 
   // Compute burn rate
   const lookBackSec = duration ? Math.max(1800, Math.min(0.2 * duration, 86_400)) : 7200;
+  // Require a longer history span on weekly/monthly windows (up to 1h) so a 1% integer
+  // quantization tick over ~30m does not spike into a false "runs out in 3h" projection.
+  const minHistorySpanSec = duration
+    ? Math.min(3600, Math.max(600, 0.01 * duration))
+    : 600;
   const cutoffMs = anchor.getTime() - lookBackSec * 1000;
   const periodToleranceMs = 120_000;
   const samples: Array<{ ts: number; used: number }> = [];
   for (const pt of history) {
     if (pt.windowId !== window.id) continue;
+    if (!Number.isFinite(pt.usedFraction)) continue;
     const ts = parseDate(pt.timestamp)?.getTime();
     const pr = parseDate(pt.resetsAt)?.getTime();
     if (ts == null || pr == null) continue;
@@ -543,7 +547,7 @@ export function computeForecast(
   if (samples.length >= 2) {
     const oldest = samples[0];
     const spanSec = (anchor.getTime() - oldest.ts) / 1000;
-    if (spanSec >= 600) {
+    if (spanSec >= minHistorySpanSec) {
       rate = (used - oldest.used) / (spanSec / 3600);
     }
   }
@@ -605,6 +609,17 @@ export function computeForecast(
     Number.isFinite(secUntilExhausted) && secUntilExhausted >= 0
       ? new Date(anchor.getTime() + secUntilExhausted * 1000)
       : null;
+
+  if (runsOutAt && runsOutAt.getTime() >= resetsAt.getTime()) {
+    return {
+      outlook: 'tight',
+      burnPerHour: rate,
+      projectedUsedAtReset: 0.999,
+      runsOutAt: null,
+      elapsedFraction: elapsed,
+      notStarted: false,
+    };
+  }
 
   return {
     outlook: 'willRunOut',

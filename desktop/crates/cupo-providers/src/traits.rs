@@ -7,7 +7,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use cupo_core::catalog::AgentTemplate;
-use cupo_core::models::{AgentAccount, DetectionResult, ProviderError, ProviderKind, ProviderReading};
+use cupo_core::models::{
+    AgentAccount, DetectionResult, ProviderError, ProviderKind, ProviderReading,
+};
 
 use crate::env::ProviderEnv;
 
@@ -76,7 +78,10 @@ impl TemplateDetector {
                 return DetectionResult::found("Its settings folder is present.");
             }
         }
-        DetectionResult::not_found(format!("{} was not found on this machine.", template.display_name))
+        DetectionResult::not_found(format!(
+            "{} was not found on this machine.",
+            template.display_name
+        ))
     }
 
     fn find_installed_app(template: &AgentTemplate, env: &ProviderEnv) -> Option<String> {
@@ -96,7 +101,14 @@ impl TemplateDetector {
             PathBuf::from("/usr/local/share/applications"),
             PathBuf::from("/var/lib/flatpak/exports/share/applications"),
             env.home(&[".local", "share", "applications"]),
-            env.home(&[".local", "share", "flatpak", "exports", "share", "applications"]),
+            env.home(&[
+                ".local",
+                "share",
+                "flatpak",
+                "exports",
+                "share",
+                "applications",
+            ]),
         ];
         for &desktop_id in template.linux_desktop_ids {
             let desktop_file = if desktop_id.ends_with(".desktop") {

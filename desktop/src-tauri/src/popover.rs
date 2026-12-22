@@ -8,7 +8,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
 pub const POPOVER_WINDOW_LABEL: &str = "popover";
@@ -87,10 +90,14 @@ fn position_popover(win: &WebviewWindow, click_pos: Option<(f64, f64)>) {
     let (x, y) = if let Some((cx, cy)) = click_pos {
         let cx_i = cx.round() as i32;
         let cy_i = cy.round() as i32;
-        let target_x = (cx_i - pop_w / 2).clamp(mon_left + margin, (mon_right - pop_w - margin).max(mon_left));
+        let target_x = (cx_i - pop_w / 2).clamp(
+            mon_left + margin,
+            (mon_right - pop_w - margin).max(mon_left),
+        );
         // If clicked in bottom half (e.g. Windows 11 taskbar), place popover above the click.
         let target_y = if cy_i > mon_top + (mon_size.height as i32) / 2 {
-            (cy_i - pop_h - margin).clamp(mon_top + margin, (mon_bottom - pop_h - margin).max(mon_top))
+            (cy_i - pop_h - margin)
+                .clamp(mon_top + margin, (mon_bottom - pop_h - margin).max(mon_top))
         } else {
             (cy_i + margin).clamp(mon_top + margin, (mon_bottom - pop_h - margin).max(mon_top))
         };

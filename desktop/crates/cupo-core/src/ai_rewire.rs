@@ -2,6 +2,7 @@
 //!
 //! Invokes `ai-rewire` directly (no shell), with strict skill-name validation and minimal env.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -17,6 +18,8 @@ use crate::redactor::SecretRedactor;
 pub enum AiRewireError {
     #[error("ai-rewire is not installed.")]
     NotInstalled,
+    #[error("AI-Rewire is already running. Try again after it finishes.")]
+    AlreadyRunning,
     #[error("Invalid skill name: {0}")]
     InvalidSkillName(String),
     #[error("Failed to execute ai-rewire: {0}")]
@@ -25,6 +28,17 @@ pub enum AiRewireError {
     CommandFailed { code: i32, stderr: String },
     #[error("Could not parse ai-rewire JSON output: {0}")]
     InvalidJson(String),
+}
+
+/// Structured summary extracted from `ai-rewire status --json`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiRewireStatusSummary {
+    pub session_count: u64,
+    pub memory_file_count: u64,
+    pub last_rebuilt_at: Option<String>,
+    pub profile_cap_bytes: Option<usize>,
+    pub operating_memory_cap_bytes: Option<usize>,
 }
 
 /// Output captured from a non-JSON `ai-rewire` invocation.
@@ -171,24 +185,101 @@ impl AiRewireBridge {
     }
 
     fn find_binary(home: &Path) -> Option<PathBuf> {
-        #[cfg(target_os = "windows")]
-        let bin_name = "ai-rewire.exe";
-        #[cfg(not(target_os = "windows"))]
-        let bin_name = "ai-rewire";
+        let path_var = std::env::var_os("PATH");
+        Self::find_binary_in(home, path_var.as_deref())
+    }
 
-        let local = home.join(".local").join("bin").join(bin_name);
-        if local.is_file() {
-            return Some(local);
+    /// Cross-platform discovery checking `$HOME/.local/bin`, `%USERPROFILE%\.local\bin`,
+    /// `%LOCALAPPDATA%\Programs\ai-rewire`, `~/.cargo/bin`, common Unix prefixes, and `PATH`.
+    pub fn find_binary_in(home: &Path, path_var: Option<&OsStr>) -> Option<PathBuf> {
+        #[cfg(target_os = "windows")]
+        let bin_names: &[&str] = &["ai-rewire.exe", "ai-rewire.cmd", "ai-rewire"];
+        #[cfg(not(target_os = "windows"))]
+        let bin_names: &[&str] = &["ai-rewire"];
+
+        let mut search_dirs: Vec<PathBuf> = vec![
+            home.join(".local").join("bin"),
+            home.join(".cargo").join("bin"),
+        ];
+
+        #[cfg(target_os = "windows")]
+        {
+            if let Some(up) = std::env::var_os("USERPROFILE") {
+                let up_path = PathBuf::from(up);
+                search_dirs.push(up_path.join(".local").join("bin"));
+                search_dirs.push(up_path.join(".cargo").join("bin"));
+            }
+            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                search_dirs.push(PathBuf::from(local).join("Programs").join("ai-rewire"));
+            }
         }
-        if let Ok(path_var) = std::env::var("PATH") {
-            for dir in std::env::split_paths(&path_var) {
-                let candidate = dir.join(bin_name);
+        #[cfg(not(target_os = "windows"))]
+        {
+            search_dirs.push(PathBuf::from("/usr/local/bin"));
+            search_dirs.push(PathBuf::from("/opt/homebrew/bin"));
+        }
+
+        if let Some(pv) = path_var {
+            search_dirs.extend(std::env::split_paths(pv));
+        }
+
+        for dir in search_dirs {
+            for name in bin_names {
+                let candidate = dir.join(name);
                 if candidate.is_file() {
                     return Some(candidate);
                 }
             }
         }
         None
+    }
+
+    /// Parses all supported `ai-rewire status --json` shapes (including `sessions_total` & `last_run`).
+    pub fn parse_status_json(v: &serde_json::Value) -> AiRewireStatusSummary {
+        let session_count = v
+            .get("sessions_total")
+            .or_else(|| v.get("sessions"))
+            .or_else(|| v.get("session_count"))
+            .or_else(|| v.get("sessionCount"))
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0);
+        let memory_file_count = v
+            .get("memory_files")
+            .or_else(|| v.get("memoryFiles"))
+            .or_else(|| v.get("memory_file_count"))
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0);
+        let last_rebuilt_at = v
+            .get("last_run")
+            .or_else(|| v.get("last_rebuilt_at"))
+            .or_else(|| v.get("lastRebuiltAt"))
+            .or_else(|| v.get("rebuilt_at"))
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let profile_cap_bytes = v
+            .get("shared")
+            .and_then(|s| s.get("profile_cap"))
+            .or_else(|| v.get("profile_cap_bytes"))
+            .and_then(|x| x.as_u64())
+            .filter(|&x| x > 0)
+            .map(|x| x as usize);
+        let operating_memory_cap_bytes = v
+            .get("shared")
+            .and_then(|s| s.get("operating_memory_cap"))
+            .or_else(|| v.get("operating_memory_cap_bytes"))
+            .and_then(|x| x.as_u64())
+            .filter(|&x| x > 0)
+            .map(|x| x as usize);
+
+        AiRewireStatusSummary {
+            session_count,
+            memory_file_count,
+            last_rebuilt_at,
+            profile_cap_bytes,
+            operating_memory_cap_bytes,
+        }
     }
 
     /// Builds the fixed argument list for any subcommand.
@@ -214,16 +305,23 @@ impl AiRewireBridge {
         cmd.env("HOME", &self.home_dir);
         #[cfg(target_os = "windows")]
         {
-            if let Ok(up) = std::env::var("USERPROFILE") {
-                cmd.env("USERPROFILE", up);
-            }
-            if let Ok(sr) = std::env::var("SYSTEMROOT") {
-                cmd.env("SYSTEMROOT", sr);
+            for key in [
+                "USERPROFILE",
+                "SYSTEMROOT",
+                "LOCALAPPDATA",
+                "APPDATA",
+                "TEMP",
+                "TMP",
+                "PATH",
+            ] {
+                if let Ok(val) = std::env::var(key) {
+                    cmd.env(key, val);
+                }
             }
         }
         #[cfg(not(target_os = "windows"))]
         {
-            cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+            cmd.env("PATH", "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin");
             cmd.env("LANG", "en_US.UTF-8");
         }
 
@@ -234,6 +332,10 @@ impl AiRewireBridge {
         let stdout = SecretRedactor::redact(&String::from_utf8_lossy(&output.stdout));
         let stderr = SecretRedactor::redact(&String::from_utf8_lossy(&output.stderr));
         if !output.status.success() {
+            let combined = format!("{stdout}\n{stderr}").to_ascii_lowercase();
+            if combined.contains("another ai-rewire run is active") {
+                return Err(AiRewireError::AlreadyRunning);
+            }
             return Err(AiRewireError::CommandFailed {
                 code: output.status.code().unwrap_or(-1),
                 stderr,
@@ -244,8 +346,7 @@ impl AiRewireBridge {
 
     fn run_json(&self, subcommand: &[&str]) -> Result<serde_json::Value, AiRewireError> {
         let out = self.run_raw(subcommand)?;
-        serde_json::from_str(&out.stdout)
-            .map_err(|e| AiRewireError::InvalidJson(e.to_string()))
+        serde_json::from_str(&out.stdout).map_err(|e| AiRewireError::InvalidJson(e.to_string()))
     }
 
     pub fn status_json(&self) -> Result<serde_json::Value, AiRewireError> {
@@ -361,7 +462,14 @@ mod tests {
         );
         assert_eq!(
             bridge.build_args(&["status", "--json"]),
-            vec!["--home", "/tmp/home", "--brain", "/tmp/home/AI-Brain", "status", "--json"]
+            vec![
+                "--home",
+                "/tmp/home",
+                "--brain",
+                "/tmp/home/AI-Brain",
+                "status",
+                "--json"
+            ]
         );
         assert!(matches!(
             bridge.skill_lock("../evil"),
@@ -371,5 +479,49 @@ mod tests {
             bridge.skill_unlock("valid-skill"),
             Err(AiRewireError::NotInstalled)
         ));
+    }
+
+    #[test]
+    fn parses_live_status_json_with_sessions_total_and_last_run() {
+        let doc = serde_json::json!({
+            "exists": true,
+            "format": 4,
+            "last_run": "2026-12-22 15:26",
+            "memory_files": 173,
+            "sessions_total": 22040,
+            "shared": {
+                "profile_cap": 1375,
+                "operating_memory_cap": 2200
+            }
+        });
+        let summary = AiRewireBridge::parse_status_json(&doc);
+        assert_eq!(summary.session_count, 22_040);
+        assert_eq!(summary.memory_file_count, 173);
+        assert_eq!(summary.last_rebuilt_at.as_deref(), Some("2026-12-22 15:26"));
+        assert_eq!(summary.profile_cap_bytes, Some(1375));
+        assert_eq!(summary.operating_memory_cap_bytes, Some(2200));
+    }
+
+    #[test]
+    fn finds_binary_in_local_bin_or_path_and_returns_none_when_absent() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let home = tmp.path();
+        assert_eq!(
+            AiRewireBridge::find_binary_in(home, Some(OsStr::new(""))),
+            None
+        );
+
+        let local_bin = home.join(".local").join("bin");
+        fs::create_dir_all(&local_bin).unwrap();
+        #[cfg(target_os = "windows")]
+        let expected = local_bin.join("ai-rewire.exe");
+        #[cfg(not(target_os = "windows"))]
+        let expected = local_bin.join("ai-rewire");
+        fs::write(&expected, b"stub").unwrap();
+
+        assert_eq!(
+            AiRewireBridge::find_binary_in(home, Some(OsStr::new(""))),
+            Some(expected)
+        );
     }
 }

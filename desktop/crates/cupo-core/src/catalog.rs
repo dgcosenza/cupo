@@ -178,17 +178,30 @@ fn build_catalog() -> Vec<ProviderDescriptor> {
             kind: ProviderKind::GeminiApp,
             display_name: "Gemini",
             vendor: "Google",
-            summary: "5-hour and weekly chat limits of the Gemini app, entered by hand.",
-            window_summary: "5-hour · Weekly (chat)",
+            summary: "Auto-detects live Gemini quota via Google OAuth / Code Assist or Antigravity CLI, falling back to manual entry only when unauthenticated.",
+            window_summary: "5-hour · Daily · Weekly",
             fallback_symbol: "sparkle",
             mark: None,
             tint_hex: "#4E8DF5",
-            data_source_note: "Google offers no way for another app to read Gemini's chat usage, so nothing is read or sent. Open Gemini's Usage Limits page, enter what it shows, and Cupo keeps track of the resets.",
-            sign_in_hint: "",
+            data_source_note: "Automatically reads live Gemini quota from ~/.gemini/oauth_creds.json (Google Cloud Code Assist) or the Antigravity CLI (`agy`) in memory only. Falls back to manual entry only when no authenticated Google/Gemini session is present.",
+            sign_in_hint: "Run `gemini` or `agy` to sign in with Google, or enter your usage manually.",
             usage_page_url: Some("https://gemini.google.com/usage"),
-            settings_fields: vec![],
-            windows_note: "Gemini's chat limit refreshes every five hours until the weekly limit is reached.",
-            is_manually_tracked: true,
+            settings_fields: vec![
+                ProviderSettingField {
+                    key: ProviderSettingKey::HOME_PATH,
+                    label: "Gemini home",
+                    placeholder: "~/.gemini",
+                    help: "Optional directory containing oauth_creds.json for automatic Google Code Assist quota.",
+                },
+                ProviderSettingField {
+                    key: ProviderSettingKey::CLI_PATH,
+                    label: "Gemini / Antigravity CLI",
+                    placeholder: "Detected automatically",
+                    help: "Optional path to `gemini` or `agy` executable for automatic quota detection.",
+                },
+            ],
+            windows_note: "Shows live per-model daily quota from Google Code Assist or 5-hour/weekly Gemini windows from Antigravity, with manual tracking available when unauthenticated.",
+            is_manually_tracked: false,
             definition_id: None,
         },
         ProviderDescriptor {
@@ -456,7 +469,20 @@ fn build_catalog() -> Vec<ProviderDescriptor> {
         (ProviderKind::ZhipuBigModel, "zhipu-bigmodel", "Zhipu BigModel Coding Plan", "Zhipu AI", "Experimental. Token usage of a personal GLM Coding Plan in the current five-hour window, on the BigModel platform.", "5-hour", "brain", "#0F766E", None, "Cupo Zhipu API key", None),
     ];
 
-    for &(kind, def_id, name, vendor, summary, win_summary, symbol, tint, usage_url, kc_placeholder, extra) in declarative_specs {
+    for &(
+        kind,
+        def_id,
+        name,
+        vendor,
+        summary,
+        win_summary,
+        symbol,
+        tint,
+        usage_url,
+        kc_placeholder,
+        extra,
+    ) in declarative_specs
+    {
         let mut fields = vec![keychain_field(
             kc_placeholder,
             "Name of the credential store item holding your API key.",

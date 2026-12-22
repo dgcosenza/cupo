@@ -41,12 +41,10 @@ import Testing
         #expect(made.manualWindows.allSatisfy { !$0.hasEnteredUsage })
     }
 
-    @Test func theGeminiAppStartsWithTheSameTwoWindowsAsTheCustomAgent() {
+    @Test func theGeminiAppStartsWithoutHandEnteredWindows() {
         let made = AccountFactory.makeAccount(kind: .geminiApp, existing: [], now: now)
         #expect(made.name == "Gemini")
-        #expect(made.manualWindows.map(\.title) == ["5-hour window", "Weekly"])
-        #expect(made.manualWindows.map(\.anchor) == [now.addingTimeInterval(18_000), now.addingTimeInterval(604_800)])
-        #expect(made.manualWindows.allSatisfy { $0.usedUpdatedAt == ManualWindow.neverEntered })
+        #expect(made.manualWindows.isEmpty)
     }
 
     @Test func onlyTheHandMaintainedKindsGetManualWindows() {

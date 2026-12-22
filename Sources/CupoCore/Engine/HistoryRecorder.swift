@@ -24,7 +24,9 @@ public enum HistoryRecorder {
 
         var recorded: [HistoryPoint] = []
         for window in windows where WindowRanking.reportsUsage(window) {
-            if let last = latest[window.id], !needsSample(window, after: last, now: now) { continue }
+            if let last = latest[window.id] {
+                guard now >= last.timestamp, needsSample(window, after: last, now: now) else { continue }
+            }
             let point = HistoryPoint(windowID: window.id, timestamp: now,
                                      usedFraction: window.usedFraction, resetsAt: window.resetsAt)
             recorded.append(point)

@@ -48,7 +48,10 @@ impl CodexProvider {
             .unwrap_or_else(|| env.home(&[".codex"]))
     }
 
-    fn load_sign_in(home: &std::path::Path, env: &ProviderEnv) -> Result<CodexSignIn, ProviderError> {
+    fn load_sign_in(
+        home: &std::path::Path,
+        env: &ProviderEnv,
+    ) -> Result<CodexSignIn, ProviderError> {
         let auth_file = home.join("auth.json");
         if !env.files.exists(&auth_file) {
             return Err(ProviderError::NotInstalled(
@@ -84,7 +87,10 @@ impl CodexProvider {
         Ok(CodexSignIn::SignedOut)
     }
 
-    pub fn map_usage_body(body: &[u8], now: DateTime<Utc>) -> Result<ProviderReading, ProviderError> {
+    pub fn map_usage_body(
+        body: &[u8],
+        now: DateTime<Utc>,
+    ) -> Result<ProviderReading, ProviderError> {
         let doc: Value = serde_json::from_slice(body).map_err(|_| {
             ProviderError::InvalidResponse("Codex sent a response Cupo could not read.".into())
         })?;
@@ -132,11 +138,11 @@ impl CodexProvider {
 
         Ok(ProviderReading {
             windows,
-            plan_name: doc.get("plan_type").and_then(non_blank_str).map(capitalize_plan),
-            account_label: doc
-                .get("email")
+            plan_name: doc
+                .get("plan_type")
                 .and_then(non_blank_str)
-                .map(str::to_string),
+                .map(capitalize_plan),
+            account_label: doc.get("email").and_then(non_blank_str).map(str::to_string),
             facts,
             source: SnapshotSource::LiveApi,
             data_as_of: None,
@@ -146,14 +152,11 @@ impl CodexProvider {
     fn extract_http_window(val: Option<&Value>, now: DateTime<Utc>) -> Option<WindowReport> {
         let obj = val?;
         let used_percent = obj.get("used_percent").and_then(json_f64)?;
-        let resets_at = obj
-            .get("reset_at")
-            .and_then(parse_json_date)
-            .or_else(|| {
-                obj.get("reset_after_seconds")
-                    .and_then(json_f64)
-                    .map(|s| now + chrono::Duration::milliseconds((s * 1000.0).round() as i64))
-            });
+        let resets_at = obj.get("reset_at").and_then(parse_json_date).or_else(|| {
+            obj.get("reset_after_seconds")
+                .and_then(json_f64)
+                .map(|s| now + chrono::Duration::milliseconds((s * 1000.0).round() as i64))
+        });
         let length_seconds = obj
             .get("limit_window_seconds")
             .and_then(json_f64)
@@ -227,7 +230,11 @@ impl CodexProvider {
             } else {
                 format!("{}-hour window", (len / 3600.0).round() as i64)
             };
-            (format!("window_{}", len.round() as i64), WindowKind::Custom, title)
+            (
+                format!("window_{}", len.round() as i64),
+                WindowKind::Custom,
+                title,
+            )
         };
 
         let mut w = QuotaWindow::new(id, kind, title, used);
@@ -302,9 +309,7 @@ impl CodexProvider {
             .iter()
             .filter_map(|l| serde_json::from_str::<Value>(l).ok())
             .find(|v| v.get("id").and_then(Value::as_i64) == Some(1))
-            .ok_or_else(|| {
-                ProviderError::Network("The Codex CLI did not reply in time.".into())
-            })?;
+            .ok_or_else(|| ProviderError::Network("The Codex CLI did not reply in time.".into()))?;
 
         Self::map_app_server_reply(&reply, env.now())
     }
@@ -320,9 +325,12 @@ impl CodexProvider {
                 ));
             }
         }
-        let result = reply.get("result").and_then(Value::as_object).ok_or_else(|| {
-            ProviderError::InvalidResponse("Codex CLI returned an unreadable reply.".into())
-        })?;
+        let result = reply
+            .get("result")
+            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                ProviderError::InvalidResponse("Codex CLI returned an unreadable reply.".into())
+            })?;
         let limits = result.get("rateLimits").unwrap_or(&Value::Null);
         let extract = |v: Option<&Value>| -> Option<WindowReport> {
             let obj = v?;
@@ -429,7 +437,10 @@ impl UsageProvider for CodexProvider {
                 if let Some(aid) = account_id {
                     headers.insert("chatgpt-account-id".to_string(), aid);
                 }
-                let resp = env.http.send(HttpRequest::get(Self::USAGE_URL, headers)).await?;
+                let resp = env
+                    .http
+                    .send(HttpRequest::get(Self::USAGE_URL, headers))
+                    .await?;
                 match resp.status {
                     200 => Self::map_usage_body(&resp.body, env.now()),
                     401 | 403 => Self::read_via_cli_bridge(account, env).await,

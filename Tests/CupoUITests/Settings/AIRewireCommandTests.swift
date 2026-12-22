@@ -89,4 +89,56 @@ import Testing
         let text = NotificationText.paceCountdown(from: now, to: huge)
         #expect(!text.isEmpty)
     }
+
+    @Test func sessionCountParsesBrainFooterLine() {
+        let brain = """
+        # Shared brain
+        ---
+        The store holds 22056 sessions from 5 AIs and 173 memory files. Commands: `ai-rewire status`.
+        """
+        #expect(AIRewireFiles.sessionCount(inBrainMarkdown: brain) == 22_056)
+        #expect(AIRewireFiles.sessionCount(inBrainMarkdown: "No footer here") == nil)
+    }
+
+    @Test func toolbarButtonPresentationReflectsEveryActionState() {
+        let now = Date(timeIntervalSince1970: 1_797_969_318)
+
+        let idle = AIRewireButtonPresentation.make(state: .idle, isAvailable: true, isDemo: false)
+        #expect(!idle.isDisabled)
+        #expect(!idle.isSpinning)
+        #expect(idle.symbolName == "brain")
+        #expect(idle.tone == .neutral)
+        #expect(idle.footerStatus == nil)
+
+        let demo = AIRewireButtonPresentation.make(state: .idle, isAvailable: true, isDemo: true)
+        #expect(demo.isDisabled)
+
+        let missing = AIRewireButtonPresentation.make(state: .idle, isAvailable: false, isDemo: false)
+        #expect(missing.isDisabled)
+
+        let running = AIRewireButtonPresentation.make(state: .running, isAvailable: true, isDemo: false)
+        #expect(running.isDisabled)
+        #expect(running.isSpinning)
+        #expect(running.tone == .active)
+        #expect(running.footerStatus != nil)
+
+        let completed = AIRewireButtonPresentation.make(
+            state: .completed(now), isAvailable: true, isDemo: false, sessionCount: 22_056
+        )
+        #expect(!completed.isDisabled)
+        #expect(!completed.isSpinning)
+        #expect(completed.symbolName == "checkmark.circle.fill")
+        #expect(completed.tone == .success)
+        #expect(completed.helpText.contains("22") && completed.helpText.contains("sessions"))
+        #expect(completed.footerStatus != nil)
+
+        let failed = AIRewireButtonPresentation.make(state: .failed(now, 2), isAvailable: true, isDemo: false)
+        #expect(!failed.isDisabled)
+        #expect(failed.symbolName == "exclamationmark.triangle.fill")
+        #expect(failed.tone == .warning)
+        #expect(failed.helpText.contains("2"))
+
+        let active = AIRewireButtonPresentation.make(state: .alreadyRunning, isAvailable: true, isDemo: false)
+        #expect(active.tone == .warning)
+    }
 }

@@ -159,12 +159,8 @@ impl TokenFormatter {
         if count < 1000 {
             return count.to_string();
         }
-        const UNITS: &[(f64, u32, &str)] = &[
-            (1e12, 12, "T"),
-            (1e9, 9, "B"),
-            (1e6, 6, "M"),
-            (1e3, 3, "k"),
-        ];
+        const UNITS: &[(f64, u32, &str)] =
+            &[(1e12, 12, "T"), (1e9, 9, "B"), (1e6, 6, "M"), (1e3, 3, "k")];
         let value = count as f64;
         for (index, &(threshold, exponent, letter)) in UNITS.iter().enumerate() {
             if value >= threshold {
@@ -246,9 +242,13 @@ impl TokenSummary {
             Some(left) => {
                 let left_text = TokenFormatter::format(left);
                 if window.tokens_left_is_exact {
-                    Some(format!("{left_text} tokens left · {used_text} used locally"))
+                    Some(format!(
+                        "{left_text} tokens left · {used_text} used locally"
+                    ))
                 } else {
-                    Some(format!("≈ {left_text} tokens left · {used_text} used locally"))
+                    Some(format!(
+                        "≈ {left_text} tokens left · {used_text} used locally"
+                    ))
                 }
             }
         }
@@ -480,6 +480,10 @@ impl Forecast {
     const TIGHT_LEVEL: f64 = 0.85;
     /// Two samples closer together than 10 minutes cannot give a trustworthy rate.
     const MINIMUM_SPAN_SECS: f64 = 600.0;
+    /// Long windows (weekly/monthly) require up to 1 hour of history so single 1% integer ticks
+    /// do not produce wildly inflated burn-rate spikes.
+    const MAXIMUM_MIN_SPAN_SECS: f64 = 3600.0;
+    const MIN_SPAN_SHARE: f64 = 0.01;
     /// 5% of window must have elapsed before average since start is trusted.
     const AVERAGE_START_SHARE: f64 = 0.05;
     const PERIOD_TOLERANCE_SECS: f64 = 120.0;
@@ -605,6 +609,18 @@ impl Forecast {
             None
         };
 
+        // Guard boundary rounding: never report "runs out before reset" if runs_out_at >= resets_at.
+        if runs_out_at.is_some_and(|ro| ro >= resets_at) {
+            return Self {
+                outlook: ForecastOutlook::Tight,
+                burn_per_hour: Some(rate),
+                projected_used_at_reset: Some(0.999),
+                runs_out_at: None,
+                elapsed_fraction: elapsed,
+                not_started: false,
+            };
+        }
+
         Self {
             outlook: ForecastOutlook::WillRunOut,
             burn_per_hour: Some(rate),
@@ -612,6 +628,14 @@ impl Forecast {
             runs_out_at,
             elapsed_fraction: elapsed,
             not_started: false,
+        }
+    }
+
+    fn min_history_span(duration: Option<f64>) -> f64 {
+        match duration {
+            Some(d) if d.is_finite() && d > 0.0 => (Self::MIN_SPAN_SHARE * d)
+                .clamp(Self::MINIMUM_SPAN_SECS, Self::MAXIMUM_MIN_SPAN_SECS),
+            _ => Self::MINIMUM_SPAN_SECS,
         }
     }
 
@@ -627,12 +651,14 @@ impl Forecast {
             Some(d) => (0.2 * d).clamp(Self::MINIMUM_LOOKBACK_SECS, Self::MAXIMUM_LOOKBACK_SECS),
             None => Self::UNKNOWN_DURATION_LOOKBACK_SECS,
         };
-        let cutoff = anchor - chrono::Duration::milliseconds((lookback_secs * 1000.0).round() as i64);
+        let cutoff =
+            anchor - chrono::Duration::milliseconds((lookback_secs * 1000.0).round() as i64);
 
         let mut samples: Vec<HistoryPoint> = history
             .iter()
             .filter(|p| {
                 p.window_id == window.id
+                    && p.used_fraction.is_finite()
                     && p.timestamp <= anchor
                     && p.timestamp >= cutoff
                     && p.resets_at.is_some_and(|pr| {
@@ -651,10 +677,11 @@ impl Forecast {
         ));
         samples.sort_by_key(|p| p.timestamp);
 
+        let min_span = Self::min_history_span(duration);
         if samples.len() >= 2 {
             if let Some(oldest) = samples.first() {
                 let span = (anchor - oldest.timestamp).num_milliseconds() as f64 / 1000.0;
-                if span >= Self::MINIMUM_SPAN_SECS {
+                if span >= min_span {
                     return Some((used - oldest.used_fraction) / (span / 3600.0));
                 }
             }
@@ -705,8 +732,14 @@ mod tests {
     #[test]
     fn token_estimate_strict_bounds_and_formatter() {
         assert_eq!(TokenEstimate::tokens_left(Some(1_000_000), 0.049), None);
-        assert_eq!(TokenEstimate::tokens_left(Some(1_000_000), 0.05), Some(19_000_000));
-        assert_eq!(TokenEstimate::tokens_left(Some(1_000_000), 0.50), Some(1_000_000));
+        assert_eq!(
+            TokenEstimate::tokens_left(Some(1_000_000), 0.05),
+            Some(19_000_000)
+        );
+        assert_eq!(
+            TokenEstimate::tokens_left(Some(1_000_000), 0.50),
+            Some(1_000_000)
+        );
         assert_eq!(TokenEstimate::tokens_left(Some(1_000_000), 0.995), None);
 
         assert_eq!(TokenFormatter::format(0), "0");
@@ -744,5 +777,35 @@ mod tests {
         let f2 = Forecast::make(&w, &hist, now, None);
         assert_eq!(f2.outlook, ForecastOutlook::OnTrack);
         assert!((f2.burn_per_hour.unwrap() - 0.10).abs() < 1e-6);
+    }
+
+    #[test]
+    fn weekly_forecast_ignores_short_quantization_tick_so_grok_bot_and_build_agree() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 22, 16, 50, 0).unwrap();
+        let resets_at = now + chrono::Duration::minutes(270); // 4h 30m left
+        let mut w = QuotaWindow::new("weekly", WindowKind::Weekly, "Weekly", 0.93);
+        w.resets_at = Some(resets_at);
+        w.duration = Some(StandardWindow::Weekly.duration());
+
+        // A noisy 30-minute 1% integer tick on a 7-day weekly window must NOT trigger a bogus
+        // "runs out in 3h 06m" forecast; it falls back to the 7-day average (~96% at reset).
+        let reading_at = now - chrono::Duration::minutes(29);
+        let noisy_hist = vec![HistoryPoint::new(
+            "weekly",
+            reading_at - chrono::Duration::minutes(30),
+            0.92,
+            Some(resets_at),
+        )];
+        let bot_fc = Forecast::make(&w, &noisy_hist, now, Some(reading_at));
+        let build_fc = Forecast::make(&w, &[], now, None);
+
+        assert_eq!(bot_fc.outlook, ForecastOutlook::Tight);
+        assert_eq!(build_fc.outlook, ForecastOutlook::Tight);
+        assert!(
+            (bot_fc.projected_used_at_reset.unwrap() - build_fc.projected_used_at_reset.unwrap())
+                .abs()
+                < 0.01
+        );
+        assert!(bot_fc.runs_out_at.is_none());
     }
 }

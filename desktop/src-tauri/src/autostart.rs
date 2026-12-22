@@ -18,7 +18,8 @@ pub fn sync_autostart(enabled: bool, is_demo: bool) -> Result<(), String> {
 
 #[cfg(target_os = "linux")]
 fn sync_autostart_platform(enabled: bool) -> Result<(), String> {
-    let dir = linux_autostart_dir().ok_or_else(|| "Could not resolve XDG config directory.".to_string())?;
+    let dir = linux_autostart_dir()
+        .ok_or_else(|| "Could not resolve XDG config directory.".to_string())?;
     sync_linux_desktop_entry(&dir, enabled)
 }
 

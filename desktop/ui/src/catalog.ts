@@ -143,18 +143,31 @@ export const PROVIDER_CATALOG: ProviderDescriptor[] = [
     kind: 'geminiApp',
     displayName: 'Gemini',
     vendor: 'Google',
-    summary: '5-hour and weekly chat limits of the Gemini app, entered by hand.',
-    windowSummary: '5-hour · Weekly (chat)',
+    summary: '5-hour and weekly quota of your Google Gemini account.',
+    windowSummary: '5-hour · Weekly',
     fallbackSymbol: 'sparkle',
     tintHex: '#4E8DF5',
     dataSourceNote:
-      'Google offers no way for another app to read Gemini’s chat usage, so nothing is read or sent. Open Gemini’s Usage Limits page, enter what it shows, and Cupo keeps track of the resets.',
-    signInHint: '',
+      'Automatically reads live quota from your Google Gemini OAuth sign-in (~/.gemini/oauth_creds.json) or Antigravity CLI (`agy`) when available, falling back to manual tracking only when unauthenticated.',
+    signInHint: 'Run `gemini` or sign in to Antigravity to auto-sync Gemini quota.',
     usagePageUrl: 'https://gemini.google.com/usage',
-    settingsFields: [],
+    settingsFields: [
+      {
+        key: 'homePath',
+        label: 'Gemini home',
+        placeholder: '~/.gemini',
+        help: 'Directory that contains oauth_creds.json.',
+      },
+      {
+        key: 'cliPath',
+        label: 'Gemini or Antigravity CLI',
+        placeholder: 'Detected automatically',
+        help: 'Optional path to the `gemini` or `agy` executable.',
+      },
+    ],
     windowsNote:
-      'Gemini’s chat limit refreshes every five hours until the weekly limit is reached. These limits are separate from Antigravity’s agent limits. Google shows the current figures in Gemini under Settings, Usage Limits.',
-    isManuallyTracked: true,
+      'Cupo detects your Gemini quota automatically from Google Code Assist or Antigravity when signed in, and falls back to manual 5-hour and weekly tracking when unauthenticated.',
+    isManuallyTracked: false,
   },
   {
     kind: 'geminiCLI',

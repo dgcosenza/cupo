@@ -150,7 +150,10 @@ pub fn format_hyprland_report(report: &HyprlandCheckReport, json_out: bool) -> S
 
     let mark = |ok: bool| if ok { "OK" } else { "NO" };
     let lines = vec![
-        format!("Cupo Hyprland / Linux Desktop Readiness ({} / {})", report.os, report.arch),
+        format!(
+            "Cupo Hyprland / Linux Desktop Readiness ({} / {})",
+            report.os, report.arch
+        ),
         format!(
             "  [{}] Hyprland active (HYPRLAND_INSTANCE_SIGNATURE={}, XDG_CURRENT_DESKTOP={})",
             mark(report.hyprland_active),
@@ -174,7 +177,10 @@ pub fn format_hyprland_report(report: &HyprlandCheckReport, json_out: bool) -> S
                 report.gpu_vendors.join(", ")
             }
         ),
-        format!("  [INFO] WebKitGTK: {}", report.webkit_dmabuf_recommendation),
+        format!(
+            "  [INFO] WebKitGTK: {}",
+            report.webkit_dmabuf_recommendation
+        ),
         format!(
             "  [{}] D-Bus Session Bus & Secret Service (tools: {})",
             mark(report.dbus_session_bus && !report.secret_service_tools.is_empty()),
@@ -201,12 +207,12 @@ pub fn format_hyprland_report(report: &HyprlandCheckReport, json_out: bool) -> S
         format!(
             "  [{}] Omarchy theme ({})",
             mark(report.omarchy_theme_detected),
-            report.omarchy_theme_name.as_deref().unwrap_or("not detected")
+            report
+                .omarchy_theme_name
+                .as_deref()
+                .unwrap_or("not detected")
         ),
-        format!(
-            "  [{}] ai-rewire CLI",
-            mark(report.ai_rewire_installed)
-        ),
+        format!("  [{}] ai-rewire CLI", mark(report.ai_rewire_installed)),
     ];
     SecretRedactor::redact(&(lines.join("\n") + "\n"))
 }

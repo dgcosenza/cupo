@@ -18,11 +18,16 @@ pub mod serde_flex_date {
     use super::*;
     use serde::de::{self, Visitor};
 
-    pub fn serialize<S: Serializer>(date: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        date: &DateTime<Utc>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&date.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTime<Utc>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<DateTime<Utc>, D::Error> {
         struct FlexDateVisitor;
 
         impl<'de> Visitor<'de> for FlexDateVisitor {
@@ -480,10 +485,26 @@ impl TokenTally {
 
     pub const fn component_max(self, rhs: Self) -> Self {
         Self {
-            input: if self.input > rhs.input { self.input } else { rhs.input },
-            output: if self.output > rhs.output { self.output } else { rhs.output },
-            cache_read: if self.cache_read > rhs.cache_read { self.cache_read } else { rhs.cache_read },
-            cache_write: if self.cache_write > rhs.cache_write { self.cache_write } else { rhs.cache_write },
+            input: if self.input > rhs.input {
+                self.input
+            } else {
+                rhs.input
+            },
+            output: if self.output > rhs.output {
+                self.output
+            } else {
+                rhs.output
+            },
+            cache_read: if self.cache_read > rhs.cache_read {
+                self.cache_read
+            } else {
+                rhs.cache_read
+            },
+            cache_write: if self.cache_write > rhs.cache_write {
+                self.cache_write
+            } else {
+                rhs.cache_write
+            },
         }
     }
 
@@ -515,10 +536,7 @@ pub struct QuotaWindow {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
     pub used_fraction: f64,
-    #[serde(
-        with = "serde_opt_flex_date",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(with = "serde_opt_flex_date", skip_serializing_if = "Option::is_none")]
     pub resets_at: Option<DateTime<Utc>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
@@ -599,7 +617,12 @@ impl<'de> Deserialize<'de> for QuotaWindow {
 impl QuotaWindow {
     pub const RESET_SINCE_READING_NOTE: &'static str = "Reset since the last reading";
 
-    pub fn new(id: impl Into<String>, kind: WindowKind, title: impl Into<String>, used_fraction: f64) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        kind: WindowKind,
+        title: impl Into<String>,
+        used_fraction: f64,
+    ) -> Self {
         Self {
             id: id.into(),
             kind,
@@ -852,8 +875,8 @@ impl ManualWindow {
         if diff_secs >= 400 * 366 * 86_400 {
             return None;
         }
-        let estimate =
-            (now.year() - self.anchor.year()) * 12 + (now.month() as i32 - self.anchor.month() as i32);
+        let estimate = (now.year() - self.anchor.year()) * 12
+            + (now.month() as i32 - self.anchor.month() as i32);
         for k in (estimate - 1)..=(estimate + 2) {
             let next = add_utc_months(self.anchor, k)?;
             let start = add_utc_months(self.anchor, k - 1)?;
@@ -1104,7 +1127,8 @@ impl ProviderError {
             | Self::Network(m)
             | Self::InvalidResponse(m) => SecretRedactor::redact(m),
             Self::RateLimited { retry_after } => {
-                if let Some(secs) = Self::sanitized_retry_after(*retry_after).filter(|&s| s >= 1.0) {
+                if let Some(secs) = Self::sanitized_retry_after(*retry_after).filter(|&s| s >= 1.0)
+                {
                     let count = secs.round() as i64;
                     SecretRedactor::redact(&format!(
                         "The provider asked Cupo to wait {count} seconds before retrying."
@@ -1202,9 +1226,11 @@ impl<'de> Deserialize<'de> for SnapshotStatus {
             return Ok(Self::Ok);
         }
         let extract = |v: &serde_json::Value| -> Option<String> {
-            v.as_str()
-                .map(str::to_string)
-                .or_else(|| v.get("_0").and_then(|inner| inner.as_str()).map(str::to_string))
+            v.as_str().map(str::to_string).or_else(|| {
+                v.get("_0")
+                    .and_then(|inner| inner.as_str())
+                    .map(str::to_string)
+            })
         };
         if let Some(v) = obj.get("needsAuthentication").and_then(extract) {
             return Ok(Self::NeedsAuthentication(v));
@@ -1215,7 +1241,9 @@ impl<'de> Deserialize<'de> for SnapshotStatus {
         if let Some(v) = obj.get("failed").and_then(extract) {
             return Ok(Self::Failed(v));
         }
-        Err(serde::de::Error::custom("unrecognized SnapshotStatus variant"))
+        Err(serde::de::Error::custom(
+            "unrecognized SnapshotStatus variant",
+        ))
     }
 }
 
@@ -1409,6 +1437,9 @@ mod tests {
             assert_eq!(ProviderKind::from_str(kind.raw_value()).unwrap(), kind);
         }
         // Custom alias accepted.
-        assert_eq!(ProviderKind::from_str("custom").unwrap(), ProviderKind::Manual);
+        assert_eq!(
+            ProviderKind::from_str("custom").unwrap(),
+            ProviderKind::Manual
+        );
     }
 }

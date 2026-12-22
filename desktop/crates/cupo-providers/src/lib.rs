@@ -7,7 +7,9 @@ pub mod money;
 pub mod traits;
 
 pub use builtin::LiveProviders;
-pub use declarative::{DeclarativeDefinition, DeclarativeEvaluator, DeclarativeProvider, ShippedSpec};
+pub use declarative::{
+    DeclarativeDefinition, DeclarativeEvaluator, DeclarativeProvider, ShippedSpec,
+};
 pub use env::{
     Clock, FileAccess, HttpClient, HttpRequest, HttpResponse, KeyringSecretStore, OsFileAccess,
     OsProcessRunner, ProcessOutput, ProcessRunner, ProviderEnv, ReqwestHttpClient, SecretStore,

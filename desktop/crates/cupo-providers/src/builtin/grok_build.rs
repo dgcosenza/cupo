@@ -38,7 +38,8 @@ impl GrokSession {
 }
 
 impl GrokBuildProvider {
-    pub const BILLING_URL: &'static str = "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
+    pub const BILLING_URL: &'static str =
+        "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
 
     fn grok_home(account: &AgentAccount, env: &ProviderEnv) -> PathBuf {
         account
@@ -140,7 +141,26 @@ impl GrokBuildProvider {
         );
         headers.insert("Accept".to_string(), "application/json".to_string());
         headers.insert("User-Agent".to_string(), env.user_agent.clone());
-        env.http.send(HttpRequest::get(Self::BILLING_URL, headers)).await
+        env.http
+            .send(HttpRequest::get(Self::BILLING_URL, headers))
+            .await
+    }
+
+    /// Reads the cached subscription display label from `<home>/settings_cache.json`
+    /// matching macOS `GrokBuildPlanReader.swift`.
+    fn read_cached_plan_name(home: &Path, env: &ProviderEnv) -> Option<String> {
+        let bytes = env
+            .files
+            .read_bytes(&home.join("settings_cache.json"))
+            .ok()?;
+        let outer: Value = serde_json::from_slice(&bytes).ok()?;
+        let payload_str = outer.get("payload").and_then(Value::as_str)?;
+        let settings: Value = serde_json::from_str(payload_str).ok()?;
+        settings
+            .get("settings")
+            .and_then(|s| s.get("subscription_tier_display"))
+            .and_then(non_blank_str)
+            .map(str::to_string)
     }
 
     pub fn map_billing_body(
@@ -183,16 +203,13 @@ impl GrokBuildProvider {
         let period_type = period
             .get("type")
             .and_then(Value::as_str)
-            .map(str::to_ascii_lowercase);
-        let std_win = match period_type.as_deref() {
-            Some("daily") => StandardWindow::Daily,
-            Some("monthly") => StandardWindow::Monthly,
-            _ => StandardWindow::Weekly,
-        };
+            .map(str::to_ascii_uppercase);
+        let (win_id, win_kind, win_title, nominal_dur) =
+            classify_grok_period(period_type.as_deref(), measured);
 
-        let mut w = QuotaWindow::new(std_win.id(), std_win.kind(), std_win.title(), percent / 100.0);
+        let mut w = QuotaWindow::new(win_id, win_kind, win_title, percent / 100.0);
         w.resets_at = end;
-        w.duration = Some(measured.unwrap_or_else(|| std_win.duration()));
+        w.duration = measured.or(nominal_dur);
 
         let mut facts = Vec::new();
         if let Some(products) = config.get("productUsage").and_then(Value::as_array) {
@@ -269,7 +286,10 @@ impl UsageProvider for GrokBuildProvider {
         }
 
         match resp.status {
-            200 => Self::map_billing_body(&resp.body, None, session.email),
+            200 => {
+                let cached_plan = Self::read_cached_plan_name(&home, env);
+                Self::map_billing_body(&resp.body, cached_plan, session.email)
+            }
             403 => Err(ProviderError::Unavailable(
                 "This Grok account does not expose billing credit usage.".into(),
             )),
@@ -286,67 +306,250 @@ impl UsageProvider for GrokBuildProvider {
     }
 }
 
-/// Grok Bot local cache reader (reads local app support cache, zero network traffic).
+/// Exact port of `GrokBuildPeriod.descriptor` (Swift).
+fn classify_grok_period(
+    period_type_upper: Option<&str>,
+    measured: Option<f64>,
+) -> (&'static str, WindowKind, &'static str, Option<f64>) {
+    if let Some(name) = period_type_upper {
+        if name.contains("WEEKLY") {
+            return (
+                StandardWindow::Weekly.id(),
+                StandardWindow::Weekly.kind(),
+                StandardWindow::Weekly.title(),
+                Some(StandardWindow::Weekly.duration()),
+            );
+        }
+        if name.contains("MONTHLY") {
+            return (
+                StandardWindow::Monthly.id(),
+                StandardWindow::Monthly.kind(),
+                StandardWindow::Monthly.title(),
+                Some(StandardWindow::Monthly.duration()),
+            );
+        }
+        if name.contains("DAILY") {
+            return (
+                StandardWindow::Daily.id(),
+                StandardWindow::Daily.kind(),
+                StandardWindow::Daily.title(),
+                Some(StandardWindow::Daily.duration()),
+            );
+        }
+    }
+    if let Some(secs) = measured {
+        let days = secs / 86_400.0;
+        if (6.0..=8.0).contains(&days) {
+            return (
+                StandardWindow::Weekly.id(),
+                StandardWindow::Weekly.kind(),
+                StandardWindow::Weekly.title(),
+                Some(StandardWindow::Weekly.duration()),
+            );
+        }
+        if (27.0..=32.0).contains(&days) {
+            return (
+                StandardWindow::Monthly.id(),
+                StandardWindow::Monthly.kind(),
+                StandardWindow::Monthly.title(),
+                Some(StandardWindow::Monthly.duration()),
+            );
+        }
+    }
+    ("period", WindowKind::Custom, "Billing period", None)
+}
+
+/// RFC 4648 Base32 decoding matching macOS `Base32.swift` (case-insensitive, padding optional).
+pub fn decode_base32(input: &str) -> Option<Vec<u8>> {
+    let mut symbols = input.as_bytes();
+    let mut padding = 0usize;
+    while let Some(&b'=') = symbols.last() {
+        symbols = &symbols[..symbols.len() - 1];
+        padding += 1;
+    }
+    let remainder = symbols.len() % 8;
+    if matches!(remainder, 1 | 3 | 6) {
+        return None;
+    }
+    if padding != 0 && padding != (8 - remainder) % 8 {
+        return None;
+    }
+
+    let mut out = Vec::with_capacity(symbols.len() * 5 / 8);
+    let mut buffer: u64 = 0;
+    let mut bits: u32 = 0;
+    for &b in symbols {
+        let val = match b {
+            b'A'..=b'Z' => u64::from(b - b'A'),
+            b'a'..=b'z' => u64::from(b - b'a'),
+            b'2'..=b'7' => u64::from(b - b'2') + 26,
+            _ => return None,
+        };
+        buffer = (buffer << 5) | val;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buffer >> bits) & 0xFF) as u8);
+            buffer &= (1u64 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// Grok Bot local cache reader matching macOS `GrokBotProvider` / `GrokBotCacheFiles` /
+/// `GrokBotUsageMapper` (zero network traffic).
 pub struct GrokBotProvider;
 
 impl GrokBotProvider {
-    fn default_support_dir(env: &ProviderEnv) -> PathBuf {
+    const PERSISTENCE_DIR: &'static str = "sand-client-persistence";
+    const BLOB_SUFFIX: &'static str = ".blob";
+    const WEEKLY_KEY_SUFFIX: &'static str = ".weekly-usage.cache";
+    const LATEST_PLAUSIBLE_SECS: f64 = 253_402_300_799.0;
+
+    fn candidate_support_dirs(env: &ProviderEnv) -> Vec<PathBuf> {
+        let mut dirs = Vec::new();
         #[cfg(target_os = "macos")]
         {
-            env.home(&["Library", "Application Support", "Grok Bot"])
+            dirs.push(env.home(&["Library", "Application Support", "Grok Bot"]));
         }
         #[cfg(target_os = "windows")]
         {
             if let Some(appdata) = env.env_var("APPDATA") {
-                PathBuf::from(appdata).join("Grok Bot")
-            } else {
-                env.home(&["AppData", "Roaming", "Grok Bot"])
+                dirs.push(PathBuf::from(appdata).join("Grok Bot"));
+            }
+            dirs.push(env.home(&["AppData", "Roaming", "Grok Bot"]));
+            if let Some(local) = env.env_var("LOCALAPPDATA") {
+                dirs.push(PathBuf::from(local).join("Grok Bot"));
             }
         }
         #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
         {
-            env.home(&[".config", "Grok Bot"])
+            if let Some(xdg) = env.env_var("XDG_CONFIG_HOME") {
+                dirs.push(PathBuf::from(xdg).join("Grok Bot"));
+                dirs.push(PathBuf::from(xdg).join("grok-bot"));
+            }
+            dirs.push(env.home(&[".config", "Grok Bot"]));
+            dirs.push(env.home(&[".config", "grok-bot"]));
+            if let Some(xdg_data) = env.env_var("XDG_DATA_HOME") {
+                dirs.push(PathBuf::from(xdg_data).join("Grok Bot"));
+            }
+            dirs.push(env.home(&[".local", "share", "Grok Bot"]));
         }
-    }
-}
-
-#[async_trait]
-impl UsageProvider for GrokBotProvider {
-    fn kind(&self) -> ProviderKind {
-        ProviderKind::GrokBot
+        dirs
     }
 
-    async fn detect(&self, env: &ProviderEnv) -> DetectionResult {
-        let dir = Self::default_support_dir(env);
-        if env.files.exists(&dir) {
-            DetectionResult::found("Grok Bot data folder is present.")
-        } else {
-            DetectionResult::not_found("Grok Bot was not found on this machine.")
+    fn resolve_support_dir(account: &AgentAccount, env: &ProviderEnv) -> Option<PathBuf> {
+        if let Some(explicit) = account.setting(ProviderSettingKey::SUPPORT_PATH) {
+            let p = env.expand_tilde(explicit);
+            return env.files.exists(&p).then_some(p);
         }
+        Self::candidate_support_dirs(env).into_iter().find(|dir| {
+            env.files.exists(&dir.join(Self::PERSISTENCE_DIR))
+                || env.files.exists(&dir.join("usage-cache.json"))
+                || env.files.exists(dir)
+        })
     }
 
-    async fn fetch_usage(
-        &self,
-        account: &AgentAccount,
+    /// Decodes the UTF-8 cache key spelled by `<base32>.blob`, or `None` if invalid.
+    pub fn key_from_filename(name: &str) -> Option<String> {
+        let encoded = name.strip_suffix(Self::BLOB_SUFFIX)?;
+        let bytes = decode_base32(encoded)?;
+        String::from_utf8(bytes).ok()
+    }
+
+    /// Locates the newest `.weekly-usage.cache` blob inside `<dir>/sand-client-persistence`.
+    /// Ties on modification date are broken deterministically by ascending key name.
+    fn newest_weekly_usage_blob(
+        persistence_dir: &Path,
         env: &ProviderEnv,
-    ) -> Result<ProviderReading, ProviderError> {
-        let dir = account
-            .setting(ProviderSettingKey::SUPPORT_PATH)
-            .map(|p| env.expand_tilde(p))
-            .unwrap_or_else(|| Self::default_support_dir(env));
-        if !env.files.exists(&dir) {
-            return Err(ProviderError::NotInstalled(
-                "Grok Bot data folder was not found.".into(),
+    ) -> Result<Option<PathBuf>, ProviderError> {
+        let entries = env.files.list_dir(persistence_dir).map_err(|_| {
+            ProviderError::InvalidResponse("Could not read Grok Bot local cache folder.".into())
+        })?;
+        let mut best: Option<(PathBuf, String, DateTime<Utc>)> = None;
+        let epoch = DateTime::<Utc>::from_timestamp(0, 0).unwrap_or_else(Utc::now);
+
+        for path in entries {
+            let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let Some(key) = Self::key_from_filename(fname) else {
+                continue;
+            };
+            if !key.ends_with(Self::WEEKLY_KEY_SUFFIX) {
+                continue;
+            }
+            let modified = env.files.modified_time(&path).unwrap_or(epoch);
+            let take = match &best {
+                None => true,
+                Some((_, best_key, best_mod)) => {
+                    if modified != *best_mod {
+                        modified > *best_mod
+                    } else {
+                        key < *best_key
+                    }
+                }
+            };
+            if take {
+                best = Some((path, key, modified));
+            }
+        }
+        Ok(best.map(|(p, _, _)| p))
+    }
+
+    fn parse_plausible_instant(val: Option<&Value>) -> Option<DateTime<Utc>> {
+        let v = val?;
+        let dt = parse_json_date(v)?;
+        let secs = dt.timestamp() as f64;
+        if secs > 0.0 && secs <= Self::LATEST_PLAUSIBLE_SECS {
+            Some(dt)
+        } else {
+            None
+        }
+    }
+
+    /// Maps a real Grok Bot `sand-client-persistence` `.blob` JSON document into a `ProviderReading`,
+    /// matching macOS `GrokBotUsageMapper.swift` 1:1.
+    pub fn map_blob_body(bytes: &[u8]) -> Result<ProviderReading, ProviderError> {
+        let doc: Value = serde_json::from_slice(bytes).map_err(|_| {
+            ProviderError::InvalidResponse("Could not parse Grok Bot usage cache.".into())
+        })?;
+        let value = doc.get("value").unwrap_or(&Value::Null);
+        if value.get("kind").and_then(Value::as_str) != Some("present") {
+            return Err(ProviderError::Unavailable(
+                "No weekly usage cached by Grok Bot yet.".into(),
             ));
         }
-
-        let cache_file = dir.join("usage-cache.json");
-        let bytes = env.files.read_bytes(&cache_file).map_err(|_| {
-            ProviderError::Unavailable(
-                "Open Grok Bot so it updates its local usage cache.".into(),
-            )
+        let record = value.get("reading").unwrap_or(&Value::Null);
+        let usage = record.get("usage").unwrap_or(&Value::Null);
+        let percent_used = usage.get("percentUsed").and_then(json_f64).ok_or_else(|| {
+            ProviderError::InvalidResponse("Could not parse Grok Bot usage cache.".into())
         })?;
-        let doc: Value = serde_json::from_slice(&bytes).map_err(|_| {
+
+        let mut w = QuotaWindow::new(
+            StandardWindow::Weekly.id(),
+            StandardWindow::Weekly.kind(),
+            StandardWindow::Weekly.title(),
+            percent_used / 100.0,
+        );
+        w.resets_at = Self::parse_plausible_instant(usage.get("nextResetMs"));
+        w.duration = Some(StandardWindow::Weekly.duration());
+
+        Ok(ProviderReading {
+            windows: vec![w],
+            plan_name: usage
+                .get("grokPlanLabel")
+                .and_then(non_blank_str)
+                .map(str::to_string),
+            account_label: None,
+            facts: vec![],
+            source: SnapshotSource::LocalCache,
+            data_as_of: Self::parse_plausible_instant(record.get("readAtMs")),
+        })
+    }
+
+    fn map_legacy_cache_body(bytes: &[u8]) -> Result<ProviderReading, ProviderError> {
+        let doc: Value = serde_json::from_slice(bytes).map_err(|_| {
             ProviderError::InvalidResponse("Could not parse Grok Bot usage cache.".into())
         })?;
         let used_pct = doc
@@ -362,7 +565,7 @@ impl UsageProvider for GrokBotProvider {
             StandardWindow::Weekly.title(),
             used_pct / 100.0,
         );
-        w.resets_at = doc.get("resetsAt").and_then(parse_json_date);
+        w.resets_at = Self::parse_plausible_instant(doc.get("resetsAt"));
         w.duration = Some(StandardWindow::Weekly.duration());
 
         Ok(ProviderReading {
@@ -374,7 +577,59 @@ impl UsageProvider for GrokBotProvider {
             account_label: None,
             facts: vec![],
             source: SnapshotSource::LocalCache,
-            data_as_of: doc.get("updatedAt").and_then(parse_json_date),
+            data_as_of: Self::parse_plausible_instant(doc.get("updatedAt")),
         })
+    }
+}
+
+#[async_trait]
+impl UsageProvider for GrokBotProvider {
+    fn kind(&self) -> ProviderKind {
+        ProviderKind::GrokBot
+    }
+
+    async fn detect(&self, env: &ProviderEnv) -> DetectionResult {
+        for dir in Self::candidate_support_dirs(env) {
+            if env.files.exists(&dir.join(Self::PERSISTENCE_DIR))
+                || env.files.exists(&dir.join("usage-cache.json"))
+            {
+                return DetectionResult::found("Grok Bot local usage cache is present.");
+            }
+        }
+        DetectionResult::not_found("Grok Bot was not found on this machine.")
+    }
+
+    async fn fetch_usage(
+        &self,
+        account: &AgentAccount,
+        env: &ProviderEnv,
+    ) -> Result<ProviderReading, ProviderError> {
+        let dir = Self::resolve_support_dir(account, env).ok_or_else(|| {
+            ProviderError::NotInstalled("Grok Bot data folder was not found.".into())
+        })?;
+
+        // 1. Real Grok Bot format: `<support_dir>/sand-client-persistence/<base32>.blob`
+        let persistence = dir.join(Self::PERSISTENCE_DIR);
+        if env.files.exists(&persistence) {
+            if let Some(blob_path) = Self::newest_weekly_usage_blob(&persistence, env)? {
+                let bytes = env.files.read_bytes(&blob_path).map_err(|_| {
+                    ProviderError::InvalidResponse("Could not read Grok Bot usage cache.".into())
+                })?;
+                return Self::map_blob_body(&bytes);
+            }
+        }
+
+        // 2. Legacy `usage-cache.json` fallback
+        let cache_file = dir.join("usage-cache.json");
+        if env.files.exists(&cache_file) {
+            let bytes = env.files.read_bytes(&cache_file).map_err(|_| {
+                ProviderError::InvalidResponse("Could not read Grok Bot usage cache.".into())
+            })?;
+            return Self::map_legacy_cache_body(&bytes);
+        }
+
+        Err(ProviderError::Unavailable(
+            "Open Grok Bot so it updates its local usage cache.".into(),
+        ))
     }
 }

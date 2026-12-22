@@ -58,7 +58,9 @@ pub const SHIPPED_SPECS: &[ShippedSpec] = &[
         kind: ProviderKind::VercelAiGateway,
         definition_id: "vercel-ai-gateway",
         default_keychain_service: "Cupo Vercel AI Gateway API key",
-        definition_json: include_str!("../../../../../providers/definitions/vercel-ai-gateway.json"),
+        definition_json: include_str!(
+            "../../../../../providers/definitions/vercel-ai-gateway.json"
+        ),
     },
     ShippedSpec {
         kind: ProviderKind::Zai,
@@ -76,7 +78,9 @@ pub const SHIPPED_SPECS: &[ShippedSpec] = &[
         kind: ProviderKind::XaiPrepaidBalance,
         definition_id: "xai-prepaid-balance",
         default_keychain_service: "Cupo xAI management API key",
-        definition_json: include_str!("../../../../../providers/definitions/xai-prepaid-balance.json"),
+        definition_json: include_str!(
+            "../../../../../providers/definitions/xai-prepaid-balance.json"
+        ),
     },
     ShippedSpec {
         kind: ProviderKind::Novita,
@@ -88,7 +92,9 @@ pub const SHIPPED_SPECS: &[ShippedSpec] = &[
         kind: ProviderKind::AnthropicCostReport,
         definition_id: "anthropic-cost-report",
         default_keychain_service: "Cupo Anthropic Admin API key",
-        definition_json: include_str!("../../../../../providers/definitions/anthropic-cost-report.json"),
+        definition_json: include_str!(
+            "../../../../../providers/definitions/anthropic-cost-report.json"
+        ),
     },
     ShippedSpec {
         kind: ProviderKind::Cartesia,
@@ -130,7 +136,9 @@ pub const SHIPPED_SPECS: &[ShippedSpec] = &[
         kind: ProviderKind::FeatherlessCredits,
         definition_id: "featherless-credits",
         default_keychain_service: "Cupo Featherless Admin API key",
-        definition_json: include_str!("../../../../../providers/definitions/featherless-credits.json"),
+        definition_json: include_str!(
+            "../../../../../providers/definitions/featherless-credits.json"
+        ),
     },
     ShippedSpec {
         kind: ProviderKind::Linkup,
@@ -142,7 +150,9 @@ pub const SHIPPED_SPECS: &[ShippedSpec] = &[
         kind: ProviderKind::MistralSpendLimit,
         definition_id: "mistral-spend-limit",
         default_keychain_service: "Cupo Mistral Admin API key",
-        definition_json: include_str!("../../../../../providers/definitions/mistral-spend-limit.json"),
+        definition_json: include_str!(
+            "../../../../../providers/definitions/mistral-spend-limit.json"
+        ),
     },
     ShippedSpec {
         kind: ProviderKind::MoonshotCn,
@@ -160,7 +170,9 @@ pub const SHIPPED_SPECS: &[ShippedSpec] = &[
         kind: ProviderKind::OpenRouterCredits,
         definition_id: "openrouter-credits",
         default_keychain_service: "Cupo OpenRouter management API key",
-        definition_json: include_str!("../../../../../providers/definitions/openrouter-credits.json"),
+        definition_json: include_str!(
+            "../../../../../providers/definitions/openrouter-credits.json"
+        ),
     },
     ShippedSpec {
         kind: ProviderKind::OpenRouterKey,
@@ -268,7 +280,11 @@ impl UsageProvider for DeclarativeProvider {
     }
 
     async fn detect(&self, env: &ProviderEnv) -> DetectionResult {
-        if env.secrets.has_secret(&self.default_keychain_service, None).await {
+        if env
+            .secrets
+            .has_secret(&self.default_keychain_service, None)
+            .await
+        {
             return DetectionResult::found("An API key was found in the credential store.");
         }
         for env_name in &self.definition.credentials.secret.environment_names {

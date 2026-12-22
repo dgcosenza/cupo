@@ -169,6 +169,7 @@ pub struct AppEngine {
     state: Mutex<RuntimeState>,
     refresh_notify: Notify,
     quitting: AtomicBool,
+    ai_rewire_running: AtomicBool,
 }
 
 impl AppEngine {
@@ -223,6 +224,7 @@ impl AppEngine {
                 }),
                 refresh_notify: Notify::new(),
                 quitting: AtomicBool::new(false),
+                ai_rewire_running: AtomicBool::new(false),
             };
         }
 
@@ -294,6 +296,7 @@ impl AppEngine {
             }),
             refresh_notify: Notify::new(),
             quitting: AtomicBool::new(false),
+            ai_rewire_running: AtomicBool::new(false),
         }
     }
 
@@ -458,7 +461,12 @@ impl AppEngine {
             let snap = build_manual_snapshot(&account, now);
             st.snapshots.insert(account.id, snap);
         } else if self.is_demo && !st.snapshots.contains_key(&account.id) {
-            let mut w = QuotaWindow::new("five_hour", cupo_core::models::WindowKind::FiveHour, "5-hour window", 0.24);
+            let mut w = QuotaWindow::new(
+                "five_hour",
+                cupo_core::models::WindowKind::FiveHour,
+                "5-hour window",
+                0.24,
+            );
             w.resets_at = Some(now + chrono::Duration::seconds(11_400));
             w.duration = Some(18_000.0);
             st.snapshots.insert(
@@ -576,11 +584,8 @@ impl AppEngine {
         ordered_ids: &[String],
     ) -> Result<AppStatePayload, String> {
         let mut st = self.state.lock().await;
-        let mut by_id: BTreeMap<Uuid, AgentAccount> = st
-            .accounts
-            .drain(..)
-            .map(|a| (a.id, a))
-            .collect();
+        let mut by_id: BTreeMap<Uuid, AgentAccount> =
+            st.accounts.drain(..).map(|a| (a.id, a)).collect();
         let mut next = Vec::with_capacity(by_id.len());
         for raw_id in ordered_ids {
             if let Ok(id) = Uuid::parse_str(raw_id) {
@@ -734,7 +739,10 @@ impl AppEngine {
             let templates = st
                 .accounts
                 .iter()
-                .filter_map(|a| a.setting(ProviderSettingKey::TEMPLATE_ID).map(str::to_string))
+                .filter_map(|a| {
+                    a.setting(ProviderSettingKey::TEMPLATE_ID)
+                        .map(str::to_string)
+                })
                 .collect();
             (kinds, templates)
         };
@@ -929,7 +937,8 @@ impl AppEngine {
             let st = self.state.lock().await;
             st.accounts.clone()
         };
-        let mut rows = vec!["account_id,account_name,window_id,timestamp,used_fraction,resets_at".to_string()];
+        let mut rows =
+            vec!["account_id,account_name,window_id,timestamp,used_fraction,resets_at".to_string()];
         for acc in &accounts {
             let points = if self.is_demo {
                 let st = self.state.lock().await;
@@ -940,7 +949,9 @@ impl AppEngine {
             let acc_id = upper_uuid(acc.id);
             let safe_name = acc.name.replace('"', "\"\"");
             for pt in points {
-                let ts = pt.timestamp.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+                let ts = pt
+                    .timestamp
+                    .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
                 let resets = pt
                     .resets_at
                     .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
@@ -971,11 +982,35 @@ impl AppEngine {
 
     pub async fn ai_rewire_status(&self) -> AiRewireStatusDto {
         if self.is_demo {
-            return self.state.lock().await.demo_ai_rewire.clone();
+            let mut dto = self.state.lock().await.demo_ai_rewire.clone();
+            dto.running = self.ai_rewire_running.load(Ordering::SeqCst);
+            return dto;
         }
-        tokio::task::spawn_blocking(read_live_ai_rewire_status)
+        let running = self.ai_rewire_running.load(Ordering::SeqCst);
+        let mut dto = tokio::task::spawn_blocking(read_live_ai_rewire_status)
             .await
-            .unwrap_or_else(|_| unavailable_ai_rewire("Could not query AI-Rewire status."))
+            .unwrap_or_else(|_| unavailable_ai_rewire("Could not query AI-Rewire status."));
+        dto.running = running;
+        dto
+    }
+
+    /// Runs `ai-rewire` non-blockingly and returns the updated structured status DTO.
+    /// Gracefully returns `available: false` ("Not installed") without crashing when absent.
+    pub async fn run_ai_rewire(&self) -> Result<AiRewireStatusDto, String> {
+        if self
+            .ai_rewire_running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            let mut cur = self.ai_rewire_status().await;
+            cur.running = true;
+            cur.status_text = "AI-Rewire is already running. Try again after it finishes.".into();
+            return Ok(cur);
+        }
+
+        let res = self.ai_rewire_action(AiRewireActionRequest::Rebuild).await;
+        self.ai_rewire_running.store(false, Ordering::SeqCst);
+        res
     }
 
     pub async fn ai_rewire_action(
@@ -1021,6 +1056,7 @@ impl AppEngine {
                     ar.status_text = format!("Removed {name}.");
                 }
             }
+            ar.running = false;
             return Ok(ar.clone());
         }
 
@@ -1090,13 +1126,24 @@ impl AppEngine {
 
         let mut events = Vec::new();
         if snapshot.status.is_ok() {
-            let new_pts: Vec<HistoryPoint> = snapshot
-                .windows
-                .iter()
-                .filter(|w| w.has_current_reading() && !w.is_disabled)
-                .map(|w| HistoryPoint::new(w.id.clone(), now, w.used_fraction, w.resets_at))
-                .collect();
-            let _ = self.storage.append_history(account.id, &new_pts);
+            // Use the provider's true reading instant (`data_as_of`) for cached sources like Grok Bot
+            // so repeated polls of an unchanged cache never stamp fake recent timestamps into history.
+            let sample_ts = snapshot.data_as_of.filter(|&d| d <= now).unwrap_or(now);
+            let same_cached_reading = snapshot.data_as_of.is_some()
+                && previous
+                    .as_ref()
+                    .is_some_and(|p| p.data_as_of == snapshot.data_as_of && p.status.is_ok());
+            if !same_cached_reading {
+                let new_pts: Vec<HistoryPoint> = snapshot
+                    .windows
+                    .iter()
+                    .filter(|w| w.has_current_reading() && !w.is_disabled)
+                    .map(|w| {
+                        HistoryPoint::new(w.id.clone(), sample_ts, w.used_fraction, w.resets_at)
+                    })
+                    .collect();
+                let _ = self.storage.append_history(account.id, &new_pts);
+            }
 
             let history = self.storage.load_history(account.id).unwrap_or_default();
             events = NotificationEvaluator::events_with_history(
@@ -1234,7 +1281,8 @@ pub fn format_notification_text(
     let reset_suffix = event
         .resets_at
         .map(|r| {
-            let cd = CountdownFormatter::format(now, ResetInstant::rounded(r), CountdownStyle::Spoken);
+            let cd =
+                CountdownFormatter::format(now, ResetInstant::rounded(r), CountdownStyle::Spoken);
             format!(" · resets in {cd}")
         })
         .unwrap_or_default();
@@ -1268,7 +1316,10 @@ pub fn format_notification_text(
         }
     };
 
-    (SecretRedactor::redact(&title), SecretRedactor::redact(&body))
+    (
+        SecretRedactor::redact(&title),
+        SecretRedactor::redact(&body),
+    )
 }
 
 /// Computes the tray icon summary (most constrained window or pinned account) and hover tooltip.
@@ -1280,25 +1331,21 @@ pub fn compute_tray_summary(
 ) -> TraySummary {
     let show_remaining = settings.display_mode == UsageDisplayMode::Remaining;
     let enabled: Vec<&AgentAccount> = accounts.iter().filter(|a| a.is_enabled).collect();
-    let pool: Vec<&AgentAccount> =
-        if settings.menu_bar_style == MenuBarStyle::PinnedAccount {
-            if let Some(pin_id) = settings.menu_bar_account_id {
-                let pinned: Vec<&AgentAccount> = enabled
-                    .iter()
-                    .copied()
-                    .filter(|a| a.id == pin_id)
-                    .collect();
-                if pinned.is_empty() {
-                    enabled
-                } else {
-                    pinned
-                }
-            } else {
+    let pool: Vec<&AgentAccount> = if settings.menu_bar_style == MenuBarStyle::PinnedAccount {
+        if let Some(pin_id) = settings.menu_bar_account_id {
+            let pinned: Vec<&AgentAccount> =
+                enabled.iter().copied().filter(|a| a.id == pin_id).collect();
+            if pinned.is_empty() {
                 enabled
+            } else {
+                pinned
             }
         } else {
             enabled
-        };
+        }
+    } else {
+        enabled
+    };
 
     let mut best: Option<(&AgentAccount, QuotaWindow)> = None;
     for acc in pool {
@@ -1328,7 +1375,10 @@ pub fn compute_tray_summary(
         Some((acc, win)) => {
             let sev = Severity::from_used_fraction(win.used_fraction);
             let pct_text = if show_remaining {
-                format!("{} left", PercentFormatter::percent(win.remaining_fraction()))
+                format!(
+                    "{} left",
+                    PercentFormatter::percent(win.remaining_fraction())
+                )
             } else {
                 format!("{} used", PercentFormatter::percent(win.used_fraction))
             };
@@ -1337,14 +1387,21 @@ pub fn compute_tray_summary(
                 .map(|r| {
                     format!(
                         " · resets in {}",
-                        CountdownFormatter::format(now, ResetInstant::rounded(r), CountdownStyle::Compact)
+                        CountdownFormatter::format(
+                            now,
+                            ResetInstant::rounded(r),
+                            CountdownStyle::Compact
+                        )
                     )
                 })
                 .unwrap_or_default();
             TraySummary {
                 used_fraction: Some(win.used_fraction),
                 severity: Some(sev),
-                tooltip: format!("Cupo — {}: {} ({}{})", acc.name, pct_text, win.title, reset_part),
+                tooltip: format!(
+                    "Cupo — {}: {} ({}{})",
+                    acc.name, pct_text, win.title, reset_part
+                ),
                 show_remaining,
             }
         }
@@ -1374,8 +1431,13 @@ fn build_manual_snapshot(account: &AgentAccount, now: DateTime<Utc>) -> UsageSna
             } else {
                 mw.title.trim().to_string()
             };
-            let mut w = QuotaWindow::new(format!("manual:{}", upper_uuid(mw.id)), mw.kind, title, used)
-                .with_reading(reading);
+            let mut w = QuotaWindow::new(
+                format!("manual:{}", upper_uuid(mw.id)),
+                mw.kind,
+                title,
+                used,
+            )
+            .with_reading(reading);
             w.resets_at = mw.known_next_reset(now);
             w.duration = Some(mw.period_length(now));
             w.note = note;
@@ -1490,35 +1552,22 @@ fn build_demo_ai_rewire(now: DateTime<Utc>) -> AiRewireStatusDto {
 
 fn read_live_ai_rewire_status() -> AiRewireStatusDto {
     let Some(bridge) = AiRewireBridge::discover() else {
-        return unavailable_ai_rewire("AI-Rewire was not found in ~/.local/bin or on PATH.");
+        return unavailable_ai_rewire("Not installed");
     };
     let draft = bridge.load_shared_draft();
-    let status_val = bridge.status_json().ok();
-    let session_count = status_val
-        .as_ref()
-        .and_then(|v| {
-            v.get("sessions")
-                .or_else(|| v.get("session_count"))
-                .or_else(|| v.get("sessionCount"))
-                .and_then(|x| x.as_u64())
-        })
-        .unwrap_or(0);
-    let memory_file_count = status_val
-        .as_ref()
-        .and_then(|v| {
-            v.get("memory_files")
-                .or_else(|| v.get("memoryFiles"))
-                .or_else(|| v.get("memory_file_count"))
-                .and_then(|x| x.as_u64())
-        })
-        .unwrap_or(0);
-    let last_rebuilt_at = status_val.as_ref().and_then(|v| {
-        v.get("last_rebuilt_at")
-            .or_else(|| v.get("lastRebuiltAt"))
-            .or_else(|| v.get("rebuilt_at"))
-            .and_then(|x| x.as_str())
-            .map(str::to_string)
-    });
+    let parsed = bridge
+        .status_json()
+        .ok()
+        .map(|v| AiRewireBridge::parse_status_json(&v))
+        .unwrap_or_default();
+
+    let session_count = parsed.session_count;
+    let memory_file_count = parsed.memory_file_count;
+    let last_rebuilt_at = parsed.last_rebuilt_at;
+    let profile_cap_bytes = parsed.profile_cap_bytes.unwrap_or(draft.profile_cap_bytes);
+    let operating_memory_cap_bytes = parsed
+        .operating_memory_cap_bytes
+        .unwrap_or(draft.operating_memory_cap_bytes);
 
     let status_text = if session_count > 0 {
         format!("AI-Rewire ready · {session_count} sessions, {memory_file_count} memory files.")
@@ -1534,10 +1583,10 @@ fn read_live_ai_rewire_status() -> AiRewireStatusDto {
         last_rebuilt_at,
         profile_bytes: draft.profile.len(),
         profile: draft.profile,
-        profile_cap_bytes: draft.profile_cap_bytes,
+        profile_cap_bytes,
         operating_memory_bytes: draft.operating_memory.len(),
         operating_memory: draft.operating_memory,
-        operating_memory_cap_bytes: draft.operating_memory_cap_bytes,
+        operating_memory_cap_bytes,
         skills: draft
             .skills
             .into_iter()
@@ -1553,16 +1602,17 @@ fn read_live_ai_rewire_status() -> AiRewireStatusDto {
 
 fn run_live_ai_rewire_action(req: AiRewireActionRequest) -> Result<AiRewireStatusDto, String> {
     let Some(bridge) = AiRewireBridge::discover() else {
-        return Ok(unavailable_ai_rewire(
-            "AI-Rewire was not found in ~/.local/bin or on PATH.",
-        ));
+        return Ok(unavailable_ai_rewire("Not installed"));
     };
 
     let action_msg = match req {
-        AiRewireActionRequest::Rebuild => {
-            bridge.run().map_err(|e| e.to_string())?;
-            "AI-Rewire finished rebuilding shared brain.".to_string()
-        }
+        AiRewireActionRequest::Rebuild => match bridge.run() {
+            Ok(_) => "AI-Rewire finished rebuilding shared brain.".to_string(),
+            Err(cupo_core::ai_rewire::AiRewireError::AlreadyRunning) => {
+                "AI-Rewire is already running. Try again after it finishes.".to_string()
+            }
+            Err(e) => return Err(e.to_string()),
+        },
         AiRewireActionRequest::SaveProfile { content } => {
             bridge.save_profile(&content).map_err(|e| e.to_string())?;
             "Shared profile saved.".to_string()
@@ -1588,7 +1638,14 @@ fn run_live_ai_rewire_action(req: AiRewireActionRequest) -> Result<AiRewireStatu
     };
 
     let mut status = read_live_ai_rewire_status();
-    status.status_text = action_msg;
+    status.status_text = if status.session_count > 0 && action_msg.contains("rebuilding") {
+        format!(
+            "AI-Rewire finished · {} sessions indexed.",
+            status.session_count
+        )
+    } else {
+        action_msg
+    };
     Ok(status)
 }
 
@@ -1640,7 +1697,8 @@ mod tests {
         let backup_json = engine.export_backup().await.unwrap();
         assert!(backup_json.contains("net.fnxlabs.cupo.backup"));
         let csv = engine.export_history_csv().await.unwrap();
-        assert!(csv.starts_with("account_id,account_name,window_id,timestamp,used_fraction,resets_at\n"));
+        assert!(csv
+            .starts_with("account_id,account_name,window_id,timestamp,used_fraction,resets_at\n"));
     }
 
     #[tokio::test]
@@ -1699,5 +1757,19 @@ mod tests {
         let restored = engine.import_backup(&backup).await.unwrap();
         assert_eq!(restored.accounts.len(), 1);
         assert_eq!(restored.accounts[0].name, "Cursor Local");
+    }
+
+    #[tokio::test]
+    async fn demo_ai_rewire_status_and_run_complete_cleanly() {
+        let engine = AppEngine::initialize(true, None);
+        let status = engine.ai_rewire_status().await;
+        assert!(status.available);
+        assert!(!status.running);
+        assert!(status.session_count > 0);
+
+        let after = engine.run_ai_rewire().await.unwrap();
+        assert!(after.available);
+        assert!(!after.running);
+        assert!(after.status_text.contains("rebuilt"));
     }
 }

@@ -55,7 +55,12 @@ pub fn render_ring_gauge_rgba(
     let dot_r = 3.2_f32;
 
     let (ar, ag, ab) = severity_rgb(severity);
-    let (tr, tg, tb, ta) = (0x94u8, 0xa3u8, 0xb8u8, 0x64u8);
+    let exhausted_remaining = show_remaining && matches!(severity, Some(Severity::Exhausted));
+    let (tr, tg, tb, ta) = if exhausted_remaining {
+        (0xffu8, 0x45u8, 0x3au8, 0xd8u8)
+    } else {
+        (0x94u8, 0xa3u8, 0xb8u8, 0x64u8)
+    };
 
     let fill_fraction = match used_fraction {
         Some(u) => {
@@ -93,7 +98,8 @@ pub fn render_ring_gauge_rgba(
                 let progress = angle / TAU;
 
                 let is_filled = used_fraction.is_some()
-                    && (fill_fraction >= 0.999 || (fill_fraction > 0.005 && progress <= fill_fraction));
+                    && (fill_fraction >= 0.999
+                        || (fill_fraction > 0.005 && progress <= fill_fraction));
 
                 if is_filled {
                     let alpha = (ring_cov * 255.0).round().clamp(0.0, 255.0) as u8;
@@ -143,12 +149,14 @@ pub fn update_tray(app: &AppHandle, summary: &TraySummary) {
 /// Creates and attaches the Cupo system tray icon with left-click popover toggle and right-click menu.
 pub fn setup_tray(app: &AppHandle, initial: &TraySummary) -> tauri::Result<()> {
     let refresh_item = MenuItemBuilder::with_id("refresh_all", "Refresh All").build(app)?;
+    let rewire_item = MenuItemBuilder::with_id("run_ai_rewire", "Run AI-Rewire").build(app)?;
     let open_item = MenuItemBuilder::with_id("open_cupo", "Open Cupo").build(app)?;
     let settings_item = MenuItemBuilder::with_id("open_settings", "Settings…").build(app)?;
     let quit_item = MenuItemBuilder::with_id("quit_cupo", "Quit Cupo").build(app)?;
 
     let menu = MenuBuilder::new(app)
         .item(&refresh_item)
+        .item(&rewire_item)
         .separator()
         .item(&open_item)
         .item(&settings_item)
@@ -169,7 +177,25 @@ pub fn setup_tray(app: &AppHandle, initial: &TraySummary) -> tauri::Result<()> {
                 tauri::async_runtime::spawn(async move {
                     if let Some(engine) = handle.try_state::<AppEngine>() {
                         let (payload, events) = engine.refresh_all().await;
-                        crate::commands::broadcast_state_and_notify(&handle, &engine, &payload, &events);
+                        crate::commands::broadcast_state_and_notify(
+                            &handle, &engine, &payload, &events,
+                        );
+                    }
+                });
+            }
+            "run_ai_rewire" => {
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Some(engine) = handle.try_state::<AppEngine>() {
+                        use tauri::Emitter;
+                        let mut starting = engine.ai_rewire_status().await;
+                        if starting.available {
+                            starting.running = true;
+                            let _ = handle.emit("cupo://ai-rewire-updated", &starting);
+                        }
+                        if let Ok(dto) = engine.run_ai_rewire().await {
+                            let _ = handle.emit("cupo://ai-rewire-updated", &dto);
+                        }
                     }
                 });
             }
@@ -222,7 +248,10 @@ mod tests {
             .chunks_exact(4)
             .filter(|px| px[0] == 0x30 && px[1] == 0xd1 && px[2] == 0x58 && px[3] > 180)
             .count();
-        assert!(green_pixels > 80, "expected painted green arc pixels, found {green_pixels}");
+        assert!(
+            green_pixels > 80,
+            "expected painted green arc pixels, found {green_pixels}"
+        );
 
         let offline = render_ring_gauge_rgba(None, None, true);
         assert_eq!(offline.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);

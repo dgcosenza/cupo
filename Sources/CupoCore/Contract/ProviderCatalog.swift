@@ -221,17 +221,17 @@ public enum ProviderCatalog {
         kind: .geminiApp,
         displayName: "Gemini",
         vendor: "Google",
-        summary: "5-hour and weekly chat limits of the Gemini app, entered by hand.",
+        summary: "5-hour and weekly chat limits of the Gemini app.",
         windowSummary: "5-hour · Weekly (chat)",
         fallbackSymbol: "sparkle",
         tintHex: "#4E8DF5",
         appBundleIdentifiers: ["com.google.GeminiMacOS"],
-        dataSourceNote: "Google offers no way for another app to read Gemini’s chat usage, so nothing is read or sent. Open Gemini’s Usage Limits page, enter what it shows, and Cupo keeps track of the resets.",
-        signInHint: "",
+        dataSourceNote: "Reads Gemini’s Usage page using your signed-in Chrome session on this Mac. Cookies are decrypted in memory, sent only to gemini.google.com, and never stored or logged.",
+        signInHint: "Sign in at gemini.google.com in Chrome, then refresh.",
         usagePageURL: URL(string: "https://gemini.google.com/usage"),
         settingsFields: [],
         windowsNote: "Gemini’s chat limit refreshes every five hours until the weekly limit is reached. These limits are separate from Antigravity’s agent limits. Google shows the current figures in Gemini under Settings, Usage Limits.",
-        isManuallyTracked: true
+        isManuallyTracked: false
     )
 
     public static let geminiCLI = ProviderDescriptor(

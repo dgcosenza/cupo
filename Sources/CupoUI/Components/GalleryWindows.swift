@@ -152,9 +152,9 @@ struct GalleryCards: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 HStack(alignment: .center, spacing: Theme.Spacing.s) {
-                    ProviderIconView(kind: .geminiApp, size: 32)
+                    ProviderIconView(kind: .manual, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Gemini")
+                        Text("Custom Agent")
                             .font(.headline)
                         Text(verbatim: subtitle)
                             .font(.caption)

@@ -94,7 +94,10 @@ impl OpenCodeProvider {
 
     /// Queries OpenCode's SQLite database read-only (immutable/read-only mode),
     /// supporting both current (`session_message`) and legacy (`message`) schemas.
-    pub fn query_database(db_path: &Path, now: DateTime<Utc>) -> Result<OpenCodeDbReport, ProviderError> {
+    pub fn query_database(
+        db_path: &Path,
+        now: DateTime<Utc>,
+    ) -> Result<OpenCodeDbReport, ProviderError> {
         let conn = Connection::open_with_flags(
             db_path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -301,7 +304,11 @@ fn run_summary_query(conn: &Connection, sql: &str) -> Result<OpenCodeDbReport, r
             let messages = row.get::<_, i64>(base + 5)?.max(0) as u64;
             Ok(PeriodTotals {
                 tally: TokenTally::new(input, output, cache_read, cache_write),
-                cost_usd: if cost_usd.is_finite() { cost_usd.max(0.0) } else { 0.0 },
+                cost_usd: if cost_usd.is_finite() {
+                    cost_usd.max(0.0)
+                } else {
+                    0.0
+                },
                 messages,
             })
         };
@@ -319,8 +326,11 @@ fn logfmt_field(name: &str, line: &str) -> Option<String> {
     let mut search_from = 0usize;
     while let Some(pos) = line[search_from..].find(&needle) {
         let abs = search_from + pos;
-        let boundary_ok =
-            abs == 0 || line[..abs].chars().next_back().is_some_and(char::is_whitespace);
+        let boundary_ok = abs == 0
+            || line[..abs]
+                .chars()
+                .next_back()
+                .is_some_and(char::is_whitespace);
         if boundary_ok {
             let val_start = abs + needle.len();
             let rest = &line[val_start..];
@@ -331,9 +341,7 @@ fn logfmt_field(name: &str, line: &str) -> Option<String> {
                 }
                 return None;
             }
-            let end = rest
-                .find(char::is_whitespace)
-                .unwrap_or(rest.len());
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
             if end > 0 {
                 return Some(rest[..end].to_string());
             }
@@ -376,7 +384,9 @@ impl UsageProvider for OpenCodeProvider {
         let db_path_clone = db_path.clone();
         let report = tokio::task::spawn_blocking(move || Self::query_database(&db_path_clone, now))
             .await
-            .map_err(|_| ProviderError::InvalidResponse("Failed reading OpenCode database.".into()))??;
+            .map_err(|_| {
+                ProviderError::InvalidResponse("Failed reading OpenCode database.".into())
+            })??;
 
         let mut facts = vec![
             UsageFact::new("Last 5 hours", Self::format_period_fact(&report.last_5h)),
@@ -391,7 +401,10 @@ impl UsageProvider for OpenCodeProvider {
                 let model = rl.model_id.unwrap_or_else(|| "free model".to_string());
                 facts.push(UsageFact::new(
                     "Recent rate limit",
-                    format!("{model} at {}", rl.date.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
+                    format!(
+                        "{model} at {}",
+                        rl.date.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+                    ),
                 ));
             }
         }
@@ -413,7 +426,8 @@ impl UsageProvider for OpenCodeProvider {
                 if resp.status == 200 {
                     if let Ok(val) = serde_json::from_slice::<Value>(&resp.body) {
                         if let Some(data) = val.get("data") {
-                            let is_free = data.get("is_free_tier").and_then(Value::as_bool) == Some(true);
+                            let is_free =
+                                data.get("is_free_tier").and_then(Value::as_bool) == Some(true);
                             facts.push(UsageFact::new(
                                 "OpenRouter plan",
                                 if is_free { "Free tier" } else { "Paid tier" },
@@ -436,7 +450,9 @@ impl UsageProvider for OpenCodeProvider {
                                 w.duration = Some(StandardWindow::Daily.duration());
                                 w.note = Some(format!("{left} of 50 requests left today"));
                                 windows.push(w);
-                            } else if let Some(limit) = data.get("limit").and_then(json_f64).filter(|&l| l > 0.0) {
+                            } else if let Some(limit) =
+                                data.get("limit").and_then(json_f64).filter(|&l| l > 0.0)
+                            {
                                 let rem = data.get("limit_remaining").and_then(json_f64);
                                 let used_frac = match rem {
                                     Some(r) => QuotaWindow::clamp(1.0 - r / limit),

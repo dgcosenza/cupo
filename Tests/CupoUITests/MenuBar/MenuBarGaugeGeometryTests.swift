@@ -1,5 +1,6 @@
 import CoreGraphics
 import Testing
+import CupoCore
 @testable import CupoUI
 
 @Suite("Menu bar gauge geometry")
@@ -58,5 +59,15 @@ struct MenuBarGaugeGeometryTests {
         #expect(MenuBarGaugeGeometry.clampedPercent(140) == 100)
         #expect(MenuBarGaugeGeometry.clampedPercent(-5) == 0)
         #expect(near(MenuBarGaugeGeometry.sweep(percent: 140), 360))
+    }
+
+    @Test("The ring fill matches the display mode: share left in remaining mode and share used in used mode")
+    func fillFractionMatchesDisplayMode() {
+        #expect(MenuBarGaugeGeometry.fillFraction(usedFraction: nil, mode: .remaining) == nil)
+        #expect(MenuBarGaugeGeometry.fillFraction(usedFraction: nil, mode: .used) == nil)
+        #expect(MenuBarGaugeGeometry.percent(for: MenuBarGaugeGeometry.fillFraction(usedFraction: 0.93, mode: .remaining)) == 7)
+        #expect(MenuBarGaugeGeometry.percent(for: MenuBarGaugeGeometry.fillFraction(usedFraction: 0.93, mode: .used)) == 93)
+        #expect(MenuBarGaugeGeometry.percent(for: MenuBarGaugeGeometry.fillFraction(usedFraction: 0, mode: .remaining)) == 100)
+        #expect(MenuBarGaugeGeometry.percent(for: MenuBarGaugeGeometry.fillFraction(usedFraction: 1, mode: .remaining)) == 0)
     }
 }

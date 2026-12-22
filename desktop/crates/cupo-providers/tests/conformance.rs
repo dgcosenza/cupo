@@ -186,10 +186,7 @@ fn parse_fixture(path: &Path) -> ConformanceFixture {
                     ExpectedWindow {
                         id: wo["id"].as_str().expect("win id").to_string(),
                         title: wo["title"].as_str().expect("win title").to_string(),
-                        kind: wo
-                            .get("kind")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
+                        kind: wo.get("kind").and_then(Value::as_str).map(str::to_string),
                         used_fraction: wo["usedFraction"].as_f64().expect("usedFraction"),
                         resets_at: wo.get("resetsAt").and_then(Value::as_str).map(|s| {
                             DateTime::parse_from_rfc3339(s)
@@ -197,14 +194,8 @@ fn parse_fixture(path: &Path) -> ConformanceFixture {
                                 .with_timezone(&Utc)
                         }),
                         duration_seconds: wo.get("durationSeconds").and_then(Value::as_i64),
-                        note: wo
-                            .get("note")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
-                        group: wo
-                            .get("group")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
+                        note: wo.get("note").and_then(Value::as_str).map(str::to_string),
+                        group: wo.get("group").and_then(Value::as_str).map(str::to_string),
                     }
                 })
                 .collect()
@@ -516,7 +507,10 @@ macro_rules! conformance_suite {
     };
 }
 
-conformance_suite!(conformance_01_anthropic_cost_report, "anthropic-cost-report");
+conformance_suite!(
+    conformance_01_anthropic_cost_report,
+    "anthropic-cost-report"
+);
 conformance_suite!(conformance_02_cartesia, "cartesia");
 conformance_suite!(conformance_03_deepgram, "deepgram");
 conformance_suite!(conformance_04_deepinfra, "deepinfra");
@@ -554,7 +548,10 @@ async fn all_30_declarative_definitions_total_fixture_count_matches_repo() {
     for spec in SHIPPED_SPECS {
         total += run_conformance_for_id(spec.definition_id).await;
     }
-    assert_eq!(total, 251, "expected all 251 conformance fixtures across 30 providers");
+    assert_eq!(
+        total, 251,
+        "expected all 251 conformance fixtures across 30 providers"
+    );
 }
 
 #[tokio::test]
@@ -634,8 +631,7 @@ fn declarative_schema_rejects_secret_in_url_and_non_https_and_unknown_keys() {
 
     // 3. HTTP URL without selfHosted must be rejected.
     let mut plain_http = val.clone();
-    plain_http["requests"][0]["url"] =
-        Value::String("http://api.synthetic.new/v2/quotas".into());
+    plain_http["requests"][0]["url"] = Value::String("http://api.synthetic.new/v2/quotas".into());
     assert!(DeclarativeDefinition::parse_value(&plain_http).is_err());
 
     // 4. Unknown root key must be rejected.

@@ -8,8 +8,9 @@ enum SidebarIndicator: Equatable {
     case paused
     /// A status other than ok: the symbol that `StatusPresentation` names for it.
     case status(symbol: String, needsAttention: Bool, spoken: String)
-    /// The most constrained window’s share used, drawn as a small ring, with the sentence VoiceOver reads for that window.
-    case ring(usedFraction: Double, spoken: String)
+    /// The most constrained window’s gauge, drawn as a small ring in the user’s display mode and severity colour, with
+    /// the sentence VoiceOver reads for that window.
+    case ring(usedFraction: Double, gaugeFraction: Double, mode: UsageDisplayMode, spoken: String)
     /// No status problem and no window yet.
     case none
 
@@ -27,7 +28,12 @@ enum SidebarIndicator: Equatable {
         }
         guard let mostConstrained else { return .none }
         let presentation = WindowPresentation(window: mostConstrained, mode: mode, locale: locale, now: now)
-        return .ring(usedFraction: presentation.usedFraction, spoken: presentation.accessibilityLabel)
+        return .ring(
+            usedFraction: presentation.usedFraction,
+            gaugeFraction: presentation.gaugeFraction,
+            mode: mode,
+            spoken: presentation.accessibilityLabel
+        )
     }
 
     /// Whether the indicator is drawn on its chip at all. A row with nothing to say keeps its trailing space empty.
@@ -43,7 +49,7 @@ enum SidebarIndicator: Equatable {
             return String(localized: "Paused")
         case .status(_, _, let spoken):
             return spoken
-        case .ring(_, let spoken):
+        case .ring(_, _, _, let spoken):
             return spoken
         case .none:
             return nil
@@ -104,8 +110,13 @@ struct SidebarIndicatorView: View {
                 .foregroundStyle(needsAttention ? Color.orange : Color.secondary)
                 .contentTransition(.symbolEffect(.replace))
                 .transition(.symbolEffect(.automatic))
-        case .ring(let usedFraction, _):
-            UsageRing(usedFraction: usedFraction, lineWidth: 3)
+        case .ring(let usedFraction, let gaugeFraction, let mode, _):
+            UsageRing(
+                usedFraction: gaugeFraction,
+                lineWidth: 3,
+                gaugeColor: SeverityStyle.color(for: Severity(usedFraction: usedFraction)),
+                trackColor: mode == .remaining && usedFraction >= 1 ? .red : nil
+            )
         case .none:
             Color.clear
         }

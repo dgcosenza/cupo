@@ -26,7 +26,10 @@ impl AntigravityProvider {
     const MODELS_PREFIX: &'static str = "Models within this group: ";
     const SIGN_IN_PHRASES: &'static [&'static str] = &["not logged in", "sign in", "login"];
 
-    pub fn parse_output(output: &ProcessOutput, now: DateTime<Utc>) -> Result<ProviderReading, ProviderError> {
+    pub fn parse_output(
+        output: &ProcessOutput,
+        now: DateTime<Utc>,
+    ) -> Result<ProviderReading, ProviderError> {
         if output.exit_code == 0 {
             if let Some(doc) = extract_json_object(&output.stdout_str()) {
                 if doc.get("status").and_then(Value::as_str) == Some("SUCCESS")
@@ -42,12 +45,8 @@ impl AntigravityProvider {
             }
         }
 
-        let combined = format!(
-            "{}\n{}",
-            output.stdout_str(),
-            output.stderr_str()
-        )
-        .to_ascii_lowercase();
+        let combined =
+            format!("{}\n{}", output.stdout_str(), output.stderr_str()).to_ascii_lowercase();
         if Self::SIGN_IN_PHRASES.iter().any(|p| combined.contains(p)) {
             return Err(ProviderError::NeedsAuthentication(
                 "Open Antigravity or run `agy` to sign in again.".into(),
@@ -79,10 +78,9 @@ impl AntigravityProvider {
                     }
                 }
             }
-            if let (Some(gname), Some(desc)) = (
-                group_name,
-                group.get("description").and_then(Value::as_str),
-            ) {
+            if let (Some(gname), Some(desc)) =
+                (group_name, group.get("description").and_then(Value::as_str))
+            {
                 if let Some(models) = desc.strip_prefix(Self::MODELS_PREFIX) {
                     let trimmed = models.trim();
                     if !trimmed.is_empty() {

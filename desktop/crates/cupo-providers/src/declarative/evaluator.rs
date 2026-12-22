@@ -7,7 +7,7 @@ use serde_json::Value;
 use url::Url;
 
 use cupo_core::models::{
-    add_utc_months, days_in_month, datetime_from_unix_f64, ProviderError, QuotaWindow, UsageFact,
+    add_utc_months, datetime_from_unix_f64, days_in_month, ProviderError, QuotaWindow, UsageFact,
     WindowKind,
 };
 
@@ -77,13 +77,11 @@ impl DeclarativeEvaluator {
                 let resolved =
                     resolve_json(template_body, secret.expose(), settings, &captures, now);
                 let sorted = sort_json(resolved);
-                Some(
-                    serde_json::to_vec(&sorted).map_err(|_| {
-                        ProviderError::InvalidResponse(
-                            "Could not encode declarative request body.".to_string(),
-                        )
-                    })?,
-                )
+                Some(serde_json::to_vec(&sorted).map_err(|_| {
+                    ProviderError::InvalidResponse(
+                        "Could not encode declarative request body.".to_string(),
+                    )
+                })?)
             } else {
                 None
             };
@@ -109,7 +107,8 @@ impl DeclarativeEvaluator {
             })?;
 
             for cap in &req.captures {
-                let Some(val) = value_at_path(&cap.path, &payload, settings).filter(|v| !v.is_null())
+                let Some(val) =
+                    value_at_path(&cap.path, &payload, settings).filter(|v| !v.is_null())
                 else {
                     return Err(ProviderError::InvalidResponse(
                         "The provider sent a response Cupo could not read.".to_string(),
@@ -121,7 +120,12 @@ impl DeclarativeEvaluator {
         }
 
         let default_req_id = definition.requests.first().map(|r| r.id.as_str());
-        let plan_name = resolve_plan(definition.plan.as_ref(), &responses, settings, default_req_id);
+        let plan_name = resolve_plan(
+            definition.plan.as_ref(),
+            &responses,
+            settings,
+            default_req_id,
+        );
         let windows: Vec<QuotaWindow> = definition
             .windows
             .iter()
@@ -230,10 +234,7 @@ fn resolve_self_hosted_url(
     let Some(remainder) = template.strip_prefix(PREFIX) else {
         return Err(invalid_syntax());
     };
-    let raw_base = settings
-        .get("baseURL")
-        .map(|s| s.trim())
-        .unwrap_or("");
+    let raw_base = settings.get("baseURL").map(|s| s.trim()).unwrap_or("");
     if raw_base.is_empty() {
         return Err(invalid_syntax());
     }
@@ -242,8 +243,8 @@ fn resolve_self_hosted_url(
         .host_str()
         .filter(|h| !h.is_empty())
         .ok_or_else(invalid_syntax)?;
-    let scheme_ok = parsed.scheme() == "https"
-        || (parsed.scheme() == "http" && is_loopback_host(host));
+    let scheme_ok =
+        parsed.scheme() == "https" || (parsed.scheme() == "http" && is_loopback_host(host));
     if !scheme_ok
         || !parsed.username().is_empty()
         || parsed.password().is_some()
@@ -299,8 +300,8 @@ fn resolve_template(
         let token = &after_open[..close];
         let replacement = resolve_token(token, secret, settings, captures, now);
         // Settings and captures are percent-encoded in URLs; time tokens stay literal.
-        let encode = percent_encode
-            && (token.starts_with("setting:") || token.starts_with("capture:"));
+        let encode =
+            percent_encode && (token.starts_with("setting:") || token.starts_with("capture:"));
         if encode {
             result.push_str(&percent_encode_value(&replacement));
         } else {
@@ -379,7 +380,9 @@ fn resolve_json(
     now: DateTime<Utc>,
 ) -> Value {
     match value {
-        Value::String(s) => Value::String(resolve_template(s, secret, settings, captures, now, false)),
+        Value::String(s) => {
+            Value::String(resolve_template(s, secret, settings, captures, now, false))
+        }
         Value::Array(arr) => Value::Array(
             arr.iter()
                 .map(|v| resolve_json(v, secret, settings, captures, now))
@@ -548,7 +551,8 @@ fn resolve_segment<'a>(
         Selector::Wildcard => Some(val),
         Selector::KeyValue { key, value } => {
             let arr = val.as_array()?;
-            let expected = resolve_template(value, "", settings, &BTreeMap::new(), Utc::now(), false);
+            let expected =
+                resolve_template(value, "", settings, &BTreeMap::new(), Utc::now(), false);
             arr.iter().find(|elem| {
                 elem.as_object()
                     .and_then(|m| m.get(key))
@@ -560,11 +564,7 @@ fn resolve_segment<'a>(
     }
 }
 
-fn value_at_path(
-    path: &str,
-    root: &Value,
-    settings: &BTreeMap<String, String>,
-) -> Option<Value> {
+fn value_at_path(path: &str, root: &Value, settings: &BTreeMap<String, String>) -> Option<Value> {
     let segments = split_path(path);
     let mut current = root;
     for seg in &segments {
@@ -609,11 +609,7 @@ fn collect_values<'a>(
     }
 }
 
-fn aggregate_sum(
-    path: &str,
-    root: &Value,
-    settings: &BTreeMap<String, String>,
-) -> Option<Value> {
+fn aggregate_sum(path: &str, root: &Value, settings: &BTreeMap<String, String>) -> Option<Value> {
     let segments = split_path(path);
     let mut vals = Vec::new();
     collect_values(&segments, root, settings, &mut vals);

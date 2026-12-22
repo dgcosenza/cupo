@@ -40,7 +40,7 @@ public struct AgentDetailView: View {
         let identity = AgentIdentity.make(for: account)
         let snapshot = model.snapshot(for: account.id)
         let windows = model.displayWindows(for: account.id, at: now)
-        let tint = Color(rgb: ProviderIconTint.rgb(override: account.tintHex, fallback: identity.tintHex))
+        let tintRGB = ProviderIconTint.rgb(override: account.tintHex, fallback: identity.tintHex)
         let readingDate = AgentDetailPresentation.readingDate(snapshot, now: now)
         // A group heading names its agents from a fact of the same label, so that fact is not listed again below.
         let groupNames = WindowRanking.grouped(windows).compactMap(\.name)
@@ -66,7 +66,7 @@ public struct AgentDetailView: View {
             if let status = snapshot?.status, !status.isOK {
                 StatusBanner(status: status, hint: AgentStatusHint.make(for: status, descriptor: descriptor))
             }
-            windowsSection(account: account, snapshot: snapshot, windows: windows, tint: tint, now: now,
+            windowsSection(account: account, snapshot: snapshot, windows: windows, tintRGB: tintRGB, now: now,
                            readingDate: readingDate)
             if AgentDetailPresentation.showsFacts(facts) {
                 AgentFactsCard(facts: facts)
@@ -85,14 +85,14 @@ public struct AgentDetailView: View {
     /// them. Windows kept from an earlier success are dimmed beneath a failed refresh.
     @ViewBuilder
     private func windowsSection(account: AgentAccount, snapshot: UsageSnapshot?, windows: [QuotaWindow],
-                                tint: Color, now: Date, readingDate: Date) -> some View {
+                                tintRGB: HexRGB, now: Date, readingDate: Date) -> some View {
         if AgentCardLayout.showsLoading(hasSnapshot: snapshot != nil, isEnabled: account.isEnabled) {
             loading
         } else if AgentCardLayout.showsPausedNote(hasSnapshot: snapshot != nil, isEnabled: account.isEnabled) {
             PausedAgentNote()
         } else if let snapshot {
             windowGroups(account: account, status: snapshot.status, windows: windows, facts: snapshot.facts,
-                         tint: tint, now: now, readingDate: readingDate)
+                         tintRGB: tintRGB, now: now, readingDate: readingDate)
                 .opacity(AgentCardLayout.windowsAreStale(status: snapshot.status, windows: windows)
                     ? AgentDetailLayout.staleOpacity : 1)
         }
@@ -100,7 +100,7 @@ public struct AgentDetailView: View {
 
     @ViewBuilder
     private func windowGroups(account: AgentAccount, status: SnapshotStatus, windows: [QuotaWindow],
-                              facts: [UsageFact], tint: Color, now: Date, readingDate: Date) -> some View {
+                              facts: [UsageFact], tintRGB: HexRGB, now: Date, readingDate: Date) -> some View {
         if windows.isEmpty {
             if AgentDetailPresentation.showsNoWindowsNote(status: status, facts: facts) {
                 Text("No usage windows reported.")
@@ -123,7 +123,7 @@ public struct AgentDetailView: View {
                         // A lone window takes the whole column; two or more share it in the adaptive grid.
                         if AgentDetailPresentation.panelsSpanFullWidth(windowCount: windows.count) {
                             ForEach(Array(group.windows.enumerated()), id: \.element.id) { index, window in
-                                panel(for: window, account: account, now: now, readingDate: readingDate, tint: tint,
+                                panel(for: window, account: account, now: now, readingDate: readingDate, tintRGB: tintRGB,
                                       entranceDelay: Motion.stagger(index: index))
                             }
                         } else {
@@ -136,7 +136,7 @@ public struct AgentDetailView: View {
                                 spacing: Theme.gridGutter
                             ) {
                                 ForEach(Array(group.windows.enumerated()), id: \.element.id) { index, window in
-                                    panel(for: window, account: account, now: now, readingDate: readingDate, tint: tint,
+                                    panel(for: window, account: account, now: now, readingDate: readingDate, tintRGB: tintRGB,
                                           entranceDelay: Motion.stagger(index: index))
                                 }
                             }
@@ -149,7 +149,7 @@ public struct AgentDetailView: View {
 
     /// The panel of one window, drawn with the history the model keeps for it and the user’s display settings.
     private func panel(for window: QuotaWindow, account: AgentAccount, now: Date, readingDate: Date,
-                       tint: Color, entranceDelay: TimeInterval?) -> some View {
+                       tintRGB: HexRGB, entranceDelay: TimeInterval?) -> some View {
         WindowDetailPanel(
             window: window,
             history: model.history(for: account.id, windowID: window.id),
@@ -157,7 +157,7 @@ public struct AgentDetailView: View {
             readingAt: readingDate,
             mode: model.settings.displayMode,
             locale: model.settings.displayLocale,
-            tint: tint,
+            tintRGB: tintRGB,
             entranceDelay: entranceDelay
         )
     }

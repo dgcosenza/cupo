@@ -415,9 +415,18 @@ export class CupoIpc {
     await invoke<void>('quit_app');
   }
 
-  async aiRewireStatus(): Promise<AIRewireStatus> {
+  async getAiRewireStatus(): Promise<AIRewireStatus> {
     if (!this.useTauri) return this.demo.getAIRewireStatus();
-    return invoke<AIRewireStatus>('ai_rewire_status');
+    return invoke<AIRewireStatus>('get_ai_rewire_status');
+  }
+
+  async runAiRewire(): Promise<AIRewireStatus> {
+    if (!this.useTauri) return this.demo.runAIRewireAction({ action: 'rebuild' });
+    return invoke<AIRewireStatus>('run_ai_rewire');
+  }
+
+  async aiRewireStatus(): Promise<AIRewireStatus> {
+    return this.getAiRewireStatus();
   }
 
   async aiRewireAction(req: AIRewireActionRequest): Promise<AIRewireStatus> {
@@ -429,6 +438,7 @@ export class CupoIpc {
     onStateUpdated: (state: AppStatePayload) => void;
     onOmarchyThemeChanged: (theme: OmarchyTheme) => void;
     onNavigate?: (target: { accountId?: string | null; openSettings?: boolean }) => void;
+    onAiRewireUpdated?: (status: AIRewireStatus) => void;
   }): Promise<() => void> {
     if (!this.useTauri) return () => {};
     const unlisteners: UnlistenFn[] = [];
@@ -451,6 +461,16 @@ export class CupoIpc {
         await listen<{ accountId?: string | null; openSettings?: boolean }>('cupo://navigate', (ev) => {
           if (ev.payload && typeof ev.payload === 'object') {
             onNav(ev.payload);
+          }
+        })
+      );
+    }
+    if (handlers.onAiRewireUpdated) {
+      const onRewire = handlers.onAiRewireUpdated;
+      unlisteners.push(
+        await listen<AIRewireStatus>('cupo://ai-rewire-updated', (ev) => {
+          if (ev.payload && typeof ev.payload === 'object') {
+            onRewire(ev.payload);
           }
         })
       );

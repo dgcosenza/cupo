@@ -1,13 +1,22 @@
 import { renderUsageRingSvg } from '../charts';
-import { escapeHtml, filterAccounts, mostConstrainedWindow, projectWindow } from '../format';
+import {
+  clampUnit,
+  escapeHtml,
+  filterAccounts,
+  mostConstrainedWindow,
+  projectWindow,
+  severityColor,
+  severityForUsedFraction,
+} from '../format';
 import { renderAccountIcon, uiIcon } from '../icons';
 import type { UIState } from '../store';
-import type { AgentAccount, UsageSnapshot } from '../types';
+import type { AgentAccount, UsageDisplayMode, UsageSnapshot } from '../types';
 
 function renderSidebarIndicator(
   account: AgentAccount,
   snapshot: UsageSnapshot | undefined,
-  now: Date
+  now: Date,
+  mode: UsageDisplayMode
 ): string {
   if (!account.isEnabled) {
     return `<span class="sidebar-chip sidebar-chip--muted" title="Paused" aria-label="Paused">${uiIcon('pause', 15)}</span>`;
@@ -24,10 +33,21 @@ function renderSidebarIndicator(
   const windows = (snapshot?.windows ?? []).map((w) => projectWindow(w, now));
   const best = mostConstrainedWindow(windows);
   if (!best) return '';
-  return `<span class="sidebar-chip" aria-label="${Math.round(best.usedFraction * 100)}% used">${renderUsageRingSvg({
-    fraction: best.usedFraction,
+  const used = clampUnit(best.usedFraction);
+  const gaugeFraction = mode === 'remaining' ? 1 - used : used;
+  const sev = severityForUsedFraction(used);
+  const label =
+    mode === 'remaining'
+      ? `${Math.round((1 - used) * 100)}% left`
+      : `${Math.round(used * 100)}% used`;
+  const exhaustedRemaining = mode === 'remaining' && sev === 'exhausted';
+  return `<span class="sidebar-chip" aria-label="${label}">${renderUsageRingSvg({
+    fraction: gaugeFraction,
+    usedFraction: used,
     size: 16,
     lineWidth: 3,
+    gaugeColor: severityColor(sev),
+    trackColor: exhaustedRemaining ? severityColor('exhausted') : null,
     useSeverityColor: true,
   })}</span>`;
 }
@@ -79,7 +99,12 @@ export function renderSidebarListHtml(state: UIState): string {
             const selected =
               state.selection.kind === 'agent' && state.selection.id === acc.id;
             const snap = state.snapshots[acc.id];
-            const indicator = renderSidebarIndicator(acc, snap, state.now);
+            const indicator = renderSidebarIndicator(
+              acc,
+              snap,
+              state.now,
+              state.settings.displayMode
+            );
             return `<button
               type="button"
               class="sidebar-row sidebar-agent-row${selected ? ' is-selected' : ''}${acc.isEnabled ? '' : ' is-paused'}"

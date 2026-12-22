@@ -59,10 +59,7 @@ impl TokenLogRegistry {
     }
 
     pub fn builtin() -> Self {
-        Self::new(vec![
-            Box::new(ClaudeCodeTokenLog),
-            Box::new(CodexTokenLog),
-        ])
+        Self::new(vec![Box::new(ClaudeCodeTokenLog), Box::new(CodexTokenLog)])
     }
 
     pub fn reader(&self, kind: ProviderKind) -> Option<&dyn TokenLogReader> {
@@ -287,9 +284,7 @@ fn collect_jsonl_files(root: &Path, modified_since: DateTime<Utc>) -> Vec<PathBu
             };
             if meta.is_dir() {
                 stack.push(path);
-            } else if meta.is_file()
-                && path.extension().and_then(|e| e.to_str()) == Some("jsonl")
-            {
+            } else if meta.is_file() && path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
                 if let Ok(mtime) = meta.modified() {
                     let dt: DateTime<Utc> = mtime.into();
                     if dt >= modified_since {
@@ -333,7 +328,11 @@ impl TokenLedgerDocument {
     }
 
     pub fn sum_tally(lhs: TokenTally, rhs: TokenTally) -> TokenTally {
-        let add = |a: u64, b: u64| a.min(Self::COUNT_CEILING).saturating_add(b.min(Self::COUNT_CEILING)).min(Self::COUNT_CEILING);
+        let add = |a: u64, b: u64| {
+            a.min(Self::COUNT_CEILING)
+                .saturating_add(b.min(Self::COUNT_CEILING))
+                .min(Self::COUNT_CEILING)
+        };
         TokenTally::new(
             add(lhs.input, rhs.input),
             add(lhs.output, rhs.output),
@@ -541,7 +540,12 @@ impl<S: AppStorage> TokenLedger<S> {
         loaded
     }
 
-    fn save_locked(&self, ledger: &mut TokenLedgerDocument, inner: &mut LedgerInner, now: DateTime<Utc>) {
+    fn save_locked(
+        &self,
+        ledger: &mut TokenLedgerDocument,
+        inner: &mut LedgerInner,
+        now: DateTime<Utc>,
+    ) {
         let cutoff = now - Duration::seconds(self.limits.retention_secs);
         let oldest_min = cutoff.timestamp().div_euclid(60);
         ledger.files.retain(|_, f| f.listed_at >= cutoff);
@@ -603,7 +607,8 @@ impl<S: AppStorage> TokenLedger<S> {
                 .or_insert(b.tally);
         }
 
-        let mut recent: VecDeque<TokenLedgerRequest> = file_state.recent_requests.into_iter().collect();
+        let mut recent: VecDeque<TokenLedgerRequest> =
+            file_state.recent_requests.into_iter().collect();
         let mut committed_offset = file_state.offset;
         let mut next_offset = file_state.offset;
         let mut skipping = file_state.skipping_line;

@@ -1,4 +1,5 @@
 import SwiftUI
+import CupoCore
 
 /// Rings at the sizes they are used at, and bars, each in every usage level and in the disabled state.
 struct GalleryRings: View {
@@ -33,6 +34,8 @@ struct GalleryRings: View {
                     ForEach([0.1, 0.5, 0.85, 1.0], id: \.self) { level in
                         SidebarIndicatorView(indicator: .ring(
                             usedFraction: level,
+                            gaugeFraction: 1 - level,
+                            mode: .remaining,
                             spoken: String(localized: "Most constrained window, \(Int(((1 - level) * 100).rounded())) percent left")
                         ))
                     }

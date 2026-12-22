@@ -2,11 +2,13 @@ import {
   clampUnit,
   escapeHtml,
   formatPercent,
+  formatResetAbsolute,
   parseDate,
   severityColor,
   severityForUsedFraction,
   usesTwelveHourClock,
 } from './format';
+import { hexToRgb, mixHex } from './theme';
 import type { ClockFormat, HistoryPoint, QuotaWindow } from './types';
 
 export interface RingGeometry {
@@ -25,14 +27,17 @@ export function computeRingGeometry(
   fraction: number,
   hasReading = true
 ): RingGeometry {
+  const safeSize = Number.isFinite(size) && size > 0 ? size : 16;
+  const safeLineWidth =
+    Number.isFinite(lineWidth) && lineWidth > 0 ? Math.min(lineWidth, safeSize / 2) : 2;
   const arcFraction = hasReading ? clampUnit(fraction) : 0;
-  const center = size / 2;
-  const radius = Math.max(1, (size - lineWidth) / 2);
+  const center = safeSize / 2;
+  const radius = Math.max(1, (safeSize - safeLineWidth) / 2);
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - arcFraction);
   return {
-    size,
-    lineWidth,
+    size: safeSize,
+    lineWidth: safeLineWidth,
     center,
     radius,
     circumference,
@@ -43,6 +48,7 @@ export function computeRingGeometry(
 
 export function renderUsageRingSvg(opts: {
   fraction: number;
+  usedFraction?: number;
   size: number;
   lineWidth: number;
   isDisabled?: boolean;
@@ -53,6 +59,7 @@ export function renderUsageRingSvg(opts: {
 }): string {
   const {
     fraction,
+    usedFraction,
     size,
     lineWidth,
     isDisabled = false,
@@ -64,18 +71,19 @@ export function renderUsageRingSvg(opts: {
 
   const geom = computeRingGeometry(size, lineWidth, fraction, !isUnknown);
   const track = trackColor ?? 'var(--ring-track)';
+  const severitySource = usedFraction != null ? usedFraction : fraction;
   const stroke =
     gaugeColor ??
     (isDisabled
       ? 'var(--text-secondary)'
       : useSeverityColor && !isUnknown
-        ? severityColor(severityForUsedFraction(fraction))
+        ? severityColor(severityForUsedFraction(severitySource))
         : 'var(--text-secondary)');
 
   const opacityAttr = isDisabled ? ' style="opacity:0.4"' : '';
   const showArc = geom.arcFraction > 0.001;
 
-  return `<svg class="usage-ring-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"${opacityAttr} aria-hidden="true">
+  return `<svg class="usage-ring-svg" width="${geom.size}" height="${geom.size}" viewBox="0 0 ${geom.size} ${geom.size}"${opacityAttr} aria-hidden="true">
     <circle
       class="usage-ring-track"
       cx="${geom.center}"
@@ -83,7 +91,7 @@ export function renderUsageRingSvg(opts: {
       r="${geom.radius.toFixed(2)}"
       fill="none"
       stroke="${track}"
-      stroke-width="${lineWidth}"
+      stroke-width="${geom.lineWidth}"
     />
     ${
       showArc
@@ -94,7 +102,7 @@ export function renderUsageRingSvg(opts: {
       r="${geom.radius.toFixed(2)}"
       fill="none"
       stroke="${stroke}"
-      stroke-width="${lineWidth}"
+      stroke-width="${geom.lineWidth}"
       stroke-linecap="round"
       stroke-dasharray="${geom.circumference.toFixed(2)}"
       stroke-dashoffset="${geom.dashOffset.toFixed(2)}"
@@ -121,12 +129,13 @@ export function renderUsageBarHtml(opts: {
     gaugeColor = null,
     trackColor = null,
   } = opts;
+  const safeHeight = Number.isFinite(height) && height > 0 ? height : 6;
   const pct = isUnknown ? 0 : Math.round(clampUnit(fraction) * 1000) / 10;
   const trackStyle = trackColor ? `background:${trackColor};` : '';
   const fillColor = gaugeColor ?? 'var(--sev-normal)';
   const opacity = isDisabled ? 'opacity:0.4;' : '';
 
-  return `<div class="usage-bar" style="height:${height}px;${trackStyle}${opacity}" aria-hidden="true">
+  return `<div class="usage-bar" style="height:${safeHeight}px;${trackStyle}${opacity}" aria-hidden="true">
     ${pct > 0 ? `<div class="usage-bar-fill" style="width:${pct}%;background:${fillColor};"></div>` : ''}
   </div>`;
 }
@@ -176,31 +185,25 @@ export function buildHistoryChartSeries(
   const readingMs = Math.min(readingAt ? readingAt.getTime() : nowMs, nowMs);
   const toleranceMs = 120_000;
 
-  const readings: ChartPoint[] = [];
+  const readingsByTs = new Map<number, ChartPoint>();
   for (const pt of history) {
     if (pt.windowId !== window.id) continue;
+    if (!Number.isFinite(pt.usedFraction)) continue;
     const ts = parseDate(pt.timestamp)?.getTime();
     const pr = parseDate(pt.resetsAt)?.getTime();
     if (ts == null || pr == null) continue;
-    if (ts > nowMs) continue;
+    if (ts > readingMs) continue;
     if (Math.abs(pr - resetsAt.getTime()) > toleranceMs) continue;
     if (periodStartMs != null && ts < periodStartMs) continue;
-    readings.push({ dateMs: ts, usedFraction: clampUnit(pt.usedFraction) });
+    readingsByTs.set(ts, { dateMs: ts, usedFraction: clampUnit(pt.usedFraction) });
   }
-
-  readings.sort((a, b) => a.dateMs - b.dateMs);
 
   const inPeriod = periodStartMs == null || readingMs >= periodStartMs;
-  const last = readings[readings.length - 1];
-  const isRepeat =
-    last != null &&
-    last.dateMs === readingMs &&
-    Math.abs(last.usedFraction - clampUnit(window.usedFraction)) < 1e-6;
-
-  if (inPeriod && !isRepeat) {
-    readings.push({ dateMs: readingMs, usedFraction: clampUnit(window.usedFraction) });
-    readings.sort((a, b) => a.dateMs - b.dateMs);
+  if (inPeriod) {
+    readingsByTs.set(readingMs, { dateMs: readingMs, usedFraction: clampUnit(window.usedFraction) });
   }
+
+  const readings = Array.from(readingsByTs.values()).sort((a, b) => a.dateMs - b.dateMs);
 
   if (readings.length < 2) return null;
 
@@ -297,20 +300,36 @@ export function buildChartTicks(
   return [];
 }
 
-/** Monotone cubic interpolation SVG path builder (Fritsch–Carlson) */
-export function buildMonotonePath(coords: Array<{ x: number; y: number }>): string {
-  if (coords.length === 0) return '';
-  if (coords.length === 1) return `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+/** Ensure dark brand tints remain legible on dark / Omarchy card backgrounds. */
+export function resolveChartStrokeColor(tintHex: string): string {
+  const rgb = hexToRgb(tintHex);
+  if (!rgb) return '#0A84FF';
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const lum = 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b);
+  if (lum < 0.05) {
+    return mixHex(tintHex, '#FFFFFF', 0.42);
+  }
+  return tintHex;
+}
 
-  // Downsample gently if > 60 points for ultra-crisp lightweight SVG
-  let pts = coords;
-  if (coords.length > 64) {
-    const step = (coords.length - 1) / 60;
+/** Monotone cubic interpolation SVG path builder (Fritsch–Carlson with strict overshoot clamping) */
+export function buildMonotonePath(coords: Array<{ x: number; y: number }>): string {
+  const clean = coords.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (clean.length === 0) return '';
+  if (clean.length === 1) return `M ${clean[0].x.toFixed(2)} ${clean[0].y.toFixed(2)}`;
+
+  // Downsample gently if > 64 points for ultra-crisp lightweight SVG
+  let pts = clean;
+  if (clean.length > 64) {
+    const step = (clean.length - 1) / 60;
     pts = [];
     for (let i = 0; i < 60; i++) {
-      pts.push(coords[Math.round(i * step)]);
+      pts.push(clean[Math.round(i * step)]);
     }
-    pts.push(coords[coords.length - 1]);
+    pts.push(clean[clean.length - 1]);
   }
 
   const n = pts.length;
@@ -320,7 +339,7 @@ export function buildMonotonePath(coords: Array<{ x: number; y: number }>): stri
   for (let i = 0; i < n - 1; i++) {
     dx[i] = pts[i + 1].x - pts[i].x;
     dy[i] = pts[i + 1].y - pts[i].y;
-    slope[i] = dx[i] !== 0 ? dy[i] / dx[i] : 0;
+    slope[i] = Math.abs(dx[i]) > 1e-9 ? dy[i] / dx[i] : 0;
   }
 
   const tangent: number[] = new Array(n).fill(0);
@@ -334,16 +353,44 @@ export function buildMonotonePath(coords: Array<{ x: number; y: number }>): stri
     }
   }
 
+  // Fritsch–Carlson monotonicity circle clamp (alpha^2 + beta^2 <= 9)
+  for (let i = 0; i < n - 1; i++) {
+    const s = slope[i];
+    if (Math.abs(s) < 1e-9) {
+      tangent[i] = 0;
+      tangent[i + 1] = 0;
+      continue;
+    }
+    const alpha = tangent[i] / s;
+    const beta = tangent[i + 1] / s;
+    const h = Math.hypot(alpha, beta);
+    if (h > 3) {
+      const tau = 3 / h;
+      tangent[i] = tau * alpha * s;
+      tangent[i + 1] = tau * beta * s;
+    }
+  }
+
   let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
   for (let i = 0; i < n - 1; i++) {
     const seg = dx[i] / 3;
+    const minY = Math.min(pts[i].y, pts[i + 1].y);
+    const maxY = Math.max(pts[i].y, pts[i + 1].y);
     const cp1x = pts[i].x + seg;
-    const cp1y = pts[i].y + tangent[i] * seg;
+    const cp1y = Math.min(maxY, Math.max(minY, pts[i].y + tangent[i] * seg));
     const cp2x = pts[i + 1].x - seg;
-    const cp2y = pts[i + 1].y - tangent[i + 1] * seg;
+    const cp2y = Math.min(maxY, Math.max(minY, pts[i + 1].y - tangent[i + 1] * seg));
     d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${pts[i + 1].x.toFixed(2)} ${pts[i + 1].y.toFixed(2)}`;
   }
   return d;
+}
+
+export interface ChartHoverSample {
+  xPct: number;
+  yPct: number;
+  used: string;
+  left: string;
+  time: string;
 }
 
 let chartGradUid = 0;
@@ -363,16 +410,17 @@ export function renderHistoryChartHtml(opts: {
   }
 
   const width = 360;
-  const height = 152;
-  const padLeft = 36;
-  const padRight = 14;
-  const padTop = 10;
-  const padBottom = 22;
-  const plotW = width - padLeft - padRight;
+  const height = 120;
+  const padTop = 6;
+  const padBottom = 6;
   const plotH = height - padTop - padBottom;
   const spanMs = series.endMs - series.startMs;
+  if (!Number.isFinite(spanMs) || spanMs <= 0) {
+    return `<div class="history-chart-empty">History builds up as Cupo keeps refreshing.</div>`;
+  }
 
-  const mapX = (ms: number) => padLeft + clampUnit((ms - series.startMs) / spanMs) * plotW;
+  const strokeColor = resolveChartStrokeColor(tintHex);
+  const mapX = (ms: number) => clampUnit((ms - series.startMs) / spanMs) * width;
   const mapY = (frac: number) => padTop + (1 - clampUnit(frac)) * plotH;
 
   const coords = series.points.map((p) => ({ x: mapX(p.dateMs), y: mapY(p.usedFraction) }));
@@ -394,45 +442,88 @@ export function renderHistoryChartHtml(opts: {
     ? `Usage history: Used ${usedNowText} now; even pace would be ${paceNowPct}`
     : `Usage history: Used ${usedNowText} now`;
 
-  const yTicks = [0, 0.5, 1];
+  const yTicks = [1, 0.5, 0];
+
+  // Downsample hover metadata to at most 48 points for snappy cursor tracking
+  const hoverRaw = series.points;
+  const hoverSamples: ChartHoverSample[] = [];
+  const hoverCount = Math.min(hoverRaw.length, 48);
+  for (let i = 0; i < hoverCount; i++) {
+    const idx =
+      hoverCount === hoverRaw.length
+        ? i
+        : i === hoverCount - 1
+          ? hoverRaw.length - 1
+          : Math.round((i * (hoverRaw.length - 1)) / (hoverCount - 1));
+    const pt = hoverRaw[idx];
+    const xPct = Math.round(clampUnit((pt.dateMs - series.startMs) / spanMs) * 1000) / 10;
+    const yPct = Math.round((mapY(pt.usedFraction) / height) * 1000) / 10;
+    hoverSamples.push({
+      xPct,
+      yPct,
+      used: formatPercent(pt.usedFraction),
+      left: formatPercent(1 - pt.usedFraction),
+      time: formatResetAbsolute(new Date(pt.dateMs), now, clockFormat),
+    });
+  }
+  const encodedHover = escapeHtml(JSON.stringify(hoverSamples));
 
   return `<div class="history-chart-wrap" role="img" aria-label="${escapeHtml(ariaSummary)}">
-    <svg class="history-chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${tintHex}" stop-opacity="0.38" />
-          <stop offset="100%" stop-color="${tintHex}" stop-opacity="0.02" />
-        </linearGradient>
-      </defs>
-      ${yTicks
-        .map((v) => {
-          const y = mapY(v).toFixed(2);
-          return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="chart-grid-line" />
-          <text x="${padLeft - 6}" y="${(mapY(v) + 3.5).toFixed(2)}" text-anchor="end" class="chart-axis-label">${formatPercent(v)}</text>`;
-        })
-        .join('')}
-      ${ticks
-        .map((t) => {
-          const x = mapX(t.ms).toFixed(2);
-          return `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${baseY.toFixed(2)}" class="chart-grid-line" />
-          <text x="${x}" y="${height - 5}" text-anchor="middle" class="chart-axis-label">${escapeHtml(t.label)}</text>`;
-        })
-        .join('')}
-      ${
-        series.pace
-          ? `<line
-        x1="${mapX(series.pace[0].dateMs).toFixed(2)}"
-        y1="${mapY(0).toFixed(2)}"
-        x2="${mapX(series.pace[1].dateMs).toFixed(2)}"
-        y2="${mapY(1).toFixed(2)}"
-        class="chart-pace-line"
-      />`
-          : ''
-      }
-      <line x1="${nowX.toFixed(2)}" y1="${padTop}" x2="${nowX.toFixed(2)}" y2="${baseY.toFixed(2)}" class="chart-now-rule" />
-      ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ''}
-      ${linePath ? `<path d="${linePath}" fill="none" stroke="${tintHex}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />` : ''}
-    </svg>
+    <div class="history-chart-layout">
+      <div class="history-chart-y-axis tabular-nums" aria-hidden="true">
+        ${yTicks.map((v) => `<span class="chart-y-label">${formatPercent(v)}</span>`).join('')}
+      </div>
+      <div class="history-chart-plot" data-chart-samples="${encodedHover}">
+        <svg class="history-chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.36" />
+              <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${yTicks
+            .map((v) => {
+              const y = mapY(v).toFixed(2);
+              return `<line x1="0" y1="${y}" x2="${width}" y2="${y}" class="chart-grid-line" vector-effect="non-scaling-stroke" />`;
+            })
+            .join('')}
+          ${ticks
+            .map((t) => {
+              const x = mapX(t.ms).toFixed(2);
+              return `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${baseY.toFixed(2)}" class="chart-grid-line" vector-effect="non-scaling-stroke" />`;
+            })
+            .join('')}
+          ${
+            series.pace
+              ? `<line
+            x1="${mapX(series.pace[0].dateMs).toFixed(2)}"
+            y1="${mapY(0).toFixed(2)}"
+            x2="${mapX(series.pace[1].dateMs).toFixed(2)}"
+            y2="${mapY(1).toFixed(2)}"
+            class="chart-pace-line"
+            vector-effect="non-scaling-stroke"
+          />`
+              : ''
+          }
+          <line x1="${nowX.toFixed(2)}" y1="${padTop}" x2="${nowX.toFixed(2)}" y2="${baseY.toFixed(2)}" class="chart-now-rule" vector-effect="non-scaling-stroke" />
+          ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ''}
+          ${linePath ? `<path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />` : ''}
+        </svg>
+        <div class="chart-hover-crosshair hidden" aria-hidden="true"></div>
+        <div class="chart-hover-dot hidden" style="background:${strokeColor};" aria-hidden="true"></div>
+        <div class="history-chart-tooltip hidden tabular-nums" role="tooltip"></div>
+      </div>
+      <div class="history-chart-x-axis tabular-nums" aria-hidden="true">
+        ${ticks
+          .map((t) => {
+            const pct = clampUnit((t.ms - series.startMs) / spanMs) * 100;
+            const alignClass =
+              pct < 7 ? ' is-start' : pct > 93 ? ' is-end' : '';
+            return `<span class="chart-x-label${alignClass}" style="left:${pct.toFixed(2)}%">${escapeHtml(t.label)}</span>`;
+          })
+          .join('')}
+      </div>
+    </div>
     ${
       series.pace
         ? `<div class="chart-pace-legend">

@@ -37,16 +37,16 @@ struct WindowPresentation: Equatable {
     /// The display mode the headline was written in.
     let mode: UsageDisplayMode
 
-    /// The colour of the headline numeral. The remaining display mode shows a share left, which is green while any
-    /// share remains and the exhausted red at 0%; the used display mode, a dash and a disabled window keep the primary
-    /// colour.
+    /// The colour of the headline numeral. The remaining display mode colours the numeral by the window’s severity
+    /// (green, yellow, orange, red), matching the gauge; the used display mode, a dash and a disabled window keep the
+    /// primary colour.
     var headlineColor: Color {
         guard mode == .remaining, hasReading, !isDisabled else { return .primary }
-        return usedFraction < 1 ? .green : SeverityStyle.color(for: .exhausted)
+        return SeverityStyle.color(for: Severity(usedFraction: usedFraction))
     }
 
-    /// The colour of the gauge arc or bar: green while the remaining display mode shows a share left, red at 0% left,
-    /// the severity colour in the used display mode, and secondary when disabled or without a reading.
+    /// The colour of the gauge arc or bar: the window’s severity colour in both display modes, and secondary when
+    /// disabled or without a reading.
     let gaugeColor: Color
 
     /// The colour of the gauge track, or `nil` for the neutral track. At 0% left the remaining display mode paints the
@@ -96,8 +96,7 @@ struct WindowPresentation: Equatable {
         )
         self.mode = mode
         self.gaugeColor = shown.hasCurrentReading && !shown.isDisabled
-            ? (mode == .remaining ? (shown.usedFraction < 1 ? .green : .red)
-                : SeverityStyle.color(for: Severity(usedFraction: shown.usedFraction)))
+            ? SeverityStyle.color(for: Severity(usedFraction: shown.usedFraction))
             : .secondary
         self.gaugeTrackColor = mode == .remaining && reading && !shown.isDisabled && shown.usedFraction >= 1
             ? .red

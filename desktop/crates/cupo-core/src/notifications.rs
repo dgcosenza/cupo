@@ -59,7 +59,9 @@ impl NotificationPlanner {
         ledger: &NotificationLedger,
         now: DateTime<Utc>,
     ) -> Vec<UsageNotificationEvent> {
-        Self::planned(account, previous, current, settings, ledger, now, None, false)
+        Self::planned(
+            account, previous, current, settings, ledger, now, None, false,
+        )
     }
 
     /// Evaluates notifications including pace warnings from `history`.
@@ -148,7 +150,8 @@ impl NotificationPlanner {
             }
             if is_comparable {
                 if let Some(hist) = history {
-                    if let Some(ev) = Self::pace_event(account, window, current, hist, settings, now)
+                    if let Some(ev) =
+                        Self::pace_event(account, window, current, hist, settings, now)
                     {
                         candidates.push(ev);
                     }
@@ -173,12 +176,16 @@ impl NotificationPlanner {
         let crossed = thresholds
             .iter()
             .copied()
-            .filter(|&pct| window.used_fraction + Self::COMPARISON_TOLERANCE >= f64::from(pct) / 100.0)
+            .filter(|&pct| {
+                window.used_fraction + Self::COMPARISON_TOLERANCE >= f64::from(pct) / 100.0
+            })
             .max()?;
 
         let threshold_frac = f64::from(crossed) / 100.0;
-        let was_below = before.is_none_or(|b| b.used_fraction + Self::COMPARISON_TOLERANCE < threshold_frac);
-        let started_new_period = before.is_none_or(|b| !Self::same_period(b.resets_at, window.resets_at));
+        let was_below =
+            before.is_none_or(|b| b.used_fraction + Self::COMPARISON_TOLERANCE < threshold_frac);
+        let started_new_period =
+            before.is_none_or(|b| !Self::same_period(b.resets_at, window.resets_at));
 
         if !was_below && !started_new_period {
             return None;
@@ -186,7 +193,10 @@ impl NotificationPlanner {
 
         let id = format!(
             "threshold|{}|{}|{}|{}",
-            account.id.hyphenated().encode_upper(&mut Uuid::encode_buffer()),
+            account
+                .id
+                .hyphenated()
+                .encode_upper(&mut Uuid::encode_buffer()),
             window.id,
             crossed,
             Self::period_key(window.resets_at)
@@ -225,7 +235,10 @@ impl NotificationPlanner {
         }
         let id = format!(
             "reset|{}|{}|{}",
-            account.id.hyphenated().encode_upper(&mut Uuid::encode_buffer()),
+            account
+                .id
+                .hyphenated()
+                .encode_upper(&mut Uuid::encode_buffer()),
             window.id,
             Self::period_key(before.resets_at)
         );
@@ -268,14 +281,18 @@ impl NotificationPlanner {
         }
         let runs_out_at = forecast.runs_out_at?;
         let min_lead = now + chrono::Duration::seconds(Self::PACE_MINIMUM_LEAD_SECS);
-        let max_before_reset = resets_at - chrono::Duration::seconds(Self::PACE_MINIMUM_MARGIN_SECS);
+        let max_before_reset =
+            resets_at - chrono::Duration::seconds(Self::PACE_MINIMUM_MARGIN_SECS);
         if runs_out_at < min_lead || runs_out_at > max_before_reset {
             return None;
         }
 
         let id = format!(
             "pace|{}|{}|{}",
-            account.id.hyphenated().encode_upper(&mut Uuid::encode_buffer()),
+            account
+                .id
+                .hyphenated()
+                .encode_upper(&mut Uuid::encode_buffer()),
             window.id,
             Self::period_key(Some(resets_at))
         );
@@ -296,7 +313,8 @@ impl NotificationPlanner {
         match (lhs, rhs) {
             (None, None) => true,
             (Some(l), Some(r)) => {
-                ((l - r).num_milliseconds() as f64 / 1000.0).abs() <= Self::SAME_PERIOD_TOLERANCE_SECS
+                ((l - r).num_milliseconds() as f64 / 1000.0).abs()
+                    <= Self::SAME_PERIOD_TOLERANCE_SECS
             }
             _ => false,
         }
@@ -317,7 +335,12 @@ mod tests {
     use crate::models::{ProviderKind, SnapshotStatus, WindowKind};
     use chrono::TimeZone;
 
-    fn make_snap(account_id: Uuid, used: f64, resets_at: DateTime<Utc>, source: SnapshotSource) -> UsageSnapshot {
+    fn make_snap(
+        account_id: Uuid,
+        used: f64,
+        resets_at: DateTime<Utc>,
+        source: SnapshotSource,
+    ) -> UsageSnapshot {
         let mut w = QuotaWindow::new("five_hour", WindowKind::FiveHour, "5-hour window", used);
         w.resets_at = Some(resets_at);
         w.duration = Some(18_000.0);
@@ -346,27 +369,62 @@ mod tests {
 
         // First reading suppressed.
         let s_high = make_snap(account.id, 0.85, reset1, SnapshotSource::LiveApi);
-        assert!(NotificationEvaluator::events(&account, None, &s_high, &settings, &ledger, now).is_empty());
+        assert!(
+            NotificationEvaluator::events(&account, None, &s_high, &settings, &ledger, now)
+                .is_empty()
+        );
 
         // Demo mode suppressed.
         let s_prev = make_snap(account.id, 0.50, reset1, SnapshotSource::Demo);
         let s_demo = make_snap(account.id, 0.90, reset1, SnapshotSource::Demo);
-        assert!(NotificationEvaluator::events(&account, Some(&s_prev), &s_demo, &settings, &ledger, now).is_empty());
+        assert!(NotificationEvaluator::events(
+            &account,
+            Some(&s_prev),
+            &s_demo,
+            &settings,
+            &ledger,
+            now
+        )
+        .is_empty());
 
         // Crossing 80% fires once.
         let s_prev_live = make_snap(account.id, 0.55, reset1, SnapshotSource::LiveApi);
-        let evs = NotificationEvaluator::events(&account, Some(&s_prev_live), &s_high, &settings, &ledger, now);
+        let evs = NotificationEvaluator::events(
+            &account,
+            Some(&s_prev_live),
+            &s_high,
+            &settings,
+            &ledger,
+            now,
+        );
         assert_eq!(evs.len(), 1);
-        assert_eq!(evs[0].kind, NotificationKind::ThresholdCrossed { percent_used: 80 });
+        assert_eq!(
+            evs[0].kind,
+            NotificationKind::ThresholdCrossed { percent_used: 80 }
+        );
 
         // Recording prevents duplicates in same period.
         let ledger = NotificationEvaluator::recording(&evs, &ledger, now);
-        let evs_again = NotificationEvaluator::events(&account, Some(&s_prev_live), &s_high, &settings, &ledger, now);
+        let evs_again = NotificationEvaluator::events(
+            &account,
+            Some(&s_prev_live),
+            &s_high,
+            &settings,
+            &ledger,
+            now,
+        );
         assert!(evs_again.is_empty());
 
         // Reset notification fires when previously >= 50% and reset moved to a new period with lower usage.
         let s_reset = make_snap(account.id, 0.05, reset2, SnapshotSource::LiveApi);
-        let evs_reset = NotificationEvaluator::events(&account, Some(&s_high), &s_reset, &settings, &ledger, now);
+        let evs_reset = NotificationEvaluator::events(
+            &account,
+            Some(&s_high),
+            &s_reset,
+            &settings,
+            &ledger,
+            now,
+        );
         assert_eq!(evs_reset.len(), 1);
         assert_eq!(evs_reset[0].kind, NotificationKind::WindowReset);
 

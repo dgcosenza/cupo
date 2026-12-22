@@ -20,6 +20,8 @@ public final class AIRewireAction {
     }
 
     private(set) var state: State = .idle
+    /// Session count read from `~/AI-Brain/BRAIN.md` after a completed sync, when present.
+    private(set) var lastSessionCount: Int?
 
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var output: Pipe?
@@ -240,9 +242,23 @@ public final class AIRewireAction {
         } else if alreadyStored && exitCode != 0 {
             state = .skillAlreadyStored
         } else if exitCode == 0 {
-            state = .completed(Date())
+            let finishedAt = Date()
+            state = .completed(finishedAt)
+            refreshSessionCount()
         } else {
             state = .failed(Date(), exitCode)
+        }
+    }
+
+    /// Reads the integer session count from `~/AI-Brain/BRAIN.md` off the main actor after a run completes.
+    private func refreshSessionCount() {
+        let brainURL = AIRewireFiles.brain(home: home).appendingPathComponent("BRAIN.md")
+        Task.detached(priority: .utility) { [weak self] in
+            let text = (try? Data(contentsOf: brainURL)).flatMap { String(data: $0, encoding: .utf8) }
+            let count = text.flatMap(AIRewireFiles.sessionCount(inBrainMarkdown:))
+            await MainActor.run { [weak self] in
+                self?.lastSessionCount = count
+            }
         }
     }
 

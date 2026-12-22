@@ -150,6 +150,9 @@ export class CupoStore {
     );
     this.emit();
 
+    // Preload AI-Rewire status so toolbar & popover button immediately reflect live status
+    void this.loadAIRewire();
+
     await ipc.listenEvents({
       onStateUpdated: (next) => {
         this.applyPayload(next);
@@ -169,6 +172,10 @@ export class CupoStore {
         if (target.openSettings) {
           this.openModal({ kind: 'settings', tab: 'general' });
         }
+      },
+      onAiRewireUpdated: (status) => {
+        this.state.aiRewire = status;
+        this.emit();
       },
     });
   }
@@ -407,10 +414,60 @@ export class CupoStore {
 
   async loadAIRewire() {
     try {
-      this.state.aiRewire = await ipc.aiRewireStatus();
+      this.state.aiRewire = await ipc.getAiRewireStatus();
       this.emit();
     } catch {
       this.state.aiRewire = null;
+    }
+  }
+
+  async runAiRewireQuick() {
+    if (this.state.aiRewire?.running) return;
+    if (this.state.aiRewire && !this.state.aiRewire.available) {
+      await this.loadAIRewire();
+      if (!this.state.aiRewire?.available) {
+        this.showToast(
+          this.state.aiRewire?.statusText || 'AI-Rewire is not installed',
+          'warning'
+        );
+        return;
+      }
+    }
+    this.state.aiRewire = this.state.aiRewire
+      ? { ...this.state.aiRewire, running: true }
+      : {
+          available: true,
+          running: true,
+          sessionCount: 0,
+          memoryFileCount: 0,
+          profile: '',
+          profileBytes: 0,
+          profileCapBytes: 1375,
+          operatingMemory: '',
+          operatingMemoryBytes: 0,
+          operatingMemoryCapBytes: 2200,
+          skills: [],
+          statusText: 'Rebuilding shared brain…',
+        };
+    this.emit();
+    try {
+      const next = await ipc.runAiRewire();
+      this.state.aiRewire = next;
+      if (!next.available) {
+        this.showToast(next.statusText || 'AI-Rewire is not installed', 'warning');
+      } else {
+        const summary =
+          next.statusText ||
+          (next.sessionCount > 0
+            ? `AI-Rewire synced · ${next.sessionCount.toLocaleString()} sessions`
+            : 'AI-Rewire shared brain synced');
+        this.showToast(summary, 'success');
+      }
+    } catch (err) {
+      this.showToast(`AI-Rewire error: ${String(err)}`, 'warning');
+    } finally {
+      if (this.state.aiRewire) this.state.aiRewire.running = false;
+      this.emit();
     }
   }
 

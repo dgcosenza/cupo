@@ -113,6 +113,46 @@ import Testing
         #expect(before.isEmpty)
         #expect(after.map(\.usedFraction) == [0.4])
     }
+
+    @Test func anUnchangedCachedReadingAtItsOwnTimestampIsNotRepeated() {
+        let cachedAt = now.addingTimeInterval(-3_600)
+        let first = HistoryRecorder.pointsToRecord(
+            previous: [],
+            windows: [EngineFixtures.window(used: 0.503, resetsAt: reset)],
+            now: cachedAt
+        )
+        #expect(first.count == 1)
+        #expect(first[0].timestamp == cachedAt)
+
+        // Subsequent polls while the cache timestamp has not advanced must record nothing.
+        let repeatSameTime = HistoryRecorder.pointsToRecord(
+            previous: first,
+            windows: [EngineFixtures.window(used: 0.503, resetsAt: reset)],
+            now: cachedAt
+        )
+        #expect(repeatSameTime.isEmpty)
+
+        // An older cache timestamp after a newer point must also be skipped.
+        let older = HistoryRecorder.pointsToRecord(
+            previous: first,
+            windows: [EngineFixtures.window(used: 0.9, resetsAt: reset)],
+            now: cachedAt.addingTimeInterval(-600)
+        )
+        #expect(older.isEmpty)
+    }
+
+    @Test @MainActor func cachedReadingHistoryTimestampUsesDataAsOfClampedToFetchTime() {
+        let fetchedAt = now
+        let pastCache = now.addingTimeInterval(-1_800)
+        let cachedReading = ProviderReading(windows: [], source: .localCache, dataAsOf: pastCache)
+        #expect(AppModel.historyTimestamp(for: cachedReading, fetchedAt: fetchedAt) == pastCache)
+
+        let futureCache = ProviderReading(windows: [], source: .localCache, dataAsOf: now.addingTimeInterval(600))
+        #expect(AppModel.historyTimestamp(for: futureCache, fetchedAt: fetchedAt) == fetchedAt)
+
+        let liveReading = ProviderReading(windows: [], source: .liveAPI, dataAsOf: nil)
+        #expect(AppModel.historyTimestamp(for: liveReading, fetchedAt: fetchedAt) == fetchedAt)
+    }
 }
 
 @Suite struct EngineNotificationPlannerTests {

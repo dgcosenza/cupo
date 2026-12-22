@@ -180,7 +180,8 @@ mod tests {
         };
         let mut snaps = BTreeMap::new();
         snaps.insert(account.id, snap);
-        let report = DiagnosticsFormatter::format_report("1.0.0", &[account], &snaps, &[], Utc::now());
+        let report =
+            DiagnosticsFormatter::format_report("1.0.0", &[account], &snaps, &[], Utc::now());
         assert!(!report.contains("alice@example.com"));
         assert!(!report.contains("My private note"));
         assert!(!report.contains("Personal Secret Name"));

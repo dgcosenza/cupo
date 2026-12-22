@@ -219,7 +219,10 @@ impl UsageProvider for GitHubCopilotProvider {
         headers.insert("Accept".to_string(), "application/json".to_string());
         headers.insert("User-Agent".to_string(), env.user_agent.clone());
 
-        let resp = env.http.send(HttpRequest::get(Self::ENDPOINT, headers)).await?;
+        let resp = env
+            .http
+            .send(HttpRequest::get(Self::ENDPOINT, headers))
+            .await?;
         match resp.status {
             200 => Self::map_body(&resp.body),
             401 => Err(ProviderError::NeedsAuthentication(

@@ -89,7 +89,13 @@ pub fn build_waybar_output(
         // Format agent section in tooltip.
         let plan_suffix = snap
             .and_then(|s| s.plan_name.as_deref())
-            .map(|p| format!(" <span color='{}'>({})</span>", theme.muted_hex, escape_pango(p)))
+            .map(|p| {
+                format!(
+                    " <span color='{}'>({})</span>",
+                    theme.muted_hex,
+                    escape_pango(p)
+                )
+            })
             .unwrap_or_default();
         let status_badge = match snap.and_then(|s| s.status.message()) {
             Some(_) => format!(" <span color='{}'>[!]</span>", theme.critical_hex),
@@ -232,7 +238,10 @@ fn matches_agent_filter(account: &AgentAccount, filter: &str) -> bool {
     if account.provider.raw_value().eq_ignore_ascii_case(f) {
         return true;
     }
-    account.name.to_ascii_lowercase().contains(&f.to_ascii_lowercase())
+    account
+        .name
+        .to_ascii_lowercase()
+        .contains(&f.to_ascii_lowercase())
 }
 
 fn severity_hex(sev: Severity, theme: &OmarchyTheme) -> &str {

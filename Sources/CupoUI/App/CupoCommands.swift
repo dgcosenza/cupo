@@ -46,6 +46,7 @@ public extension FocusedValues {
 public struct CupoCommands: Commands {
     private let model: AppModel
     private let router: AppRouter
+    private let aiRewire: AIRewireAction?
     @FocusedValue(\.agentFocus) private var focus: AgentFocus?
     @FocusedValue(\.sheetPresented) private var sheetPresented: Bool?
     /// Opens the main window when a command changes something that is shown there. The app keeps running after its last
@@ -65,9 +66,11 @@ public struct CupoCommands: Commands {
     /// - Parameters:
     ///   - model: the app’s model, which the commands act on.
     ///   - router: the main window’s navigation, which the commands move.
-    public init(model: AppModel, router: AppRouter) {
+    ///   - aiRewire: optional AI-Rewire controller for the Run AI-Rewire command.
+    public init(model: AppModel, router: AppRouter, aiRewire: AIRewireAction? = nil) {
         self.model = model
         self.router = router
+        self.aiRewire = aiRewire
     }
 
     public var body: some Commands {
@@ -134,6 +137,13 @@ public struct CupoCommands: Commands {
             }
             .keyboardShortcut("r", modifiers: [.command, .shift])
             .disabled(!isEnabled(.refreshSelected))
+
+            if let aiRewire {
+                Button(aiRewire.isRunning ? "AI-Rewire is Running…" : "Run AI-Rewire") {
+                    aiRewire.start()
+                }
+                .disabled(model.isDemo || aiRewire.isRunning || !aiRewire.isAvailable)
+            }
 
             Divider()
 

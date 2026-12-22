@@ -74,20 +74,12 @@ enum DemoCatalog {
         }
     }
 
-    /// The Gemini app’s windows. The 5-hour window has been entered; the weekly window has not, yet.
-    private static let geminiManualSpecs: [ManualSpec] = [
-        ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000121"), title: StandardWindow.fiveHour.title,
-                   kind: .fiveHour, period: StandardWindow.fiveHour.duration, resetsIn: 9_000, usedFraction: 0.23),
-        ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000122"), title: StandardWindow.weekly.title,
-                   kind: .weekly, period: StandardWindow.weekly.duration, resetsIn: 388_800, usedFraction: nil),
-    ]
-
-    /// The custom agent’s windows. The usage is entered, so every window has a share used.
+    /// The custom agent’s windows. The 5-hour window has been entered; the weekly window has not, yet.
     private static let manualWindowSpecs: [ManualSpec] = [
         ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000101"), title: StandardWindow.fiveHour.title,
                    kind: .fiveHour, period: StandardWindow.fiveHour.duration, resetsIn: 10_800, usedFraction: 0.35),
         ManualSpec(id: uuid("CA5E0000-0000-4000-8000-000000000102"), title: StandardWindow.weekly.title,
-                   kind: .weekly, period: StandardWindow.weekly.duration, resetsIn: 432_000, usedFraction: 0.20),
+                   kind: .weekly, period: StandardWindow.weekly.duration, resetsIn: 432_000, usedFraction: nil),
     ]
 
     /// The demo accounts in catalogue order. Each built-in agent is followed by the extra demo accounts of its provider,
@@ -230,11 +222,15 @@ enum DemoCatalog {
         ]
     )
 
-    /// The Gemini app, which is entered by hand: one window has been entered and the other has not.
+    /// The Gemini app’s chat limits, as the Usage page reports them.
     private static let gemini = Account(
-        id: uuid("CA5E0000-0000-4000-8000-000000000011"), kind: .geminiApp,
-        windows: geminiManualSpecs.map(windowSpec(for:)),
-        manualSpecs: geminiManualSpecs
+        id: uuid("CA5E0000-0000-4000-8000-000000000011"), kind: .geminiApp, planName: "Pro",
+        windows: [
+            WindowSpec(id: StandardWindow.fiveHour.id, kind: .fiveHour, title: StandardWindow.fiveHour.title,
+                       duration: StandardWindow.fiveHour.duration, resetsIn: 9_000, usedFraction: 0.23),
+            WindowSpec(id: StandardWindow.weekly.id, kind: .weekly, title: StandardWindow.weekly.title,
+                       duration: StandardWindow.weekly.duration, resetsIn: 388_800, usedFraction: 0.14),
+        ]
     )
 
     /// Its demo sign-in has expired, so it has no windows.

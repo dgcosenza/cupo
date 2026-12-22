@@ -40,7 +40,9 @@ private struct MenuBarLabelContent: View {
     var body: some View {
         let description = MenuBarLabelPresentation.accessibilityLabel(for: summary, mode: mode)
         HStack(spacing: Theme.Spacing.xxs) {
-            Image(nsImage: MenuBarGaugeImage.make(usedFraction: summary.usedFraction))
+            Image(nsImage: MenuBarGaugeImage.make(
+                usedFraction: MenuBarGaugeGeometry.fillFraction(usedFraction: summary.usedFraction, mode: mode)
+            ))
                 .renderingMode(.template)
             if let text = summary.text {
                 Text(verbatim: text)

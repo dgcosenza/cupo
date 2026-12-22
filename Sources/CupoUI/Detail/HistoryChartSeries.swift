@@ -37,26 +37,39 @@ struct HistoryChartSeries: Equatable {
         let periodStart = window.startsAt
         if let periodStart, periodStart > now { return nil }
         let readingDate = min(readingAt ?? now, now)
+        let isInPeriod = periodStart.map { readingDate >= $0 } ?? true
+        // When a cached reading sits inside the current period, ignore any legacy sample dated past `readingDate`
+        // so the curve stops at the observation rather than claiming usage was measured after the cache’s own timestamp.
+        let sampleCeiling = isInPeriod ? readingDate : now
 
         let samples = history
-            .filter { isSample($0, of: window, resetsAt: resetsAt, now: now) }
+            .filter { isSample($0, of: window, resetsAt: resetsAt, latest: sampleCeiling) }
             .filter { sample in periodStart.map { sample.timestamp >= $0 } ?? true }
             .sorted { $0.timestamp < $1.timestamp }
-        var readings = samples.map { (date: $0.timestamp, usedFraction: $0.usedFraction) }
+        var readings = samples.map { (date: $0.timestamp, usedFraction: UnitFraction.clamped($0.usedFraction)) }
+        let clampedUsed = UnitFraction.clamped(window.usedFraction)
         // A reading from an earlier period says nothing about this one, and the last sample already records one that
         // was taken at the same moment with the same usage, so neither is added again.
-        let isInPeriod = periodStart.map { readingDate >= $0 } ?? true
-        let isRepeat = readings.last.map { $0.date == readingDate && $0.usedFraction == window.usedFraction } ?? false
+        let isRepeat = readings.last.map { $0.date == readingDate && $0.usedFraction == clampedUsed } ?? false
         if isInPeriod && !isRepeat {
-            readings.append((date: readingDate, usedFraction: window.usedFraction))
+            readings.append((date: readingDate, usedFraction: clampedUsed))
         }
         readings.sort { $0.date < $1.date }
+        // Monotone spline interpolation behaves poorly with duplicate X values; keep the latest value at each instant.
+        var deduplicated: [(date: Date, usedFraction: Double)] = []
+        for reading in readings {
+            if let last = deduplicated.last, last.date == reading.date {
+                deduplicated[deduplicated.count - 1] = reading
+            } else {
+                deduplicated.append(reading)
+            }
+        }
         // One sample on its own cannot show a trend, so the chart waits for a second one.
-        guard readings.count >= 2 else { return nil }
+        guard deduplicated.count >= 2 else { return nil }
 
-        let start = periodStart ?? readings[0].date
+        let start = periodStart ?? deduplicated[0].date
         guard start < resetsAt else { return nil }
-        let points = readings.enumerated().map { index, reading in
+        let points = deduplicated.enumerated().map { index, reading in
             Point(id: index, date: reading.date, usedFraction: reading.usedFraction)
         }
         // The pace needs a known start: without one, 0% has no moment to sit at.
@@ -69,9 +82,9 @@ struct HistoryChartSeries: Equatable {
         return HistoryChartSeries(points: points, pace: pace, start: start, end: resetsAt, now: now)
     }
 
-    /// Whether a stored sample is an earlier reading of the window’s current period, taken no later than `now`.
-    private static func isSample(_ point: HistoryPoint, of window: QuotaWindow, resetsAt: Date, now: Date) -> Bool {
-        guard point.windowID == window.id, point.timestamp <= now, let pointReset = point.resetsAt else {
+    /// Whether a stored sample is an earlier reading of the window’s current period, taken no later than `latest`.
+    private static func isSample(_ point: HistoryPoint, of window: QuotaWindow, resetsAt: Date, latest: Date) -> Bool {
+        guard point.windowID == window.id, point.timestamp <= latest, let pointReset = point.resetsAt else {
             return false
         }
         return abs(pointReset.timeIntervalSince(resetsAt)) <= periodTolerance

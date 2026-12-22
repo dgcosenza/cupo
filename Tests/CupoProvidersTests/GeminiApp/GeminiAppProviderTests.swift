@@ -4,18 +4,15 @@ import CupoCore
 import CupoTestSupport
 @testable import CupoProviders
 
-/// The Gemini app provider over the fakes: detection in both application folders, and the hand-entered windows it reports.
+/// The Gemini app provider over the fakes: detection, the Usage page parser, and the Chrome session it sends.
 ///
-/// Nothing is read from the app or from the network, so every expectation is computed from the windows the test enters.
+/// Cookie values in these tests are fixtures. A failure message must not contain one.
 @Suite struct GeminiAppProviderTests {
     private let provider = GeminiAppProvider()
-    private let now = TestEnvironment.referenceNow
-
-    /// A five-hour window whose current period began 1 000 s ago, with 37.5% used entered 500 s ago.
-    private func enteredWindow() -> ManualWindow {
-        ManualWindow(title: "Chat", kind: .fiveHour, periodSeconds: 18_000, anchor: now.addingTimeInterval(-1_000),
-                     usedPercent: 37.5, usedUpdatedAt: now.addingTimeInterval(-500))
-    }
+    private let password = "cupo-test-key"
+    private let cookieValue = "sapisid-test"
+    private let fiveHourReset = "2026-12-14T06:01:12Z"
+    private let weeklyReset = "2026-12-20T13:23:14Z"
 
     /// Runs `operation` and returns the error it throws, or `nil` when it returns normally.
     private func thrownError<T>(_ operation: () async throws -> T) async -> (any Error)? {
@@ -64,121 +61,208 @@ import CupoTestSupport
         #expect(parts.keychain.lookupCount == 0)
     }
 
-    // MARK: Fetch flow
+    // MARK: Parser
 
-    @Test func accountWithoutWindowsIsUnavailable() async throws {
-        let parts = TestEnvironment.make()
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp)
-        let error = await thrownError { try await provider.fetchUsage(for: account, in: parts.environment) }
-        let providerError = try #require(error as? ProviderError)
-        #expect(providerError == .unavailable("Add at least one window to this agent."))
-    }
-
-    @Test func enteredWindowsAreReportedAsAManualReadingWithTheirEntryTime() async throws {
-        let parts = TestEnvironment.make()
-        let entered = enteredWindow()
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp, manualWindows: [entered])
-
-        let reading = try await provider.fetchUsage(for: account, in: parts.environment)
-
-        let expected = QuotaWindow(
-            id: "manual:\(entered.id.uuidString)",
-            kind: .fiveHour,
-            title: "Chat",
-            usedFraction: 0.375,
-            resetsAt: now.addingTimeInterval(17_000),
-            duration: 18_000
-        )
-        #expect(reading == ProviderReading(windows: [expected], source: .manual, dataAsOf: now.addingTimeInterval(-500)))
-        #expect(reading.planName == nil)
+    @Test func theUsagePageMapsBothChatWindowsAndIgnoresOverage() throws {
+        let outcome = GeminiWebUsage.classifyBody(Data(usageBody().utf8))
+        guard case .reading(let reading) = outcome else {
+            Issue.record("Expected a reading, got \(outcome)")
+            return
+        }
+        #expect(reading.source == .liveAPI)
+        #expect(reading.planName == "Pro")
         #expect(reading.accountLabel == nil)
-        #expect(reading.facts.isEmpty)
+        #expect(reading.windows.map(\.id) == ["five_hour", "weekly"])
+        #expect(reading.windows.map(\.usedFraction) == [0.25, 0.8])
+        #expect(reading.windows.map(\.resetsAt) == [
+            FlexibleDateParser.parse(fiveHourReset),
+            FlexibleDateParser.parse(weeklyReset),
+        ])
+        let rendered = String(describing: reading)
+        #expect(!rendered.contains("person@example.com"))
+        #expect(!rendered.contains("secret-cookie-value"))
     }
 
-    @Test func aWindowWhoseUsageWasNeverEnteredSaysSoAndShowsNoUsage() async throws {
-        let parts = TestEnvironment.make()
-        let window = ManualWindow(title: "Chat", kind: .fiveHour, periodSeconds: 18_000,
-                                  anchor: now.addingTimeInterval(-1_000), usedPercent: 60,
-                                  usedUpdatedAt: ManualWindow.neverEntered)
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp, manualWindows: [window])
-
-        let reading = try await provider.fetchUsage(for: account, in: parts.environment)
-
-        let result = try #require(reading.windows.first)
-        #expect(result.reading == .missing)
-        #expect(result.note == "Not entered yet")
-        #expect(result.usedFraction == 0)
-        #expect(result.resetsAt == now.addingTimeInterval(17_000))
-        #expect(reading.dataAsOf == nil)
+    @Test func aPercentageAboveOneIsReadAsAPercent() throws {
+        let outcome = GeminiWebUsage.classifyBody(Data(usageBody(five: 25, weekly: 80).utf8))
+        guard case .reading(let reading) = outcome else {
+            Issue.record("Expected a reading")
+            return
+        }
+        #expect(reading.windows.map(\.usedFraction) == [0.25, 0.8])
     }
 
-    @Test func usageFromAnEarlierPeriodDoesNotCountInTheCurrentOne() async throws {
-        let parts = TestEnvironment.make()
-        let stale = ManualWindow(title: "Chat", kind: .fiveHour, periodSeconds: 18_000,
-                                 anchor: now.addingTimeInterval(-1_000), usedPercent: 90,
-                                 usedUpdatedAt: now.addingTimeInterval(-20_000))
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp, manualWindows: [stale])
-
-        let reading = try await provider.fetchUsage(for: account, in: parts.environment)
-
-        #expect(reading.windows.first?.usedFraction == 0)
-        #expect(reading.windows.first?.reading == .outdated)
-        #expect(reading.windows.first?.note == "Not updated since the last reset")
-        #expect(reading.dataAsOf == now.addingTimeInterval(-20_000))
+    @Test func tierTwoMapsToUltraPlan() throws {
+        let outcome = GeminiWebUsage.classifyBody(Data(usageBody(tier: "TIER2").utf8))
+        guard case .reading(let reading) = outcome else {
+            Issue.record("Expected a reading")
+            return
+        }
+        #expect(reading.planName == "Ultra")
     }
 
-    @Test func anAnchorInTheFutureIsTheFirstReset() async throws {
-        let parts = TestEnvironment.make()
-        let future = ManualWindow(title: "Chat", kind: .fiveHour, periodSeconds: 18_000,
-                                  anchor: now.addingTimeInterval(3_600), usedPercent: 0, usedUpdatedAt: now)
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp, manualWindows: [future])
-
-        let reading = try await provider.fetchUsage(for: account, in: parts.environment)
-
-        #expect(reading.windows.first?.resetsAt == now.addingTimeInterval(3_600))
+    @Test func aDeniedAccountTriesTheNextPrefix() {
+        let body = """
+        [{"data":{"viewer":{"if_can_see_usage_limits":null}},"errors":[{"path":["viewer","if_can_see_usage_limits"],"extensions":{"status":{"code":7}}}]}]
+        """
+        #expect(GeminiWebUsage.classifyBody(Data(body.utf8)) == .nextAccount)
     }
 
-    @Test func theReadingFollowsTheClock() async throws {
-        let parts = TestEnvironment.make()
-        let window = ManualWindow(title: "Chat", kind: .fiveHour, periodSeconds: 18_000,
-                                  anchor: now.addingTimeInterval(3_600), usedPercent: 0, usedUpdatedAt: now)
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp, manualWindows: [window])
-
-        let before = try await provider.fetchUsage(for: account, in: parts.environment)
-        #expect(before.windows.first?.resetsAt == now.addingTimeInterval(3_600))
-
-        parts.clock.advance(by: 3_600)
-        let after = try await provider.fetchUsage(for: account, in: parts.environment)
-        #expect(after.windows.first?.resetsAt == now.addingTimeInterval(3_600 + 18_000))
+    @Test func anHTMLPageIsSignedOut() {
+        let response = HTTPResponse(status: 200, body: Data("<html>sign in</html>".utf8))
+        #expect(GeminiWebUsage.classify(response) == .signedOut)
     }
 
-    // MARK: No I/O, no settings
+    @Test func aBrowserCheckIsNotTriedAgain() {
+        let response = HTTPResponse(status: 302, headers: ["location": "https://www.google.com/sorry/index"], body: Data())
+        #expect(GeminiWebUsage.classify(response) == .verification)
+    }
 
-    @Test func fetchMakesNoRequestAndLaunchesNothing() async throws {
+    @Test func retryAfterOn429And503BecomesRateLimited() {
+        let now = TestEnvironment.referenceNow
+        let limited429 = HTTPResponse(status: 429, headers: ["retry-after": "120"], body: Data())
+        #expect(GeminiWebUsage.classify(limited429, now: now) == .rateLimited(120))
+        let limited503 = HTTPResponse(status: 503, headers: ["retry-after": "60"], body: Data())
+        #expect(GeminiWebUsage.classify(limited503, now: now) == .rateLimited(60))
+        let plain503 = HTTPResponse(status: 503, body: Data())
+        #expect(GeminiWebUsage.classify(plain503, now: now) == .temporarilyUnavailable)
+    }
+
+    // MARK: Fetch
+
+    @Test func withoutChromeTheReadingAsksForASignInAndSendsNothing() async throws {
         let parts = TestEnvironment.make()
-        let account = AgentAccount(name: "Gemini", provider: .geminiApp, manualWindows: [enteredWindow()])
-        _ = try await provider.fetchUsage(for: account, in: parts.environment)
+        let error = await thrownError {
+            try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+        }
+        let providerError = try #require(error as? ProviderError)
+        #expect(providerError == .needsAuthentication(GeminiAppMessages.signedOut))
         #expect(parts.http.requests.isEmpty)
-        #expect(parts.processes.invocations.isEmpty)
         #expect(parts.keychain.lookupCount == 0)
+        #expect(!providerError.message.contains(cookieValue))
     }
 
-    @Test func storedSettingsDoNotChangeTheReading() async throws {
-        // The Gemini app has no data-source settings, so an override stored on the account is ignored.
+    @Test func aChromeSessionBecomesTheTwoChatWindows() async throws {
+        let parts = try installChrome()
+        parts.http.on(urlContaining: "executeQuery", status: 200, json: usageBody())
+
+        let reading = try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+
+        #expect(reading.windows.map(\.usedFraction) == [0.25, 0.8])
+        #expect(reading.planName == "Pro")
+        #expect(reading.accountLabel == nil)
+        let request = try #require(parts.http.requests.first)
+        #expect(request.url.host == "gemini.google.com")
+        #expect(request.headers["Cookie"] == "SAPISID=\(cookieValue)")
+        #expect(request.headers["Referer"] == "https://gemini.google.com/usage")
+        #expect(request.url.absoluteString.contains("/u/") == false)
+        let sqlite = try #require(parts.processes.invocations.first { $0.executable.lastPathComponent == "sqlite3" })
+        #expect(sqlite.arguments.contains("-readonly"))
+        #expect(sqlite.arguments.joined(separator: " ").contains("hex(encrypted_value)"))
+        #expect(!sqlite.arguments.joined(separator: " ").contains(cookieValue))
+        #expect(!sqlite.arguments.joined(separator: " ").contains(password))
+    }
+
+    @Test func networkSubfolderCookieLayoutIsAlsoSupported() async throws {
+        let parts = try installChrome(relativePath: "Library/Application Support/Google/Chrome/Profile 1/Network/Cookies")
+        parts.http.on(urlContaining: "executeQuery", status: 200, json: usageBody())
+
+        let reading = try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+
+        #expect(reading.windows.map(\.id) == ["five_hour", "weekly"])
+    }
+
+    @Test func aDeniedDefaultAccountUsesTheNextPrefix() async throws {
+        let parts = try installChrome()
+        let denial = """
+        [{"data":{"viewer":{"if_can_see_usage_limits":null}},"errors":[{"path":["viewer","if_can_see_usage_limits"],"extensions":{"status":{"code":16}}}]}]
+        """
+        parts.http.on(urlContaining: "executeQuery") { request in
+            if request.url.path.contains("/u/1/") {
+                return HTTPResponse(status: 200, body: Data(self.usageBody().utf8))
+            }
+            return HTTPResponse(status: 200, body: Data(denial.utf8))
+        }
+
+        let reading = try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+
+        #expect(reading.windows.map(\.id) == ["five_hour", "weekly"])
+        #expect(parts.http.requests.count == 2)
+        #expect(parts.http.requests[1].url.path.contains("/u/1/"))
+    }
+
+    @Test func aWrongChromeKeyDoesNotSendTheCookieOrNameIt() async throws {
+        let parts = try installChrome()
+        parts.keychain.setItem(service: GeminiChromeSession.keychainService,
+                               account: GeminiChromeSession.keychainAccount,
+                               secret: "different-key")
+        let error = await thrownError {
+            try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+        }
+        let providerError = try #require(error as? ProviderError)
+        #expect(providerError == .needsAuthentication(GeminiAppMessages.signedOut))
+        #expect(parts.http.requests.isEmpty)
+        #expect(!providerError.message.contains(cookieValue))
+        #expect(!providerError.message.contains(password))
+        #expect(!providerError.message.contains("different-key"))
+    }
+
+    @Test func aServerFailureDoesNotRepeatTheCookie() async throws {
+        let parts = try installChrome()
+        parts.http.on(urlContaining: "executeQuery", status: 503, json: "{\"cookie\":\"\(cookieValue)\"}")
+        let error = await thrownError {
+            try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+        }
+        let providerError = try #require(error as? ProviderError)
+        #expect(providerError == .network(GeminiAppMessages.unavailable))
+        #expect(!providerError.message.contains(cookieValue))
+    }
+
+    @Test func storedSettingsDoNotChangeTheRequest() async throws {
+        let parts = try installChrome()
+        parts.http.on(urlContaining: "executeQuery", status: 200, json: usageBody())
+        let plain = AgentAccount(name: "Gemini", provider: .geminiApp)
+        let configured = AgentAccount(name: "Gemini", provider: .geminiApp,
+                                      settings: ["homePath": "~/.gemini", "cliPath": "/usr/local/bin/gemini"])
+        _ = try await provider.fetchUsage(for: plain, in: parts.environment)
+        _ = try await provider.fetchUsage(for: configured, in: parts.environment)
+        #expect(parts.http.requests[0].url == parts.http.requests[1].url)
+    }
+
+    @Test func sealingACookieRoundTripsWithoutKeepingThePasswordInTheText() throws {
+        let blob = try #require(ChromeCookieCrypto.seal(plaintext: cookieValue, password: password, host: ".google.com"))
+        let opened = ChromeCookieCrypto.open(blob: blob, password: password, host: ".google.com")
+        #expect(opened == cookieValue)
+        #expect(ChromeCookieCrypto.open(blob: blob, password: "nope", host: ".google.com") == nil)
+        #expect(!blob.map { String(format: "%02x", $0) }.joined().contains(cookieValue))
+    }
+
+    // MARK: Fixtures
+
+    /// A Chrome cookie store whose one cookie decrypts to `cookieValue`.
+    private func installChrome(
+        relativePath: String = "Library/Application Support/Google/Chrome/Default/Cookies"
+    ) throws -> TestParts {
         let parts = TestEnvironment.make()
-        let entered = enteredWindow()
-        let plain = AgentAccount(id: UUID(), name: "Gemini", provider: .geminiApp, manualWindows: [entered])
-        let configured = AgentAccount(
-            id: plain.id,
-            name: "Gemini",
-            provider: .geminiApp,
-            settings: ["homePath": "~/.gemini", "cliPath": "/usr/local/bin/gemini"],
-            manualWindows: [entered]
-        )
+        let blob = try #require(ChromeCookieCrypto.seal(plaintext: cookieValue, password: password, host: ".google.com"))
+        let hex = blob.map { String(format: "%02X", $0) }.joined()
+        let database = TestEnvironment.home.appendingPathComponent(relativePath)
+        parts.files.setFile(database, "cookie-store")
+        parts.keychain.setItem(service: GeminiChromeSession.keychainService,
+                               account: GeminiChromeSession.keychainAccount,
+                               secret: password)
+        let line = Data(".google.com\tSAPISID\t\(hex)\n".utf8)
+        parts.processes.onRun(tool: "sqlite3") { _, _ in
+            ProcessOutput(exitCode: 0, stdout: line)
+        }
+        return parts
+    }
 
-        let withoutSettings = try await provider.fetchUsage(for: plain, in: parts.environment)
-        let withSettings = try await provider.fetchUsage(for: configured, in: parts.environment)
-
-        #expect(withSettings == withoutSettings)
+    /// A Usage page body. `accountEmail` and `secret-cookie-value` must not be copied into the reading.
+    private func usageBody(five: Double = 0.25, weekly: Double = 0.8, tier: String = "TIER1") -> String {
+        """
+        )]}'
+        [{"data":{"viewer":{"if_can_see_usage_limits":{"rpcs":{"getUsageInfo":{"subscriptionTier":"\(tier)","pools":[{"poolType":"GXU_FIVE_HOURLY","percentageUsed":\(five),"gxu":{"windowRefreshesAt":"\(fiveHourReset)"}},{"poolType":"GXU_WEEKLY","percentageUsed":\(weekly),"gxu":{"windowRefreshesAt":"\(weeklyReset)"}},{"poolType":"OVERAGE_CREDITS","percentageUsed":0.5}]}}},"accountEmail":"person@example.com","secret-cookie-value":"secret-cookie-value"}}}]
+        """
     }
 }

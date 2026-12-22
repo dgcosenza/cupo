@@ -87,6 +87,7 @@ private struct MenuBarPopover: View {
                 Text("Cupo")
                     .font(.headline)
                 Spacer(minLength: Theme.Spacing.xs)
+                AIRewirePopoverButton()
                 ActivatingButton {
                     AgentActions(model: model, router: router).refreshAll()
                 } label: { presses in
@@ -187,6 +188,7 @@ private struct MenuBarPopover: View {
         VStack(spacing: 0) {
             Divider()
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                AIRewirePopoverStatusLine()
                 nextResetLine
                 HStack(spacing: Theme.Spacing.xs) {
                     SettingsLink {

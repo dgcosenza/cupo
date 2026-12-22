@@ -47,7 +47,8 @@ pub trait AppStorage: Send + Sync {
     fn load_settings(&self) -> Result<AppSettings, PersistenceError>;
     fn save_settings(&self, settings: &AppSettings) -> Result<(), PersistenceError>;
     fn load_notification_ledger(&self) -> Result<NotificationLedger, PersistenceError>;
-    fn save_notification_ledger(&self, ledger: &NotificationLedger) -> Result<(), PersistenceError>;
+    fn save_notification_ledger(&self, ledger: &NotificationLedger)
+        -> Result<(), PersistenceError>;
     fn load_token_ledger(&self) -> Result<Option<Vec<u8>>, PersistenceError>;
     fn save_token_ledger(&self, data: &[u8]) -> Result<(), PersistenceError>;
     fn load_history(&self, account_id: Uuid) -> Result<Vec<HistoryPoint>, PersistenceError>;
@@ -435,9 +436,7 @@ impl FileAppStorage {
                 Self::push_notice(
                     state,
                     notice_key,
-                    format!(
-                        "Cupo could not read your saved {label} and moved the file aside."
-                    ),
+                    format!("Cupo could not read your saved {label} and moved the file aside."),
                 );
                 Ok(None)
             }
@@ -494,9 +493,7 @@ impl FileAppStorage {
                         Self::push_notice(
                             state,
                             &notice_key,
-                            format!(
-                                "Skipped {skipped} unreadable legacy usage history sample(s)."
-                            ),
+                            format!("Skipped {skipped} unreadable legacy usage history sample(s)."),
                         );
                     }
                 }
@@ -620,7 +617,8 @@ impl AppStorage for FileAppStorage {
         let Some(bytes) = Self::read_bytes_optional(&path)? else {
             return Ok(BTreeMap::new());
         };
-        let Ok(raw_map) = serde_json::from_slice::<BTreeMap<String, serde_json::Value>>(&bytes) else {
+        let Ok(raw_map) = serde_json::from_slice::<BTreeMap<String, serde_json::Value>>(&bytes)
+        else {
             if !self.may_change_files {
                 return Err(PersistenceError::Unreadable(
                     file_label(&path),
@@ -639,7 +637,10 @@ impl AppStorage for FileAppStorage {
         let mut out = BTreeMap::new();
         let mut skipped = 0usize;
         for (k, v) in raw_map {
-            match (Uuid::parse_str(&k), serde_json::from_value::<UsageSnapshot>(v)) {
+            match (
+                Uuid::parse_str(&k),
+                serde_json::from_value::<UsageSnapshot>(v),
+            ) {
                 (Ok(id), Ok(snap)) => {
                     out.insert(id, snap);
                 }
@@ -704,7 +705,10 @@ impl AppStorage for FileAppStorage {
             .unwrap_or_default())
     }
 
-    fn save_notification_ledger(&self, ledger: &NotificationLedger) -> Result<(), PersistenceError> {
+    fn save_notification_ledger(
+        &self,
+        ledger: &NotificationLedger,
+    ) -> Result<(), PersistenceError> {
         let _guard = self.state.lock().expect("storage mutex");
         let path = self.notifications_path();
         Self::refuse_foreign_object(&path, &["delivered"])?;
@@ -831,13 +835,28 @@ fn merge_history(
     let cutoff = now - Duration::seconds(retention_secs);
     let mut retained: Vec<HistoryPoint> = points
         .into_iter()
-        .filter(|p| p.timestamp >= cutoff)
+        .filter(|p| p.timestamp >= cutoff && p.used_fraction.is_finite())
         .collect();
-    retained.sort_by_key(|p| p.timestamp);
-    if retained.len() > cap {
-        retained.drain(..retained.len() - cap);
+    retained.sort_by(|a, b| {
+        a.timestamp
+            .cmp(&b.timestamp)
+            .then_with(|| a.window_id.cmp(&b.window_id))
+    });
+    // Deduplicate identical (window_id, timestamp) readings, keeping the latest value.
+    let mut deduped: Vec<HistoryPoint> = Vec::with_capacity(retained.len());
+    for pt in retained {
+        if let Some(last) = deduped.last_mut() {
+            if last.window_id == pt.window_id && last.timestamp == pt.timestamp {
+                *last = pt;
+                continue;
+            }
+        }
+        deduped.push(pt);
     }
-    retained
+    if deduped.len() > cap {
+        deduped.drain(..deduped.len() - cap);
+    }
+    deduped
 }
 
 fn expand_tilde(path: &Path) -> PathBuf {
@@ -955,7 +974,10 @@ impl AppStorage for InMemoryAppStorage {
     fn load_notification_ledger(&self) -> Result<NotificationLedger, PersistenceError> {
         Ok(self.inner.lock().expect("mem mutex").notifications.clone())
     }
-    fn save_notification_ledger(&self, ledger: &NotificationLedger) -> Result<(), PersistenceError> {
+    fn save_notification_ledger(
+        &self,
+        ledger: &NotificationLedger,
+    ) -> Result<(), PersistenceError> {
         self.inner.lock().expect("mem mutex").notifications = ledger.clone();
         Ok(())
     }
@@ -1053,7 +1075,9 @@ mod tests {
         // History retention (45 days) & cap (6000) compaction.
         let old = HistoryPoint::new("five_hour", now - Duration::days(60), 0.1, None);
         let recent = HistoryPoint::new("five_hour", now - Duration::minutes(5), 0.4, None);
-        storage.append_history(acc.id, &[old, recent.clone()]).unwrap();
+        storage
+            .append_history(acc.id, &[old, recent.clone()])
+            .unwrap();
         let hist = storage.load_history(acc.id).unwrap();
         assert_eq!(hist.len(), 1);
         assert_eq!(hist[0].window_id, recent.window_id);

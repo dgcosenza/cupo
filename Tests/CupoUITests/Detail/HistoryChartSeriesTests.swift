@@ -170,4 +170,41 @@ struct HistoryChartSeriesTests {
         let series = HistoryChartSeries.make(window: window, history: history, now: now, readingAt: periodStart - 600)
         #expect(series?.points.map(\.date) == [now - 3_600, now - 1_800])
     }
+
+    @Test("Legacy history samples dated past a cached reading are excluded so the curve stops at dataAsOf")
+    func samplesAfterCachedReadingAreExcluded() {
+        let window = DetailTestSupport.window(used: 0.93, resetsAt: resetsAt)
+        let cachedAt = now - 1_800
+        let history = [
+            sample(at: now - 3_600, used: 0.91, resetsAt: resetsAt),
+            sample(at: cachedAt, used: 0.93, resetsAt: resetsAt),
+            sample(at: now - 60, used: 0.93, resetsAt: resetsAt),
+        ]
+        let series = HistoryChartSeries.make(window: window, history: history, now: now, readingAt: cachedAt)
+        #expect(series?.points.map(\.date) == [now - 3_600, cachedAt])
+    }
+
+    @Test("Duplicate timestamps collapse to the latest reading and fractions clamp into 0...1")
+    func duplicateDatesCollapseAndFractionsClamp() {
+        let window = DetailTestSupport.window(used: 1.25, resetsAt: resetsAt)
+        let history = [
+            sample(at: now - 3_600, used: -0.2, resetsAt: resetsAt),
+            sample(at: now - 3_600, used: 0.15, resetsAt: resetsAt),
+        ]
+        let series = make(window, history)
+        #expect(series?.points.map(\.date) == [now - 3_600, now])
+        #expect(series?.points.map(\.usedFraction) == [0.15, 1.0])
+    }
+
+    @Test("Dark provider tints such as Grok Build and xAI are lifted for dark-mode chart legibility")
+    func chartLineColorMaintainsContrast() throws {
+        for hex in ["#475569", "#0F766E", "#111111", "#1E293B"] {
+            let rgb = try #require(HexRGB.parse(hex))
+            let darkAdjusted = HistoryChartStyle.lineRGB(for: rgb, isDark: true)
+            #expect(HistoryChartStyle.relativeLuminance(darkAdjusted) >= HistoryChartStyle.darkMinimumLuminance)
+        }
+        let veryLight = try #require(HexRGB.parse("#F8FAFC"))
+        let lightAdjusted = HistoryChartStyle.lineRGB(for: veryLight, isDark: false)
+        #expect(HistoryChartStyle.relativeLuminance(lightAdjusted) <= HistoryChartStyle.lightMaximumLuminance)
+    }
 }

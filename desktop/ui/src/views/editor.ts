@@ -47,7 +47,7 @@ function makeDraftFromKind(kind: ProviderKind): AgentAccount {
   const desc = getProviderDescriptor(kind);
   const now = new Date();
   const manualWindows: ManualWindow[] =
-    kind === 'geminiApp'
+    kind === 'manual'
       ? [
           {
             id: crypto.randomUUID().toUpperCase(),
@@ -60,33 +60,8 @@ function makeDraftFromKind(kind: ProviderKind): AgentAccount {
             followsCalendarMonth: false,
             scheduleIsPlaceholder: true,
           },
-          {
-            id: crypto.randomUUID().toUpperCase(),
-            title: 'Weekly',
-            kind: 'weekly',
-            periodSeconds: 7 * 86_400,
-            anchor: new Date(now.getTime() + 7 * 86_400 * 1000).toISOString(),
-            usedPercent: 0,
-            usedUpdatedAt: NEVER_ENTERED,
-            followsCalendarMonth: false,
-            scheduleIsPlaceholder: true,
-          },
         ]
-      : kind === 'manual'
-        ? [
-            {
-              id: crypto.randomUUID().toUpperCase(),
-              title: '5-hour window',
-              kind: 'fiveHour',
-              periodSeconds: 5 * 3600,
-              anchor: new Date(now.getTime() + 5 * 3600 * 1000).toISOString(),
-              usedPercent: 0,
-              usedUpdatedAt: NEVER_ENTERED,
-              followsCalendarMonth: false,
-              scheduleIsPlaceholder: true,
-            },
-          ]
-        : [];
+      : [];
 
   return {
     id: crypto.randomUUID().toUpperCase(),
@@ -290,13 +265,9 @@ export class EditorController {
       (p) => !p.isManuallyTracked && p.kind !== 'manual'
     ).filter((p) => !q || foldSearch(`${p.displayName} ${p.vendor} ${p.summary}`).includes(q));
 
-    const geminiProvider = PROVIDER_CATALOG.find((p) => p.kind === 'geminiApp');
-    const matchGemini =
-      geminiProvider &&
-      (!q ||
-        foldSearch(
-          `${geminiProvider.displayName} ${geminiProvider.vendor} ${geminiProvider.summary}`
-        ).includes(q));
+    const manualBuiltins = PROVIDER_CATALOG.filter(
+      (p) => p.isManuallyTracked && p.kind !== 'manual'
+    ).filter((p) => !q || foldSearch(`${p.displayName} ${p.vendor} ${p.summary}`).includes(q));
 
     const matchingTemplates = AGENT_TEMPLATES.filter(
       (t) => !q || foldSearch(`${t.displayName} ${t.vendor} ${t.summary}`).includes(q)
@@ -330,23 +301,21 @@ export class EditorController {
       .join('');
 
     const manualTiles = [
-      matchGemini && geminiProvider
-        ? (() => {
-            const det = detectionByKind.get('geminiApp');
-            const badge = det?.isDetected
-              ? `<div class="gallery-badge gallery-badge--found">${uiIcon('checkCircle', 13)}<span>Detected on ${hostLabel}</span></div>`
-              : '';
-            return `<button type="button" class="gallery-tile" data-editor-pick-kind="geminiApp">
-              <span class="gallery-tile-icon">${renderProviderIcon({ kind: 'geminiApp', size: 36 })}</span>
-              <div class="gallery-tile-body">
-                <div class="gallery-tile-title">${escapeHtml(geminiProvider.displayName)}</div>
-                <div class="gallery-tile-vendor">${escapeHtml(geminiProvider.vendor)}</div>
-                <div class="gallery-tile-windows">${escapeHtml(geminiProvider.windowSummary)}</div>
-                ${badge}
-              </div>
-            </button>`;
-          })()
-        : '',
+      ...manualBuiltins.map((p) => {
+        const det = detectionByKind.get(p.kind);
+        const badge = det?.isDetected
+          ? `<div class="gallery-badge gallery-badge--found">${uiIcon('checkCircle', 13)}<span>Detected on ${hostLabel}</span></div>`
+          : '';
+        return `<button type="button" class="gallery-tile" data-editor-pick-kind="${escapeHtml(p.kind)}">
+          <span class="gallery-tile-icon">${renderProviderIcon({ kind: p.kind, size: 36 })}</span>
+          <div class="gallery-tile-body">
+            <div class="gallery-tile-title">${escapeHtml(p.displayName)}</div>
+            <div class="gallery-tile-vendor">${escapeHtml(p.vendor)}</div>
+            <div class="gallery-tile-windows">${escapeHtml(p.windowSummary)}</div>
+            ${badge}
+          </div>
+        </button>`;
+      }),
       ...matchingTemplates.map((t) => {
         const det = detectionByTemplate.get(t.id);
         const badge = det?.isDetected

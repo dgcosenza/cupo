@@ -164,7 +164,8 @@ mod tests {
             schedule_is_placeholder: false,
         });
         let settings = AppSettings::default();
-        let bytes = BackupDocument::encode(vec![account.clone()], settings.clone(), exported).unwrap();
+        let bytes =
+            BackupDocument::encode(vec![account.clone()], settings.clone(), exported).unwrap();
         let json_str = std::str::from_utf8(&bytes).unwrap();
         assert!(json_str.contains("\"format\": \"net.fnxlabs.cupo.backup\""));
         assert!(json_str.contains("\"exportedAt\": \"2026-10-19T14:30:00Z\""));
@@ -188,7 +189,8 @@ mod tests {
         a1.id = id;
         let mut a2 = AgentAccount::new("A2", ProviderKind::Codex);
         a2.id = id;
-        let bytes = BackupDocument::encode(vec![a1, a2], AppSettings::default(), Utc::now()).unwrap();
+        let bytes =
+            BackupDocument::encode(vec![a1, a2], AppSettings::default(), Utc::now()).unwrap();
         assert_eq!(
             BackupDocument::decode(&bytes),
             Err(BackupError::DuplicateAccountIds)

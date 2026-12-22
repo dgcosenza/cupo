@@ -73,10 +73,13 @@ struct WindowPresentationTests {
         #expect(used.accessibilityLabel == "5-hour window, less than 1 percent used, resets in 4 hours 5 minutes")
     }
 
-    @Test func theHeadlineIsGreenWhileAnyShareIsLeft() {
-        #expect(presentation(window(used: 0.22)).headlineColor == .green)
+    @Test func theHeadlineFollowsSeverityInRemainingMode() {
         #expect(presentation(window(used: 0)).headlineColor == .green)
-        #expect(presentation(window(used: 0.99)).headlineColor == .green)
+        #expect(presentation(window(used: 0.22)).headlineColor == .green)
+        #expect(presentation(window(used: 0.64)).headlineColor == .yellow)
+        #expect(presentation(window(used: 0.85)).headlineColor == .orange)
+        #expect(presentation(window(used: 0.93)).headlineColor == .red)
+        #expect(presentation(window(used: 0.99)).headlineColor == .red)
     }
 
     @Test func theHeadlineIsRedAndNeverGreenAtZeroLeft() {
@@ -94,10 +97,13 @@ struct WindowPresentationTests {
         #expect(presentation(window(used: 0.7, resetIn: -60)).headlineColor == .primary)
     }
 
-    @Test func theGaugeIsGreenWhileAnyShareIsLeft() {
-        #expect(presentation(window(used: 0.22)).gaugeColor == .green)
+    @Test func theGaugeFollowsSeverityInRemainingMode() {
         #expect(presentation(window(used: 0)).gaugeColor == .green)
-        #expect(presentation(window(used: 0.99)).gaugeColor == .green)
+        #expect(presentation(window(used: 0.22)).gaugeColor == .green)
+        #expect(presentation(window(used: 0.64)).gaugeColor == .yellow)
+        #expect(presentation(window(used: 0.85)).gaugeColor == .orange)
+        #expect(presentation(window(used: 0.93)).gaugeColor == .red)
+        #expect(presentation(window(used: 0.99)).gaugeColor == .red)
     }
 
     @Test func theGaugeIsRedAtZeroLeft() {

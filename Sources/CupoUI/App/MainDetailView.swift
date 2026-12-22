@@ -42,6 +42,8 @@ struct OverviewToolbarContent: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            AIRewireToolbarButton()
+
             OverviewRefreshButton(actions: actions)
 
             ActivatingButton {
@@ -69,6 +71,8 @@ struct AgentToolbarContent: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            AIRewireToolbarButton()
+
             AgentRefreshButton(account: account, actions: actions, accountID: accountID)
 
             ActivatingButton {

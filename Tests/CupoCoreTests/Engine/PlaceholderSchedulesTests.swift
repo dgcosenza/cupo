@@ -20,8 +20,8 @@ import Testing
         )
     }
 
-    private func account(_ windows: [ManualWindow], provider: ProviderKind = .geminiApp, enabled: Bool = true) -> AgentAccount {
-        EngineFixtures.account("Gemini", provider: provider, enabled: enabled, createdAt: created, manualWindows: windows)
+    private func account(_ windows: [ManualWindow], provider: ProviderKind = .manual, enabled: Bool = true) -> AgentAccount {
+        EngineFixtures.account("Custom Agent", provider: provider, enabled: enabled, createdAt: created, manualWindows: windows)
     }
 
     @Test func aNeverEnteredWindowAtTheFilledInInstantBecomesAPlaceholder() {
@@ -80,7 +80,7 @@ import Testing
 
     @Test func aStoredFilledInWindowIsSavedAsAPlaceholderWhenTheStateLoads() async throws {
         let storage = InMemoryAppStorage(accounts: [account([window()], enabled: false)])
-        let harness = EngineHarness(storage: storage, kinds: [.geminiApp])
+        let harness = EngineHarness(storage: storage, kinds: [.manual])
 
         await harness.model.start()
 

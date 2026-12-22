@@ -8,6 +8,7 @@ import { renderDetailHtml } from '../views/detail';
 import { EditorController, renderAttentionModalHtml, renderScanAgentsModalHtml } from '../views/editor';
 import { renderOverviewHtml } from '../views/overview';
 import { renderPopoverHtml } from '../views/popover';
+import { renderAIRewireButtonHtml } from '../views/rewire';
 import { renderSettingsModalHtml } from '../views/settings';
 import { renderSidebarListHtml } from '../views/sidebar';
 import { renderUpdateUsageModalHtml } from '../views/updateUsage';
@@ -173,5 +174,74 @@ describe('Views & Popover rendering parity', () => {
     // Scan & Attention sheets
     expect(renderScanAgentsModalHtml(store.state)).toContain('GitHub Copilot');
     expect(renderAttentionModalHtml(store.state)).toContain('Need Attention');
+  });
+
+  it('paints Overview rings with severity colors in remaining mode and keeps Gemini deduplicated in Add Agent gallery', async () => {
+    const store = await makeSeededStore();
+    // Mutate Grok Bot to 93% used (7% left) and Antigravity Gemini Weekly to 64% used (36% left)
+    const botId = 'CA5E0000-0000-4000-8000-000000000006';
+    store.state.snapshots[botId].windows[0].usedFraction = 0.93;
+    const antiId = 'CA5E0000-0000-4000-8000-000000000003';
+    store.state.snapshots[antiId].windows[1].usedFraction = 0.64;
+
+    const html = renderOverviewHtml(store.state);
+    const div = document.createElement('div');
+    div.innerHTML = html;
+
+    const botCard = div.querySelector(`[data-card-agent="${botId}"]`)!;
+    expect(botCard.innerHTML).toContain('7%');
+    expect(botCard.innerHTML).toContain('stroke="#ff453a"');
+    expect(botCard.innerHTML).not.toContain('stroke="#30d158"');
+
+    const antiCard = div.querySelector(`[data-card-agent="${antiId}"]`)!;
+    expect(antiCard.innerHTML).toContain('36%');
+    expect(antiCard.innerHTML).toContain('stroke="#ffd60a"');
+
+    // GeminiApp should appear once in the gallery (under Read automatically)
+    const ed = new EditorController(store);
+    ed.openAdd();
+    const galleryDiv = document.createElement('div');
+    galleryDiv.innerHTML = ed.renderHtml(store.state);
+    expect(galleryDiv.querySelectorAll('[data-editor-pick-kind="geminiApp"]').length).toBe(1);
+
+    // Live auto-detected Gemini should NOT show "Update Usage…"
+    const geminiId = 'CA5E0000-0000-4000-8000-000000000011';
+    store.state.snapshots[geminiId].source = 'liveAPI';
+    const liveOverview = renderOverviewHtml(store.state);
+    const liveDiv = document.createElement('div');
+    liveDiv.innerHTML = liveOverview;
+    expect(liveDiv.querySelector(`[data-card-agent="${geminiId}"]`)?.innerHTML).not.toContain(
+      'Update Usage…'
+    );
+  });
+
+  it('renders first-class AI-Rewire button in Main Toolbar and Popover with status, spinner, and toast', async () => {
+    const store = await makeSeededStore();
+
+    const toolbarReady = renderAIRewireButtonHtml(store.state, 'toolbar');
+    expect(toolbarReady).toContain('data-action="ai-rewire-run"');
+    expect(toolbarReady).toContain('AI-Rewire');
+    expect(toolbarReady).toContain('21,892 sessions');
+    expect(toolbarReady).toContain('is-ready');
+
+    const popoverHtml = renderPopoverHtml(store.state);
+    expect(popoverHtml).toContain('data-action="ai-rewire-run"');
+    expect(popoverHtml).toContain('popover-rewire-btn');
+
+    // Running state shows spinning indicator & disabled button
+    store.state.aiRewire = { ...store.state.aiRewire!, running: true };
+    const toolbarSpinning = renderAIRewireButtonHtml(store.state, 'toolbar');
+    expect(toolbarSpinning).toContain('is-spinning');
+    expect(toolbarSpinning).toContain('aria-busy="true"');
+
+    // Unavailable state degrades gracefully
+    store.state.aiRewire = { ...store.state.aiRewire!, available: false, running: false };
+    const toolbarMissing = renderAIRewireButtonHtml(store.state, 'toolbar');
+    expect(toolbarMissing).toContain('Not installed');
+    expect(toolbarMissing).toContain('is-missing');
+
+    // Popover renders inline toast when feedback is shown
+    store.state.toast = { id: 1, text: 'AI-Rewire synced · 21,892 sessions', tone: 'success' };
+    expect(renderPopoverHtml(store.state)).toContain('AI-Rewire synced · 21,892 sessions');
   });
 });

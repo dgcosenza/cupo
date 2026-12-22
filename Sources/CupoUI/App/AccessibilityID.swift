@@ -45,6 +45,10 @@ enum AccessibilityID {
     static let settingsClockFormat = "settings-clock-format"
     /// The manual AI-Rewire action in Privacy & Data settings.
     static let runAIRewire = "run-ai-rewire"
+    /// The AI-Rewire button in the main window toolbar.
+    static let toolbarRunAIRewire = "toolbar-run-ai-rewire"
+    /// The AI-Rewire button in the menu bar popover header.
+    static let menuBarRunAIRewire = "menubar-run-ai-rewire"
     /// The shared-profile field.
     static let aiRewireProfile = "ai-rewire-profile"
     /// The operating-memory field.

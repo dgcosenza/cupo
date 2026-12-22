@@ -53,11 +53,13 @@ import CupoTestSupport
 
         #expect(output.exitCode == 0)
         #expect(output.standardError.isEmpty)
-        #expect(log.recordedCalls == ["detect codex", "fetch codex", "detect grokBot", "fetch grokBot"])
+        #expect(log.recordedCalls == [
+            "detect codex", "fetch codex", "detect geminiApp", "fetch geminiApp", "detect grokBot", "fetch grokBot",
+        ])
         #expect(output.standardOutput.contains("Codex (codex)"))
         #expect(output.standardOutput.contains("Grok Bot (grokBot)"))
+        #expect(output.standardOutput.contains("Gemini (geminiApp)"))
         #expect(!output.standardOutput.contains("(manual)"))
-        #expect(!output.standardOutput.contains("(geminiApp)"))
     }
 
     @Test func aNamedKindIsCheckedEvenWhenTheDefaultRunAlsoIncludesIt() async {
@@ -72,7 +74,7 @@ import CupoTestSupport
     }
 
     @Test func theUsageTextNamesTheHandMaintainedKindsInCatalogOrder() {
-        #expect(ProbeArguments.usage.contains("every provider except the hand-maintained ones (geminiApp, manual) is checked."))
+        #expect(ProbeArguments.usage.contains("every provider except the hand-maintained ones (manual) is checked."))
     }
 
     @Test func anExplicitManualKindIsCheckedWithItsDefaultAccount() async {

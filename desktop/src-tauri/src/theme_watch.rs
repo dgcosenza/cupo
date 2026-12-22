@@ -23,7 +23,12 @@ pub fn theme_dir_fingerprint(dir: &Path) -> Option<String> {
         }
     }
 
-    for file in ["colors.toml", "waybar.css", "alacritty.toml", "hyprland.conf"] {
+    for file in [
+        "colors.toml",
+        "waybar.css",
+        "alacritty.toml",
+        "hyprland.conf",
+    ] {
         if let Ok(meta) = fs::metadata(dir.join(file)) {
             let mtime = meta
                 .modified()

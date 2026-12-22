@@ -11,6 +11,7 @@ import {
   formatResetAbsolute,
   formatTokenLine,
   formatTokens,
+  parseDate,
   presentWindow,
   projectWindow,
   SEVERITY_COLORS,
@@ -90,6 +91,35 @@ describe('PercentFormatter & WindowPresentation', () => {
     expect(p.headlineColor).toBe(SEVERITY_COLORS.exhausted);
     expect(p.gaugeTrackColor).toBe(SEVERITY_COLORS.exhausted);
   });
+
+  it('uses consistent severity threshold colors in remaining mode (7% left red, 36% left yellow)', () => {
+    const now = new Date('2026-12-22T12:00:00Z');
+    const healthy = presentWindow(makeWindow({ usedFraction: 0.25 }), 'remaining', 'twentyFourHour', now);
+    expect(healthy.value).toBe('75%');
+    expect(healthy.gaugeColor).toBe('#30d158');
+    expect(healthy.headlineColor).toBe('#30d158');
+
+    const elevated = presentWindow(makeWindow({ usedFraction: 0.64 }), 'remaining', 'twentyFourHour', now);
+    expect(elevated.value).toBe('36%');
+    expect(elevated.gaugeColor).toBe('#ffd60a');
+    expect(elevated.headlineColor).toBe('#ffd60a');
+
+    const warning = presentWindow(makeWindow({ usedFraction: 0.85 }), 'remaining', 'twentyFourHour', now);
+    expect(warning.value).toBe('15%');
+    expect(warning.gaugeColor).toBe('#ff9f0a');
+    expect(warning.headlineColor).toBe('#ff9f0a');
+
+    const critical = presentWindow(makeWindow({ usedFraction: 0.93 }), 'remaining', 'twentyFourHour', now);
+    expect(critical.value).toBe('7%');
+    expect(critical.gaugeColor).toBe('#ff453a');
+    expect(critical.headlineColor).toBe('#ff453a');
+  });
+
+  it('parses both ISO-8601 and ai-rewire space-separated timestamps', () => {
+    expect(parseDate('2026-12-22T15:26:00Z')).not.toBeNull();
+    expect(parseDate('2026-12-22 15:26')).not.toBeNull();
+    expect(parseDate('')).toBeNull();
+  });
 });
 
 describe('Countdown, ResetDescriber, and Tokens', () => {
@@ -165,6 +195,41 @@ describe('Window projection, Forecasting, Search, and Overview summary', () => {
     const fcSlow = computeForecast(wSlow, [], now);
     expect(fcSlow.outlook).toBe('onTrack');
     expect(forecastSummary(fcSlow, now)).toContain('On pace to reach 50%');
+  });
+
+  it('keeps Grok Bot and Grok Build weekly forecasts consistent despite 30m 1% quantization ticks', () => {
+    const now = new Date('2026-12-22T16:50:00Z');
+    const resetsAt = '2026-12-22T21:20:00Z'; // 4h 30m left on 7-day window
+    const weekSec = 7 * 86_400;
+    const w = makeWindow({
+      id: 'weekly',
+      kind: 'weekly',
+      title: 'Weekly',
+      usedFraction: 0.93,
+      resetsAt,
+      duration: weekSec,
+    });
+    const readingDate = new Date(now.getTime() - 29 * 60_000);
+    const shortTickHistory = [
+      {
+        windowId: 'weekly',
+        timestamp: new Date(readingDate.getTime() - 30 * 60_000).toISOString(),
+        usedFraction: 0.92,
+        resetsAt,
+      },
+      {
+        windowId: 'weekly',
+        timestamp: readingDate.toISOString(),
+        usedFraction: Number.NaN,
+        resetsAt,
+      },
+    ];
+    const fcBot = computeForecast(w, shortTickHistory, now, readingDate);
+    const fcBuild = computeForecast(w, [], now, now);
+    expect(fcBot.outlook).toBe('tight');
+    expect(fcBuild.outlook).toBe('tight');
+    expect(forecastSummary(fcBot, now)).toContain('On pace to reach');
+    expect(forecastSummary(fcBuild, now)).toContain('On pace to reach');
   });
 
   it('filters agents accent- and case-insensitively across name, provider, and vendor', () => {

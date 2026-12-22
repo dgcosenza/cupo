@@ -285,7 +285,8 @@ extension AppModel {
             lastErrors[id] = nil
             backoffRandomUnit[id] = nil
             circuitBreakers[id, default: CircuitBreaker()].recordSuccess()
-            recordHistory(for: id, windows: reading.windows, at: time)
+            let sampleTime = Self.historyTimestamp(for: reading, fetchedAt: time)
+            recordHistory(for: id, windows: reading.windows, at: sampleTime)
             planNotifications(account: current, previous: previous, current: snapshot, at: time)
         case .failure(let error):
             consecutiveFailures[id, default: 0] += 1
@@ -319,6 +320,18 @@ extension AppModel {
         attemptTokens[id] = nil
         pendingTokenFigures[id] = nil
         setRefreshing(id, false)
+    }
+
+    /// The instant a successful reading’s history samples are stamped with: `reading.dataAsOf` when the provider
+    /// supplies a finite past observation time (such as a local cache’s read time), clamped to `fetchedAt`, otherwise
+    /// `fetchedAt`. Prevents unchanged cached values from being stamped onto `now` and distorting charts or forecasts.
+    static func historyTimestamp(for reading: ProviderReading, fetchedAt: Date) -> Date {
+        guard let dataAsOf = reading.dataAsOf,
+              dataAsOf.timeIntervalSince1970.isFinite,
+              dataAsOf.timeIntervalSince1970 > 0 else {
+            return fetchedAt
+        }
+        return min(dataAsOf, fetchedAt)
     }
 
     /// Samples the windows of a successful reading that need a new history point.

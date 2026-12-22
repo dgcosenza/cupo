@@ -209,20 +209,44 @@ impl OmarchyTheme {
                 .unwrap_or(default)
         };
 
-        let bg = pick(&["background", "bg", "base"], RgbColor::new(0x1a, 0x1b, 0x26));
-        let fg = pick(&["foreground", "fg", "text"], RgbColor::new(0xc0, 0xca, 0xf5));
+        let bg = pick(
+            &["background", "bg", "base"],
+            RgbColor::new(0x1a, 0x1b, 0x26),
+        );
+        let fg = pick(
+            &["foreground", "fg", "text"],
+            RgbColor::new(0xc0, 0xca, 0xf5),
+        );
         let accent = pick(
-            &["accent", "color4", "blue", "active_border", "selection_background"],
+            &[
+                "accent",
+                "color4",
+                "blue",
+                "active_border",
+                "selection_background",
+            ],
             RgbColor::new(0x7a, 0xa2, 0xf7),
         );
-        let normal = pick(&["color2", "green", "success"], RgbColor::new(0x9e, 0xce, 0x6a));
-        let elevated = pick(&["color3", "yellow", "warning"], RgbColor::new(0xe0, 0xaf, 0x68));
+        let normal = pick(
+            &["color2", "green", "success"],
+            RgbColor::new(0x9e, 0xce, 0x6a),
+        );
+        let elevated = pick(
+            &["color3", "yellow", "warning"],
+            RgbColor::new(0xe0, 0xaf, 0x68),
+        );
         let warning = pick(
             &["color11", "orange", "color3", "yellow"],
             elevated.blend(RgbColor::new(0xff, 0x77, 0x33), 0.45),
         );
-        let critical = pick(&["color1", "red", "error", "critical"], RgbColor::new(0xf7, 0x76, 0x8e));
-        let border = kv.get("active_border").or_else(|| kv.get("border")).copied();
+        let critical = pick(
+            &["color1", "red", "error", "critical"],
+            RgbColor::new(0xf7, 0x76, 0x8e),
+        );
+        let border = kv
+            .get("active_border")
+            .or_else(|| kv.get("border"))
+            .copied();
 
         Some(Self::from_tokens(
             true,
@@ -351,7 +375,10 @@ fn parse_alacritty_toml(text: &str, out: &mut HashMap<String, RgbColor>) {
         let Some(color) = RgbColor::parse(v) else {
             continue;
         };
-        if section.ends_with("primary") || section.ends_with("normal") || section.ends_with("bright") {
+        if section.ends_with("primary")
+            || section.ends_with("normal")
+            || section.ends_with("bright")
+        {
             out.entry(key).or_insert(color);
         }
     }

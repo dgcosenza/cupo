@@ -28,11 +28,84 @@ impl GeminiCliProvider {
         br#"{"metadata":{"ideType":"IDE_UNSPECIFIED","platform":"PLATFORM_UNSPECIFIED","pluginType":"GEMINI"}}"#;
     const DAILY_HORIZON_SECS: f64 = 26.0 * 3600.0;
 
-    fn gemini_home(account: &AgentAccount, env: &ProviderEnv) -> PathBuf {
+    pub(crate) fn gemini_home(account: &AgentAccount, env: &ProviderEnv) -> PathBuf {
         account
             .setting(ProviderSettingKey::HOME_PATH)
             .map(|p| env.expand_tilde(p))
+            .or_else(|| env.env_var("GEMINI_CLI_HOME").map(|p| env.expand_tilde(p)))
+            .or_else(|| env.env_var("GEMINI_HOME").map(|p| env.expand_tilde(p)))
             .unwrap_or_else(|| env.home(&[".gemini"]))
+    }
+
+    pub(crate) fn has_oauth_creds(env: &ProviderEnv) -> bool {
+        let default_home = env
+            .env_var("GEMINI_CLI_HOME")
+            .or_else(|| env.env_var("GEMINI_HOME"))
+            .map(|p| env.expand_tilde(p))
+            .unwrap_or_else(|| env.home(&[".gemini"]));
+        env.files.exists(&default_home.join("oauth_creds.json"))
+    }
+
+    /// Read-only detection of common Chromium/Chrome/Edge/Brave browser profiles on Linux & Windows
+    /// without attempting to decrypt protected OS cookie keyrings.
+    pub(crate) fn detect_browser_profile(env: &ProviderEnv) -> Option<&'static str> {
+        let mut candidates: Vec<(&'static str, PathBuf)> = Vec::new();
+        #[cfg(target_os = "windows")]
+        {
+            let local = env
+                .env_var("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| env.home(&["AppData", "Local"]));
+            candidates.push((
+                "Chrome",
+                local.join("Google").join("Chrome").join("User Data"),
+            ));
+            candidates.push((
+                "Edge",
+                local.join("Microsoft").join("Edge").join("User Data"),
+            ));
+            candidates.push((
+                "Brave",
+                local
+                    .join("BraveSoftware")
+                    .join("Brave-Browser")
+                    .join("User Data"),
+            ));
+            candidates.push(("Chromium", local.join("Chromium").join("User Data")));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let app_sup = env.home(&["Library", "Application Support"]);
+            candidates.push(("Chrome", app_sup.join("Google").join("Chrome")));
+            candidates.push(("Edge", app_sup.join("Microsoft Edge")));
+            candidates.push(("Brave", app_sup.join("BraveSoftware").join("Brave-Browser")));
+            candidates.push(("Chromium", app_sup.join("Chromium")));
+        }
+        #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+        {
+            let cfg = env
+                .env_var("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| env.home(&[".config"]));
+            candidates.push(("Chrome", cfg.join("google-chrome")));
+            candidates.push(("Chromium", cfg.join("chromium")));
+            candidates.push(("Brave", cfg.join("BraveSoftware").join("Brave-Browser")));
+            candidates.push(("Edge", cfg.join("microsoft-edge")));
+            candidates.push(("Vivaldi", cfg.join("vivaldi")));
+        }
+
+        for (browser, base) in candidates {
+            let default_dir = base.join("Default");
+            if env.files.exists(&default_dir.join("Cookies"))
+                || env
+                    .files
+                    .exists(&default_dir.join("Network").join("Cookies"))
+                || env.files.exists(&default_dir.join("Preferences"))
+            {
+                return Some(browser);
+            }
+        }
+        None
     }
 
     fn read_json_object(path: &Path, env: &ProviderEnv) -> Option<Value> {
@@ -45,54 +118,186 @@ impl GeminiCliProvider {
         }
     }
 
-    fn discover_oauth_client(
+    /// Discovers Gemini CLI's public OAuth client across Windows `.cmd`/`.ps1` shims,
+    /// Linux/macOS npm/pnpm/nvm/volta/bun installs, env overrides, and inline `oauth_creds.json`.
+    pub(crate) fn discover_oauth_client(
         cli_path: Option<&str>,
+        creds: Option<&Value>,
         env: &ProviderEnv,
     ) -> Option<(String, String)> {
-        let exe = cli_path
-            .map(|p| env.expand_tilde(p))
-            .or_else(|| env.processes.locate("gemini"))?;
-        let resolved = env.files.canonicalize(&exe).unwrap_or(exe);
-        let dir = resolved.parent()?;
+        // 1. Explicit env override if configured by user
+        if let (Some(id), Some(secret)) = (
+            env.env_var("GEMINI_OAUTH_CLIENT_ID"),
+            env.env_var("GEMINI_OAUTH_CLIENT_SECRET"),
+        ) {
+            return Some((id.to_string(), secret.to_string()));
+        }
 
-        if let Ok(entries) = env.files.list_dir(dir) {
-            for child in entries {
-                if child.extension().and_then(|e| e.to_str()) == Some("js") {
-                    if let Some(pair) = Self::extract_oauth_client(&child, env) {
+        // 2. Inline client_id / client_secret inside oauth_creds.json (some builds include them)
+        if let Some(doc) = creds {
+            if let (Some(id), Some(secret)) = (
+                doc.get("client_id").and_then(non_blank_str),
+                doc.get("client_secret").and_then(non_blank_str),
+            ) {
+                return Some((id.to_string(), secret.to_string()));
+            }
+        }
+
+        // 3. Locate `gemini` executable (explicit cliPath or PATH/nvm/npm/scoop)
+        let mut search_roots: Vec<PathBuf> = Vec::new();
+        if let Some(exe) = cli_path
+            .map(|p| env.expand_tilde(p))
+            .or_else(|| env.processes.locate("gemini"))
+        {
+            let resolved = env.files.canonicalize(&exe).unwrap_or_else(|| exe.clone());
+            if let Some(dir) = resolved.parent() {
+                if let Some(pair) = Self::scan_js_dir(dir, env) {
+                    return Some(pair);
+                }
+                search_roots.push(dir.to_path_buf());
+                if let Some(parent) = dir.parent() {
+                    search_roots.push(parent.to_path_buf());
+                    search_roots.push(parent.join("lib"));
+                }
+            }
+            // Follow Windows .cmd/.ps1 or Unix shell wrapper shim pointing to a JS entrypoint
+            if let Some(shim_target) = Self::parse_shim_js_target(&resolved, env) {
+                if let Some(pair) = Self::extract_oauth_client(&shim_target, env) {
+                    return Some(pair);
+                }
+                if let Some(shim_dir) = shim_target.parent() {
+                    if let Some(pair) = Self::scan_js_dir(shim_dir, env) {
                         return Some(pair);
+                    }
+                    search_roots.push(shim_dir.to_path_buf());
+                    if let Some(p) = shim_dir.parent() {
+                        search_roots.push(p.to_path_buf());
                     }
                 }
             }
         }
-        let fallback = dir
-            .parent()?
-            .join("node_modules")
-            .join("@google")
-            .join("gemini-cli-core")
-            .join("dist")
-            .join("src")
-            .join("code_assist")
-            .join("oauth2.js");
-        Self::extract_oauth_client(&fallback, env)
+
+        // 4. Common global npm/pnpm/bun/system prefixes on Windows 11 & Linux
+        if let Some(appdata) = env.env_var("APPDATA") {
+            search_roots.push(PathBuf::from(appdata).join("npm"));
+        }
+        search_roots.push(env.home(&["AppData", "Roaming", "npm"]));
+        search_roots.push(env.home(&[".npm-global", "lib"]));
+        search_roots.push(env.home(&[".local", "lib"]));
+        search_roots.push(env.home(&[".bun", "install", "global"]));
+        search_roots.push(PathBuf::from("/usr/lib"));
+        search_roots.push(PathBuf::from("/usr/local/lib"));
+        search_roots.push(PathBuf::from("/opt/homebrew/lib"));
+
+        const OAUTH_REL_PATHS: &[&[&str]] = &[
+            &[
+                "node_modules",
+                "@google",
+                "gemini-cli-core",
+                "dist",
+                "src",
+                "code_assist",
+                "oauth2.js",
+            ],
+            &[
+                "node_modules",
+                "@google",
+                "gemini-cli",
+                "node_modules",
+                "@google",
+                "gemini-cli-core",
+                "dist",
+                "src",
+                "code_assist",
+                "oauth2.js",
+            ],
+            &[
+                "@google",
+                "gemini-cli-core",
+                "dist",
+                "src",
+                "code_assist",
+                "oauth2.js",
+            ],
+        ];
+
+        for root in search_roots {
+            for rel in OAUTH_REL_PATHS {
+                let mut candidate = root.clone();
+                for seg in *rel {
+                    candidate.push(seg);
+                }
+                if let Some(pair) = Self::extract_oauth_client(&candidate, env) {
+                    return Some(pair);
+                }
+            }
+        }
+        None
+    }
+
+    fn scan_js_dir(dir: &Path, env: &ProviderEnv) -> Option<(String, String)> {
+        let mut entries = env.files.list_dir(dir).ok()?;
+        entries.sort();
+        for child in entries {
+            let ext = child.extension().and_then(|e| e.to_str());
+            if matches!(ext, Some("js" | "mjs" | "cjs")) {
+                if let Some(pair) = Self::extract_oauth_client(&child, env) {
+                    return Some(pair);
+                }
+            }
+        }
+        None
+    }
+
+    /// Extracts a referenced `.js` / `.mjs` target from a Windows `.cmd`/`.ps1` or POSIX shell shim.
+    fn parse_shim_js_target(shim_path: &Path, env: &ProviderEnv) -> Option<PathBuf> {
+        let bytes = env.files.read_bytes(shim_path).ok()?;
+        if bytes.len() > 16_384 {
+            return None;
+        }
+        let text = std::str::from_utf8(&bytes).ok()?;
+        let base_dir = shim_path.parent()?;
+        for token in text.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`')) {
+            let cleaned = token
+                .trim_start_matches("%dp0%\\")
+                .trim_start_matches("%dp0%/")
+                .trim_start_matches("%~dp0\\")
+                .trim_start_matches("%~dp0/")
+                .trim_start_matches("$basedir/")
+                .trim_start_matches("${basedir}/");
+            if cleaned.ends_with(".js") || cleaned.ends_with(".mjs") {
+                let normalized = cleaned.replace('\\', "/");
+                let candidate = if Path::new(&normalized).is_absolute() {
+                    PathBuf::from(&normalized)
+                } else {
+                    base_dir.join(&normalized)
+                };
+                if env.files.exists(&candidate) {
+                    return Some(candidate);
+                }
+            }
+        }
+        None
     }
 
     fn extract_oauth_client(path: &Path, env: &ProviderEnv) -> Option<(String, String)> {
         let bytes = env.files.read_bytes(path).ok()?;
-        let id = extract_quoted_after(&bytes, b"OAUTH_CLIENT_ID = \"")?;
-        let secret = extract_quoted_after(&bytes, b"OAUTH_CLIENT_SECRET = \"")?;
+        let id = extract_js_string_constant(&bytes, b"OAUTH_CLIENT_ID")?;
+        let secret = extract_js_string_constant(&bytes, b"OAUTH_CLIENT_SECRET")?;
         Some((id, secret))
     }
 
     async fn renew_access_token(
         refresh_token: Option<&str>,
         cli_path: Option<&str>,
+        creds: Option<&Value>,
         env: &ProviderEnv,
     ) -> Result<SecretString, ProviderError> {
         let rt = refresh_token.filter(|s| !s.is_empty()).ok_or_else(|| {
             ProviderError::NeedsAuthentication("Run `gemini` and sign in with Google.".into())
         })?;
-        let (client_id, client_secret) =
-            Self::discover_oauth_client(cli_path, env).ok_or_else(|| {
+        let (client_id, client_secret) = Self::discover_oauth_client(cli_path, creds, env)
+            .ok_or_else(|| {
                 ProviderError::NeedsAuthentication("Run `gemini` and sign in with Google.".into())
             })?;
 
@@ -164,7 +369,9 @@ impl GeminiCliProvider {
             return Err(Self::map_error(resp, now));
         }
         let val: Value = serde_json::from_slice(&resp.body).map_err(|_| {
-            ProviderError::InvalidResponse("Gemini CLI service returned an unreadable response.".into())
+            ProviderError::InvalidResponse(
+                "Gemini CLI service returned an unreadable response.".into(),
+            )
         })?;
         if !val.is_object() {
             return Err(ProviderError::InvalidResponse(
@@ -191,14 +398,12 @@ impl GeminiCliProvider {
                         retry_after: Some(ra),
                     }
                 } else {
-                    ProviderError::Network(
-                        "Google Code Assist is temporarily unavailable.".into(),
-                    )
+                    ProviderError::Network("Google Code Assist is temporarily unavailable.".into())
                 }
             }
-            500..=599 => ProviderError::Network(
-                "Google Code Assist is temporarily unavailable.".into(),
-            ),
+            500..=599 => {
+                ProviderError::Network("Google Code Assist is temporarily unavailable.".into())
+            }
             other => ProviderError::InvalidResponse(format!(
                 "Google Code Assist returned unexpected HTTP status {other}."
             )),
@@ -324,16 +529,75 @@ fn pretty_model_name(model_id: &str) -> String {
     }
 }
 
-fn extract_quoted_after(data: &[u8], marker: &[u8]) -> Option<String> {
-    let pos = data.windows(marker.len()).position(|w| w == marker)?;
-    let start = pos + marker.len();
-    let end = (start + 512).min(data.len());
-    let slice = &data[start..end];
-    let close = slice.iter().position(|&b| b == b'"')?;
-    if close == 0 {
-        return None;
+/// Extracts the quoted string value assigned to `name` in JS/TS/minified bundles:
+/// handles `NAME = "..."`, `NAME = '...'`, `NAME="..."`, `NAME='...'`, `NAME:"..."`.
+fn extract_js_string_constant(data: &[u8], name: &[u8]) -> Option<String> {
+    let mut offset = 0usize;
+    while offset + name.len() < data.len() {
+        let rel = data[offset..].windows(name.len()).position(|w| w == name)?;
+        let mut cursor = offset + rel + name.len();
+        // Skip optional whitespace before `=` or `:`
+        while cursor < data.len() && data[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if cursor >= data.len() || !matches!(data[cursor], b'=' | b':') {
+            offset = offset + rel + name.len();
+            continue;
+        }
+        cursor += 1;
+        while cursor < data.len() && data[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if cursor >= data.len() || !matches!(data[cursor], b'"' | b'\'') {
+            offset = offset + rel + name.len();
+            continue;
+        }
+        let quote = data[cursor];
+        let start = cursor + 1;
+        let end = (start + 512).min(data.len());
+        let slice = &data[start..end];
+        if let Some(close) = slice.iter().position(|&b| b == quote) {
+            if close > 0 {
+                if let Ok(val) = String::from_utf8(slice[..close].to_vec()) {
+                    if !val.trim().is_empty() {
+                        return Some(val);
+                    }
+                }
+            }
+        }
+        offset = start;
     }
-    String::from_utf8(slice[..close].to_vec()).ok()
+    None
+}
+
+fn fallback_project_id(home: &Path, env: &ProviderEnv) -> Option<String> {
+    for key in [
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_CLOUD_PROJECT_ID",
+        "DEVSHELL_PROJECT_ID",
+    ] {
+        if let Some(val) = env.env_var(key) {
+            return Some(val.trim().to_string());
+        }
+    }
+    let bytes = env.files.read_bytes(&home.join("projects.json")).ok()?;
+    let doc: Value = serde_json::from_slice(&bytes).ok()?;
+    if let Some(id) = doc
+        .get("projectId")
+        .or_else(|| doc.get("project"))
+        .or_else(|| doc.get("cloudaicompanionProject"))
+        .and_then(non_blank_str)
+    {
+        return Some(id.to_string());
+    }
+    if let Some(map) = doc.get("projects").and_then(Value::as_object) {
+        for v in map.values() {
+            if let Some(s) = non_blank_str(v) {
+                return Some(s.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn form_encode(pairs: &[(&str, &str)]) -> String {
@@ -362,7 +626,7 @@ impl UsageProvider for GeminiCliProvider {
     }
 
     async fn detect(&self, env: &ProviderEnv) -> DetectionResult {
-        if env.files.exists(&env.home(&[".gemini", "oauth_creds.json"])) {
+        if Self::has_oauth_creds(env) {
             DetectionResult::found("Signed in — credentials found in ~/.gemini.")
         } else {
             DetectionResult::not_found("Run `gemini` and sign in with Google.")
@@ -380,9 +644,10 @@ impl UsageProvider for GeminiCliProvider {
                 .get("security")
                 .and_then(|s| s.get("auth"))
                 .and_then(|a| a.get("selectedType"))
+                .or_else(|| settings.get("selectedAuthType"))
                 .and_then(Value::as_str)
             {
-                if selected != "oauth-personal" {
+                if !matches!(selected, "oauth-personal" | "login-with-google") {
                     return Err(ProviderError::Unavailable(
                         "Gemini CLI is not using personal Google sign-in.".into(),
                     ));
@@ -413,16 +678,23 @@ impl UsageProvider for GeminiCliProvider {
         let mut renewed = false;
         let mut access_token = if is_expired || stored_access.is_none() {
             renewed = true;
-            Self::renew_access_token(refresh_token, cli_path, env).await?
+            Self::renew_access_token(refresh_token, cli_path, Some(&creds), env).await?
         } else {
             SecretString::new(stored_access.unwrap_or_default())
         };
 
-        let mut load_resp =
-            Self::post_code_assist("loadCodeAssist", Self::LOAD_BODY.to_vec(), &access_token, env)
-                .await?;
+        // Call loadCodeAssist with 401 token renewal retry (at most once per fetch)
+        let mut load_resp = Self::post_code_assist(
+            "loadCodeAssist",
+            Self::LOAD_BODY.to_vec(),
+            &access_token,
+            env,
+        )
+        .await?;
         if load_resp.status == 401 && !renewed {
-            access_token = Self::renew_access_token(refresh_token, cli_path, env).await?;
+            renewed = true;
+            access_token =
+                Self::renew_access_token(refresh_token, cli_path, Some(&creds), env).await?;
             load_resp = Self::post_code_assist(
                 "loadCodeAssist",
                 Self::LOAD_BODY.to_vec(),
@@ -432,26 +704,44 @@ impl UsageProvider for GeminiCliProvider {
             .await?;
         }
         let load_json = Self::parse_payload(&load_resp, env.now())?;
-        let current_tier = load_json.get("currentTier").filter(|v| v.is_object()).ok_or_else(|| {
-            ProviderError::Unavailable("No Gemini CLI plan was reported for this account.".into())
-        })?;
+        let current_tier = load_json.get("currentTier").filter(|v| v.is_object());
+        let paid_tier = load_json.get("paidTier").filter(|v| v.is_object());
+        if current_tier.is_none() && paid_tier.is_none() {
+            return Err(ProviderError::Unavailable(
+                "No Gemini CLI plan was reported for this account.".into(),
+            ));
+        }
         let project = load_json
             .get("cloudaicompanionProject")
             .and_then(|v| non_blank_str(v).or_else(|| v.get("id").and_then(non_blank_str)))
+            .map(str::to_string)
+            .or_else(|| fallback_project_id(&home, env))
             .ok_or_else(|| {
                 ProviderError::Unavailable("No Code Assist project was reported.".into())
             })?;
-        let plan_name = load_json
-            .get("paidTier")
+        let plan_name = paid_tier
             .and_then(|t| t.get("name"))
             .and_then(non_blank_str)
-            .or_else(|| current_tier.get("name").and_then(non_blank_str))
+            .or_else(|| {
+                current_tier
+                    .and_then(|t| t.get("name"))
+                    .and_then(non_blank_str)
+            })
             .map(str::to_string);
 
-        let quota_body = serde_json::to_vec(&serde_json::json!({ "project": project }))
-            .map_err(|_| ProviderError::InvalidResponse("Could not encode quota request.".into()))?;
-        let quota_resp =
-            Self::post_code_assist("retrieveUserQuota", quota_body, &access_token, env).await?;
+        let quota_body =
+            serde_json::to_vec(&serde_json::json!({ "project": project })).map_err(|_| {
+                ProviderError::InvalidResponse("Could not encode quota request.".into())
+            })?;
+        let mut quota_resp =
+            Self::post_code_assist("retrieveUserQuota", quota_body.clone(), &access_token, env)
+                .await?;
+        if quota_resp.status == 401 && !renewed {
+            access_token =
+                Self::renew_access_token(refresh_token, cli_path, Some(&creds), env).await?;
+            quota_resp =
+                Self::post_code_assist("retrieveUserQuota", quota_body, &access_token, env).await?;
+        }
         let quota_json = Self::parse_payload(&quota_resp, env.now())?;
 
         let windows = Self::map_quota_windows(&quota_json, env.now());
@@ -462,7 +752,11 @@ impl UsageProvider for GeminiCliProvider {
         }
 
         let account_label = Self::read_json_object(&home.join("google_accounts.json"), env)
-            .and_then(|doc| doc.get("active").and_then(non_blank_str).map(str::to_string));
+            .and_then(|doc| {
+                doc.get("active")
+                    .and_then(non_blank_str)
+                    .map(str::to_string)
+            });
 
         Ok(ProviderReading {
             windows,

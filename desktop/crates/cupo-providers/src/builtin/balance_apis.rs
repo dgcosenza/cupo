@@ -94,7 +94,8 @@ impl UsageProvider for OpenRouterProvider {
         account: &AgentAccount,
         env: &ProviderEnv,
     ) -> Result<ProviderReading, ProviderError> {
-        let key = read_api_key(account, Self::DEFAULT_SERVICE, &["OPENROUTER_API_KEY"], env).await?;
+        let key =
+            read_api_key(account, Self::DEFAULT_SERVICE, &["OPENROUTER_API_KEY"], env).await?;
         let resp = env
             .http
             .send(HttpRequest::get(
@@ -227,7 +228,10 @@ impl UsageProvider for OpenRouterProvider {
         Ok(ProviderReading {
             windows,
             plan_name: None,
-            account_label: data.get("label").and_then(non_blank_str).map(str::to_string),
+            account_label: data
+                .get("label")
+                .and_then(non_blank_str)
+                .map(str::to_string),
             facts,
             source: SnapshotSource::LiveApi,
             data_as_of: None,
@@ -496,8 +500,13 @@ impl UsageProvider for SiliconFlowProvider {
         account: &AgentAccount,
         env: &ProviderEnv,
     ) -> Result<ProviderReading, ProviderError> {
-        let key =
-            read_api_key(account, Self::DEFAULT_SERVICE, &["SILICONFLOW_API_KEY"], env).await?;
+        let key = read_api_key(
+            account,
+            Self::DEFAULT_SERVICE,
+            &["SILICONFLOW_API_KEY"],
+            env,
+        )
+        .await?;
         let resp = env
             .http
             .send(HttpRequest::get(
@@ -575,12 +584,8 @@ impl UsageProvider for SiliconFlowProvider {
             .unwrap_or(false);
         let mut windows = Vec::new();
         if !is_normal {
-            let mut w = QuotaWindow::new(
-                "account_status",
-                WindowKind::Custom,
-                "Account status",
-                1.0,
-            );
+            let mut w =
+                QuotaWindow::new("account_status", WindowKind::Custom, "Account status", 1.0);
             w.note = Some("The account status is not normal.".to_string());
             windows.push(w);
         }

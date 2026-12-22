@@ -13,6 +13,7 @@ import {
 import { renderAccountIcon, uiIcon } from '../icons';
 import type { UIState } from '../store';
 import type { AgentAccount, QuotaWindow } from '../types';
+import { renderAIRewireButtonHtml } from './rewire';
 
 function renderPopoverWindowRow(w: QuotaWindow, state: UIState): string {
   const p = presentWindow(w, state.settings.displayMode, state.settings.clockFormat, state.now);
@@ -125,10 +126,15 @@ export function renderPopoverHtml(state: UIState): string {
     listContent = enabled.map((acc) => renderPopoverAccountBlock(acc, state)).join('');
   }
 
+  const toastHtml = state.toast
+    ? `<div class="popover-toast popover-toast--${state.toast.tone}" role="status">${escapeHtml(state.toast.text)}</div>`
+    : '';
+
   return `<div class="popover-root" role="dialog" aria-label="Cupo Tray Popover">
     <header class="popover-header">
       <span class="popover-title">Cupo</span>
       <div class="popover-header-actions">
+        ${renderAIRewireButtonHtml(state, 'popover')}
         <button
           type="button"
           class="icon-btn${state.refreshingAll ? ' is-spinning' : ''}"
@@ -146,6 +152,7 @@ export function renderPopoverHtml(state: UIState): string {
         >${uiIcon('window', 15)}</button>
       </div>
     </header>
+    ${toastHtml}
     <div id="popover-scroll" class="popover-scroll">${listContent}</div>
     <footer class="popover-footer">
       <div class="popover-next-reset tabular-nums">${escapeHtml(nextResetText)}</div>

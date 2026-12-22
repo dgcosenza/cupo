@@ -31,10 +31,6 @@ struct UpdateUsageRouteTests {
 
     @Test("The update route opens the sheet for the first hand-maintained agent of that kind")
     func updateRoute() {
-        let router = AppRouter()
-        router.apply(.update(.geminiApp), accounts: [codex, gemini], hasCompletedOnboarding: true)
-        #expect(router.usageUpdate?.accountID == gemini.id)
-
         let manual = AppRouter()
         manual.apply(.update(.manual), accounts: [codex, custom], hasCompletedOnboarding: true)
         #expect(manual.usageUpdate?.accountID == custom.id)
@@ -46,8 +42,12 @@ struct UpdateUsageRouteTests {
         codexRoute.apply(.update(.codex), accounts: [codex], hasCompletedOnboarding: true)
         #expect(codexRoute.usageUpdate == nil)
 
+        let geminiRoute = AppRouter()
+        geminiRoute.apply(.update(.geminiApp), accounts: [codex, gemini], hasCompletedOnboarding: true)
+        #expect(geminiRoute.usageUpdate == nil)
+
         let missing = AppRouter()
-        missing.apply(.update(.geminiApp), accounts: [codex], hasCompletedOnboarding: true)
+        missing.apply(.update(.manual), accounts: [codex], hasCompletedOnboarding: true)
         #expect(missing.usageUpdate == nil)
     }
 

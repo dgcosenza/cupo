@@ -112,16 +112,13 @@ pub fn compact(value: f64) -> String {
     if magnitude == 0.0 {
         return "0".to_string();
     }
-    const UNITS: &[(f64, &str)] = &[
-        (1e12, "T"),
-        (1e9, "B"),
-        (1e6, "M"),
-        (1e3, "k"),
-    ];
+    const UNITS: &[(f64, &str)] = &[(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "k")];
 
     let mut selected = UNITS.iter().position(|&(t, _)| magnitude >= t);
     loop {
-        let scaled = selected.map(|i| magnitude / UNITS[i].0).unwrap_or(magnitude);
+        let scaled = selected
+            .map(|i| magnitude / UNITS[i].0)
+            .unwrap_or(magnitude);
         let exponent = if scaled > 0.0 {
             scaled.log10().floor() as i32
         } else {
@@ -175,7 +172,11 @@ fn format_grouped_half_even(value: f64, min_frac: usize, max_frac: usize) -> Str
     }
     let negative = value < 0.0;
     let formatted = format_decimal_half_even(value.abs(), min_frac, max_frac, true);
-    if negative && formatted.bytes().any(|b| b != b'0' && b != b'.' && b != b',') {
+    if negative
+        && formatted
+            .bytes()
+            .any(|b| b != b'0' && b != b'.' && b != b',')
+    {
         format!("-{formatted}")
     } else if negative {
         // Negative tiny value that rounded to 0 keeps sign consistent with NumberFormatter (-0 -> 0 for exact 0, -0.00 -> -0.00 only when < 0 in currency; plain number trims -0 to 0).
@@ -298,8 +299,8 @@ fn round_half_even_strings(int_str: &str, frac_str: &str, keep: usize) -> (Strin
     let any_nonzero_after = rest[1..].iter().any(|&b| b != b'0');
     let last_kept_odd = all.last().copied().unwrap_or(0) % 2 == 1;
 
-    let round_up = first_dropped > 5
-        || (first_dropped == 5 && (any_nonzero_after || last_kept_odd));
+    let round_up =
+        first_dropped > 5 || (first_dropped == 5 && (any_nonzero_after || last_kept_odd));
 
     if round_up {
         let mut carry = 1u8;

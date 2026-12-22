@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   buildChartTicks,
   buildHistoryChartSeries,
+  buildMonotonePath,
   computeRingGeometry,
   renderHistoryChartHtml,
   renderUsageBarHtml,
   renderUsageRingSvg,
+  resolveChartStrokeColor,
 } from '../charts';
 import type { HistoryPoint, QuotaWindow } from '../types';
 
@@ -122,5 +124,64 @@ describe('HistoryChart scaling, ticks, and SVG rendering', () => {
     const monthTicks = buildChartTicks(start, start + 30 * 86_400 * 1000, 'twentyFourHour');
     expect(monthTicks.length).toBeGreaterThan(0);
     expect(monthTicks.length).toBeLessThanOrEqual(8);
+  });
+
+  it('guards against NaN/Infinity/negative inputs and clamps Fritsch-Carlson curves without overshoot', () => {
+    const safeRing = renderUsageRingSvg({
+      fraction: Number.NaN,
+      size: -10,
+      lineWidth: Number.POSITIVE_INFINITY,
+    });
+    expect(safeRing).not.toContain('NaN');
+    expect(safeRing).not.toContain('Infinity');
+
+    const safeBar = renderUsageBarHtml({ fraction: Number.POSITIVE_INFINITY, height: -4 });
+    expect(safeBar).not.toContain('NaN');
+    expect(safeBar).toContain('height:6px');
+
+    // Steep step function (y=114 -> y=6 -> y=6): all cubic control-point Y values must stay in [6, 114]
+    const path = buildMonotonePath([
+      { x: 0, y: 114 },
+      { x: 10, y: 114 },
+      { x: 20, y: 6 },
+      { x: 100, y: 6 },
+      { x: Number.NaN, y: 50 },
+    ]);
+    expect(path).not.toContain('NaN');
+    const cubicMatches = [...path.matchAll(/C\s+([\d.-]+)\s+([\d.-]+),\s+([\d.-]+)\s+([\d.-]+),\s+([\d.-]+)\s+([\d.-]+)/g)];
+    expect(cubicMatches.length).toBeGreaterThan(0);
+    for (const m of cubicMatches) {
+      const cp1y = Number(m[2]);
+      const cp2y = Number(m[4]);
+      expect(cp1y).toBeGreaterThanOrEqual(6);
+      expect(cp1y).toBeLessThanOrEqual(114);
+      expect(cp2y).toBeGreaterThanOrEqual(6);
+      expect(cp2y).toBeLessThanOrEqual(114);
+    }
+  });
+
+  it('keeps axis labels out of stretched SVG, lifts ultra-dark tints, and embeds hover tooltip data', () => {
+    expect(resolveChartStrokeColor('#D97757')).toBe('#D97757');
+    expect(resolveChartStrokeColor('#111111')).not.toBe('#111111');
+    expect(resolveChartStrokeColor('#0F172A')).not.toBe('#0F172A');
+
+    const history: HistoryPoint[] = [
+      { windowId: 'five_hour', timestamp: '2026-12-22T09:30:00Z', usedFraction: 0.1, resetsAt },
+      { windowId: 'five_hour', timestamp: '2026-12-22T10:30:00Z', usedFraction: Number.NaN, resetsAt },
+      { windowId: 'five_hour', timestamp: '2026-12-22T11:30:00Z', usedFraction: 0.35, resetsAt },
+    ];
+    const html = renderHistoryChartHtml({
+      window: win,
+      history,
+      now,
+      tintHex: '#111111',
+      clockFormat: 'twelveHour',
+    });
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('<text');
+    expect(html).toContain('history-chart-y-axis');
+    expect(html).toContain('history-chart-x-axis');
+    expect(html).toContain('data-chart-samples=');
+    expect(html).toContain('history-chart-tooltip');
   });
 });

@@ -64,7 +64,10 @@ impl ClaudeSession {
 fn extract_tier_multiplier(tier: &str) -> Option<String> {
     let lower = tier.to_ascii_lowercase();
     for token in lower.split(['_', '-', ' ']) {
-        if token.ends_with('x') && token.len() >= 2 && token[..token.len() - 1].bytes().all(|b| b.is_ascii_digit()) {
+        if token.ends_with('x')
+            && token.len() >= 2
+            && token[..token.len() - 1].bytes().all(|b| b.is_ascii_digit())
+        {
             return Some(token.to_string());
         }
     }
@@ -207,12 +210,19 @@ impl ClaudeCodeProvider {
         headers.insert("anthropic-beta".to_string(), Self::BETA_HEADER.to_string());
         headers.insert("User-Agent".to_string(), env.user_agent.clone());
         headers.insert("Accept".to_string(), "application/json".to_string());
-        env.http.send(HttpRequest::get(Self::USAGE_URL, headers)).await
+        env.http
+            .send(HttpRequest::get(Self::USAGE_URL, headers))
+            .await
     }
 
-    pub fn map_usage_body(body: &[u8], plan_name: Option<String>) -> Result<ProviderReading, ProviderError> {
+    pub fn map_usage_body(
+        body: &[u8],
+        plan_name: Option<String>,
+    ) -> Result<ProviderReading, ProviderError> {
         let root: Value = serde_json::from_slice(body).map_err(|_| {
-            ProviderError::InvalidResponse("Claude Code sent a response Cupo could not read.".into())
+            ProviderError::InvalidResponse(
+                "Claude Code sent a response Cupo could not read.".into(),
+            )
         })?;
         if !root.is_object() {
             return Err(ProviderError::InvalidResponse(
@@ -287,10 +297,16 @@ impl ClaudeCodeProvider {
         if let Some(w) = Self::named_standard(root.get("seven_day"), StandardWindow::Weekly) {
             windows.push(w);
         }
-        if let Some(w) = Self::model_window(root.get("seven_day_opus"), "weekly_opus", "Weekly · Opus") {
+        if let Some(w) =
+            Self::model_window(root.get("seven_day_opus"), "weekly_opus", "Weekly · Opus")
+        {
             windows.push(w);
         }
-        if let Some(w) = Self::model_window(root.get("seven_day_sonnet"), "weekly_sonnet", "Weekly · Sonnet") {
+        if let Some(w) = Self::model_window(
+            root.get("seven_day_sonnet"),
+            "weekly_sonnet",
+            "Weekly · Sonnet",
+        ) {
             windows.push(w);
         }
         windows
@@ -330,10 +346,7 @@ impl ClaudeCodeProvider {
         if entry.get("group").and_then(Value::as_str) != Some("weekly") {
             return None;
         }
-        let key = entry
-            .get("scope")
-            .and_then(non_blank_str)
-            .unwrap_or(kind);
+        let key = entry.get("scope").and_then(non_blank_str).unwrap_or(kind);
         if key.is_empty() {
             return None;
         }
@@ -419,8 +432,14 @@ impl UsageProvider for ClaudeCodeProvider {
     }
 
     async fn detect(&self, env: &ProviderEnv) -> DetectionResult {
-        if env.secrets.has_secret(Self::DEFAULT_KEYCHAIN_SERVICE, None).await {
-            return DetectionResult::found("Signed in — credentials found in the credential store.");
+        if env
+            .secrets
+            .has_secret(Self::DEFAULT_KEYCHAIN_SERVICE, None)
+            .await
+        {
+            return DetectionResult::found(
+                "Signed in — credentials found in the credential store.",
+            );
         }
         if env.files.exists(&Self::default_credentials_file(env)) {
             return DetectionResult::found("Signed in — credentials found in ~/.claude.");

@@ -1,5 +1,6 @@
 import './styles/app.css';
 import { getAccountIdentity, getAgentTemplate, getProviderDescriptor } from './catalog';
+import type { ChartHoverSample } from './charts';
 import { escapeHtml, formatLatestOverviewUpdate } from './format';
 import { renderAccountIcon, uiIcon } from './icons';
 import { ipc } from './ipc';
@@ -14,6 +15,7 @@ import {
 } from './views/editor';
 import { renderOverviewHtml } from './views/overview';
 import { renderPopoverHtml } from './views/popover';
+import { renderAIRewireButtonHtml } from './views/rewire';
 import { renderSettingsModalHtml, WAYBAR_SNIPPET } from './views/settings';
 import { renderSidebarListHtml, renderSidebarShellHtml } from './views/sidebar';
 import { collectUpdateUsagePayload, renderUpdateUsageModalHtml } from './views/updateUsage';
@@ -54,8 +56,21 @@ function pickJsonFile(): Promise<string | null> {
   });
 }
 
+function canManuallyUpdate(account: AgentAccount, state: UIState): boolean {
+  const identity = getAccountIdentity(account);
+  const snap = state.snapshots[account.id];
+  return (
+    identity.isManuallyTracked ||
+    snap?.source === 'manual' ||
+    (account.provider === 'geminiApp' &&
+      account.manualWindows.length > 0 &&
+      snap?.source === 'demo')
+  );
+}
+
 function renderTopHeaderHtml(state: UIState): string {
   const anyEnabled = state.accounts.some((a) => a.isEnabled);
+  const rewireBtn = renderAIRewireButtonHtml(state, 'toolbar');
 
   if (state.selection.kind === 'overview') {
     const sub = formatLatestOverviewUpdate(state.snapshots, state.now);
@@ -65,6 +80,7 @@ function renderTopHeaderHtml(state: UIState): string {
         <div class="topbar-subtitle">${escapeHtml(sub)}</div>
       </div>
       <div class="topbar-actions">
+        ${rewireBtn}
         <div class="toolbar-pill">
           <button
             type="button"
@@ -92,10 +108,11 @@ function renderTopHeaderHtml(state: UIState): string {
   if (!account) {
     return `<header class="topbar">
       <div class="topbar-titles"><div class="topbar-title">Agent</div></div>
+      <div class="topbar-actions">${rewireBtn}</div>
     </header>`;
   }
 
-  const identity = getAccountIdentity(account);
+  const isManual = canManuallyUpdate(account, state);
   const isRefreshing = state.refreshingAll || state.refreshingIds.has(account.id);
 
   return `<header class="topbar">
@@ -103,6 +120,7 @@ function renderTopHeaderHtml(state: UIState): string {
       <div class="topbar-title">${escapeHtml(account.name)}</div>
     </div>
     <div class="topbar-actions">
+      ${rewireBtn}
       <div class="toolbar-pill">
         <button
           type="button"
@@ -137,7 +155,7 @@ function renderTopHeaderHtml(state: UIState): string {
           state.moreMenuOpen
             ? `<div class="dropdown-menu" role="menu">
                 ${
-                  identity.isManuallyTracked
+                  isManual
                     ? `<button type="button" class="dropdown-item" role="menuitem" data-action="update-usage" data-account-id="${escapeHtml(account.id)}">Update Usage… <span class="shortcut">Ctrl+U</span></button>`
                     : ''
                 }
@@ -160,6 +178,7 @@ function renderContextMenuHtml(state: UIState): string {
   const account = state.accounts.find((a) => a.id === accountId);
   if (!account) return '';
   const identity = getAccountIdentity(account);
+  const isManual = canManuallyUpdate(account, state);
 
   const clampedX = Math.min(x, Math.max(8, window.innerWidth - 220));
   const clampedY = Math.min(y, Math.max(8, window.innerHeight - 280));
@@ -168,7 +187,7 @@ function renderContextMenuHtml(state: UIState): string {
     <button type="button" class="dropdown-item" role="menuitem" data-action="refresh-account" data-account-id="${escapeHtml(account.id)}" ${account.isEnabled ? '' : 'disabled'}>Refresh</button>
     <button type="button" class="dropdown-item" role="menuitem" data-action="edit-account" data-account-id="${escapeHtml(account.id)}">Edit…</button>
     ${
-      identity.isManuallyTracked
+      isManual
         ? `<button type="button" class="dropdown-item" role="menuitem" data-action="update-usage" data-account-id="${escapeHtml(account.id)}">Update Usage…</button>`
         : ''
     }
@@ -346,6 +365,10 @@ function wireEvents(root: HTMLElement, popover: boolean) {
       }
       if (target.closest('[data-action="refresh-all"]')) {
         void store.refreshAll();
+        return;
+      }
+      if (target.closest('[data-action="ai-rewire-run"]')) {
+        void store.runAiRewireQuick();
         return;
       }
       return;
@@ -676,6 +699,77 @@ function wireEvents(root: HTMLElement, popover: boolean) {
     });
   });
 
+  // Interactive hover tooltips for detail history charts
+  const chartSamplesCache = new WeakMap<HTMLElement, ChartHoverSample[]>();
+  const getChartSamples = (plot: HTMLElement): ChartHoverSample[] => {
+    const cached = chartSamplesCache.get(plot);
+    if (cached) return cached;
+    const raw = plot.getAttribute('data-chart-samples');
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as ChartHoverSample[];
+      if (Array.isArray(parsed)) {
+        chartSamplesCache.set(plot, parsed);
+        return parsed;
+      }
+    } catch {
+      // ignore malformed chart metadata
+    }
+    return [];
+  };
+
+  const hideChartHover = (plot: HTMLElement) => {
+    plot.querySelector('.chart-hover-crosshair')?.classList.add('hidden');
+    plot.querySelector('.chart-hover-dot')?.classList.add('hidden');
+    plot.querySelector('.history-chart-tooltip')?.classList.add('hidden');
+  };
+
+  root.addEventListener('mousemove', (ev) => {
+    const plot = (ev.target as HTMLElement | null)?.closest<HTMLElement>('.history-chart-plot');
+    if (!plot) return;
+    const samples = getChartSamples(plot);
+    if (samples.length === 0) return;
+    const rect = plot.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const cursorPct = Math.max(0, Math.min(100, ((ev.clientX - rect.left) / rect.width) * 100));
+    let nearest = samples[0];
+    let bestDist = Math.abs(nearest.xPct - cursorPct);
+    for (let i = 1; i < samples.length; i++) {
+      const dist = Math.abs(samples[i].xPct - cursorPct);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = samples[i];
+      }
+    }
+
+    const line = plot.querySelector<HTMLElement>('.chart-hover-crosshair');
+    const dot = plot.querySelector<HTMLElement>('.chart-hover-dot');
+    const tip = plot.querySelector<HTMLElement>('.history-chart-tooltip');
+    if (line) {
+      line.style.left = `${nearest.xPct}%`;
+      line.classList.remove('hidden');
+    }
+    if (dot) {
+      dot.style.left = `${nearest.xPct}%`;
+      dot.style.top = `${nearest.yPct}%`;
+      dot.classList.remove('hidden');
+    }
+    if (tip) {
+      tip.textContent = `${nearest.used} used · ${nearest.left} left · ${nearest.time}`;
+      tip.classList.toggle('is-right-aligned', nearest.xPct > 62);
+      tip.style.left = `${Math.max(4, Math.min(96, nearest.xPct))}%`;
+      tip.classList.remove('hidden');
+    }
+  });
+
+  root.addEventListener('mouseout', (ev) => {
+    const plot = (ev.target as HTMLElement | null)?.closest<HTMLElement>('.history-chart-plot');
+    if (!plot) return;
+    const next = ev.relatedTarget as Node | null;
+    if (next && plot.contains(next)) return;
+    hideChartHover(plot);
+  });
+
   // Keyboard support for agent card Enter/Space
   root.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' || ev.key === ' ') {
@@ -902,6 +996,9 @@ async function handleAction(action: string, accountId: string | null, el: HTMLEl
         store.showToast('Usage history cleared', 'info');
       }
       break;
+    case 'ai-rewire-run':
+      await store.runAiRewireQuick();
+      break;
     case 'ai-rewire-rebuild':
       await store.runAIRewire({ action: 'rebuild' });
       break;
@@ -1012,6 +1109,11 @@ function wireKeyboardShortcuts(popover: boolean) {
       store.selectOverview();
       return;
     }
+    if (mod && ev.shiftKey && key === 'b') {
+      ev.preventDefault();
+      void store.runAiRewireQuick();
+      return;
+    }
     if (mod && ev.shiftKey && key === 'r') {
       ev.preventDefault();
       if (store.state.selection.kind === 'agent') {
@@ -1037,7 +1139,7 @@ function wireKeyboardShortcuts(popover: boolean) {
       ev.preventDefault();
       editor.openEdit(acc);
       store.openModal({ kind: 'editAgent', accountId: acc.id });
-    } else if (mod && key === 'u' && getAccountIdentity(acc).isManuallyTracked) {
+    } else if (mod && key === 'u' && canManuallyUpdate(acc, store.state)) {
       ev.preventDefault();
       store.openModal({ kind: 'updateUsage', accountId: acc.id });
     } else if (mod && key === 'd') {

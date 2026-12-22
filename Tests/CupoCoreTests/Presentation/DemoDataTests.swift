@@ -69,24 +69,22 @@ import Testing
             #expect(account.manualWindows.isEmpty)
         }
         let custom = accounts.first(where: { $0.name == "Custom Agent" })
-        // The anchors are the next resets: 3 hours and 5 days after the clock.
+        // The anchors are the next resets: 3 hours and 5 days after the clock; Weekly has not been entered yet.
         #expect(custom?.manualWindows.map(\.anchor) == [now.addingTimeInterval(10_800), now.addingTimeInterval(432_000)])
-        #expect(custom?.manualWindows.map(\.usedPercent) == [35, 20])
+        #expect(custom?.manualWindows.map(\.usedPercent) == [35, 0])
+        #expect(custom?.manualWindows.map(\.hasEnteredUsage) == [true, false])
 
-        // The Gemini app has its 5-hour window entered, and its weekly window has not been entered yet.
+        // The Gemini app is read automatically and carries no hand-entered windows.
         let gemini = try account(named: "Gemini")
-        #expect(gemini.manualWindows.map(\.usedPercent) == [23, 0])
-        #expect(gemini.manualWindows.map(\.hasEnteredUsage) == [true, false])
-        #expect(gemini.manualWindows.map(\.anchor) == [now.addingTimeInterval(9_000), now.addingTimeInterval(388_800)])
+        #expect(gemini.manualWindows.isEmpty)
     }
 
-    @Test func theGeminiAppHasOneEnteredWindowAndOneThatIsNotEnteredYet() async throws {
+    @Test func theGeminiAppReportsItsTwoChatWindowsFromDemoData() async throws {
         let gemini = try await reading(.geminiApp)
-        #expect(gemini.windows.map(\.id) == ["manual:CA5E0000-0000-4000-8000-000000000121", "manual:CA5E0000-0000-4000-8000-000000000122"])
-        #expect(gemini.windows.map(\.usedFraction) == [0.23, 0])
-        #expect(gemini.windows.map(\.note) == [nil, WindowNotes.notEntered])
-        #expect(gemini.windows[0].resetsAt != nil)
-        #expect(gemini.windows[1].resetsAt == nil)
+        #expect(gemini.planName == "Pro")
+        #expect(gemini.windows.map(\.id) == ["five_hour", "weekly"])
+        #expect(gemini.windows.map(\.usedFraction) == [0.23, 0.14])
+        #expect(gemini.windows.allSatisfy { $0.resetsAt != nil })
     }
 
     @Test func openCodeReportsItsFreeRequestsItsBudgetAndItsUsage() async throws {

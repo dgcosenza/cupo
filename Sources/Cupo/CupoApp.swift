@@ -58,6 +58,7 @@ struct CupoApp: App {
             RootView(windowSize: options.windowSize, isBackground: options.isBackground)
                 .environment(model)
                 .environment(router)
+                .environment(aiRewire)
                 .environment(\.cupoMotionEnabled, options.isMotionEnabled)
         }
         // The scene is created at the size `--window-size` asks for, so the window never has to be resized after it appears.
@@ -65,13 +66,14 @@ struct CupoApp: App {
         .defaultLaunchBehavior(.presented)
         .restorationBehavior(.disabled)
         .commands {
-            CupoCommands(model: model, router: router)
+            CupoCommands(model: model, router: router, aiRewire: aiRewire)
         }
 
         MenuBarExtra {
             MenuBarContentView()
                 .environment(model)
                 .environment(router)
+                .environment(aiRewire)
                 .environment(\.cupoMotionEnabled, options.isMotionEnabled)
         } label: {
             MenuBarLabelView()

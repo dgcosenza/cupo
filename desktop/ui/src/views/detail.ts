@@ -244,7 +244,11 @@ export function renderDetailHtml(state: UIState, accountId: string): string {
         </div>
         <div class="detail-header-buttons">
           ${
-            identity.isManuallyTracked
+            identity.isManuallyTracked ||
+            snapshot?.source === 'manual' ||
+            (account.provider === 'geminiApp' &&
+              account.manualWindows.length > 0 &&
+              snapshot?.source === 'demo')
               ? `<button type="button" class="btn btn-subtle" data-action="update-usage" data-account-id="${escapeHtml(account.id)}">Update Usage…</button>`
               : ''
           }

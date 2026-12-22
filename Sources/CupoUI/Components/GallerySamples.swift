@@ -44,5 +44,5 @@ enum GallerySamples {
     static let tintAccount = AgentAccount(name: "Grok Build", provider: .grokBuild, tintHex: "#0A84FF")
     static let missingSymbolAccount = AgentAccount(name: "Claude Code", provider: .claudeCode, symbolName: "not.a.real.symbol")
     /// A hand-maintained agent, whose card offers Update Usage in its footer.
-    static let handMaintainedAccount = AgentAccount(name: "Gemini", provider: .geminiApp)
+    static let handMaintainedAccount = AgentAccount(name: "Custom Agent", provider: .manual)
 }

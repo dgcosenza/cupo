@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use chrono::Utc;
 
+use cupo_core::ai_rewire::AiRewireBridge;
 use cupo_core::catalog::ProviderCatalog;
 use cupo_core::demo::DemoEnvironment;
 use cupo_core::omarchy::OmarchyTheme;
@@ -45,6 +46,73 @@ async fn main() -> ExitCode {
         Command::HyprlandCheck { json } => {
             let report = run_hyprland_check();
             print!("{}", format_hyprland_report(&report, json));
+            ExitCode::SUCCESS
+        }
+        Command::AiRewire(opts) => {
+            let Some(bridge) = AiRewireBridge::discover() else {
+                if opts.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "available": false,
+                            "status": "Not installed",
+                            "sessionCount": 0,
+                            "memoryFileCount": 0,
+                            "lastRebuiltAt": serde_json::Value::Null
+                        })
+                    );
+                } else {
+                    println!("AI-Rewire: Not installed");
+                }
+                return ExitCode::SUCCESS;
+            };
+            if opts.run {
+                if let Err(err) = bridge.run() {
+                    if opts.json {
+                        println!(
+                            "{}",
+                            serde_json::json!({
+                                "available": true,
+                                "error": err.to_string()
+                            })
+                        );
+                    } else {
+                        eprintln!("cupo-probe: {err}");
+                    }
+                    return ExitCode::from(1);
+                }
+            }
+            let summary = bridge
+                .status_json()
+                .ok()
+                .map(|v| AiRewireBridge::parse_status_json(&v))
+                .unwrap_or_default();
+            if opts.json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "available": true,
+                        "binaryPath": bridge.binary_path().to_string_lossy(),
+                        "brainDir": bridge.brain_dir().to_string_lossy(),
+                        "sessionCount": summary.session_count,
+                        "memoryFileCount": summary.memory_file_count,
+                        "lastRebuiltAt": summary.last_rebuilt_at,
+                        "status": if opts.run { "Rebuilt" } else { "Ready" }
+                    }))
+                    .unwrap_or_else(|_| "{}".into())
+                );
+            } else {
+                println!(
+                    "AI-Rewire: Ready ({} sessions, {} memory files{})",
+                    summary.session_count,
+                    summary.memory_file_count,
+                    summary
+                        .last_rebuilt_at
+                        .as_deref()
+                        .map(|d| format!(", last run {d}"))
+                        .unwrap_or_default()
+                );
+            }
             ExitCode::SUCCESS
         }
         Command::Waybar(opts) => {

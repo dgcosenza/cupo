@@ -108,6 +108,8 @@ pub fn run() {
             commands::open_external_url,
             commands::open_main_window,
             commands::quit_app,
+            commands::get_ai_rewire_status,
+            commands::run_ai_rewire,
             commands::ai_rewire_status,
             commands::ai_rewire_action,
         ])

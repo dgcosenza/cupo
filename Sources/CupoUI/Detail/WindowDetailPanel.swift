@@ -12,7 +12,7 @@ struct WindowDetailPanel: View {
     let readingAt: Date
     let mode: UsageDisplayMode
     let locale: Locale
-    let tint: Color
+    let tintRGB: HexRGB
     /// When set, the ring and the time bar draw in from zero after this delay the first time the panel appears.
     var entranceDelay: TimeInterval? = nil
     @Environment(\.cupoMotion) private var motion
@@ -45,7 +45,7 @@ struct WindowDetailPanel: View {
             }
             if showsChart {
                 HistoryChartView(window: window, history: history, now: now, readingAt: readingAt,
-                                 tint: tint, locale: locale)
+                                 tintRGB: tintRGB, locale: locale)
             }
         }
         // A panel keeps its own height and starts at the top, so a window that has not started is not drawn as a tall,

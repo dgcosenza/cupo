@@ -195,7 +195,12 @@ impl DemoCatalog {
                         used_fraction: 0.42,
                         is_disabled: false,
                         note: None,
-                        tokens: Some(TokenTally::new(2_100_000, 9_300_000, 268_000_000, 2_800_000)),
+                        tokens: Some(TokenTally::new(
+                            2_100_000,
+                            9_300_000,
+                            268_000_000,
+                            2_800_000,
+                        )),
                         tokens_left: None,
                         reading: ReadingState::Current,
                         follows_calendar_month: false,
@@ -211,7 +216,12 @@ impl DemoCatalog {
                         used_fraction: 0.61,
                         is_disabled: false,
                         note: None,
-                        tokens: Some(TokenTally::new(9_400_000, 31_000_000, 3_090_000_000, 21_000_000)),
+                        tokens: Some(TokenTally::new(
+                            9_400_000,
+                            31_000_000,
+                            3_090_000_000,
+                            21_000_000,
+                        )),
                         tokens_left: None,
                         reading: ReadingState::Current,
                         follows_calendar_month: false,
@@ -287,7 +297,12 @@ impl DemoCatalog {
                         used_fraction: 0.88,
                         is_disabled: false,
                         note: None,
-                        tokens: Some(TokenTally::new(1_100_000, 2_400_000, 118_000_000, 6_300_000)),
+                        tokens: Some(TokenTally::new(
+                            1_100_000,
+                            2_400_000,
+                            118_000_000,
+                            6_300_000,
+                        )),
                         tokens_left: None,
                         reading: ReadingState::Current,
                         follows_calendar_month: false,
@@ -303,7 +318,12 @@ impl DemoCatalog {
                         used_fraction: 0.35,
                         is_disabled: false,
                         note: None,
-                        tokens: Some(TokenTally::new(6_000_000, 14_000_000, 1_480_000_000, 98_000_000)),
+                        tokens: Some(TokenTally::new(
+                            6_000_000,
+                            14_000_000,
+                            1_480_000_000,
+                            98_000_000,
+                        )),
                         tokens_left: None,
                         reading: ReadingState::Current,
                         follows_calendar_month: false,
@@ -683,7 +703,8 @@ impl DemoCatalog {
         spec.windows
             .iter()
             .map(|wspec| {
-                let mut w = QuotaWindow::new(wspec.id, wspec.kind, wspec.title, wspec.used_fraction);
+                let mut w =
+                    QuotaWindow::new(wspec.id, wspec.kind, wspec.title, wspec.used_fraction);
                 w.group = wspec.group.map(str::to_string);
                 w.resets_at = wspec
                     .resets_in
@@ -956,7 +977,10 @@ mod tests {
         assert_eq!(env.snapshots.len(), 13);
 
         // Paused agent
-        assert!(env.accounts.iter().any(|a| !a.is_enabled && a.name == "Grok Build — Personal"));
+        assert!(env
+            .accounts
+            .iter()
+            .any(|a| !a.is_enabled && a.name == "Grok Build — Personal"));
         // Failed refresh keeping previous windows
         let codex_team = env
             .accounts

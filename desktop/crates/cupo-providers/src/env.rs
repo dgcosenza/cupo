@@ -76,11 +76,7 @@ impl HttpRequest {
         }
     }
 
-    pub fn post(
-        url: impl Into<String>,
-        headers: BTreeMap<String, String>,
-        body: Vec<u8>,
-    ) -> Self {
+    pub fn post(url: impl Into<String>, headers: BTreeMap<String, String>, body: Vec<u8>) -> Self {
         Self {
             method: "POST".to_string(),
             url: url.into(),
@@ -165,7 +161,9 @@ impl ReqwestHttpClient {
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(15))
             .build()
-            .map_err(|e| ProviderError::Network(format!("HTTP client initialization failed: {e}")))?;
+            .map_err(|e| {
+                ProviderError::Network(format!("HTTP client initialization failed: {e}"))
+            })?;
         Ok(Self { client })
     }
 }
@@ -185,10 +183,9 @@ impl HttpClient for ReqwestHttpClient {
             builder = builder.body(body);
         }
 
-        let resp = builder
-            .send()
-            .await
-            .map_err(|_| ProviderError::Network("Could not reach the provider right now.".into()))?;
+        let resp = builder.send().await.map_err(|_| {
+            ProviderError::Network("Could not reach the provider right now.".into())
+        })?;
 
         let status = resp.status().as_u16();
         let mut headers = BTreeMap::new();
@@ -367,8 +364,7 @@ impl SecretStore for KeyringSecretStore {
                         Ok(pw) => return Ok(Some(SecretString::new(pw))),
                         Err(keyring::Error::NoEntry) => continue,
                         Err(
-                            keyring::Error::PlatformFailure(_)
-                            | keyring::Error::NoStorageAccess(_),
+                            keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_),
                         ) => {
                             Self::mark_linux_secret_service_unavailable();
                             return Ok(None);
@@ -450,8 +446,7 @@ impl SecretStore for KeyringSecretStore {
                         }
                         Err(keyring::Error::NoEntry) => continue,
                         Err(
-                            keyring::Error::PlatformFailure(_)
-                            | keyring::Error::NoStorageAccess(_),
+                            keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_),
                         ) => {
                             Self::mark_linux_secret_service_unavailable();
                             return false;
@@ -543,8 +538,19 @@ pub trait FileAccess: Send + Sync {
     fn exists(&self, path: &Path) -> bool;
     fn read_bytes(&self, path: &Path) -> Result<Vec<u8>, std::io::Error>;
     fn file_size(&self, path: &Path) -> Option<u64>;
-    fn read_range(&self, path: &Path, offset: u64, max_len: usize) -> Result<Vec<u8>, std::io::Error>;
+    fn read_range(
+        &self,
+        path: &Path,
+        offset: u64,
+        max_len: usize,
+    ) -> Result<Vec<u8>, std::io::Error>;
     fn list_dir(&self, path: &Path) -> Result<Vec<PathBuf>, std::io::Error>;
+    fn modified_time(&self, path: &Path) -> Option<DateTime<Utc>> {
+        fs::metadata(path)
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .map(DateTime::<Utc>::from)
+    }
     fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
         fs::canonicalize(path).ok()
     }
@@ -566,7 +572,12 @@ impl FileAccess for OsFileAccess {
         fs::metadata(path).ok().map(|m| m.len())
     }
 
-    fn read_range(&self, path: &Path, offset: u64, max_len: usize) -> Result<Vec<u8>, std::io::Error> {
+    fn read_range(
+        &self,
+        path: &Path,
+        offset: u64,
+        max_len: usize,
+    ) -> Result<Vec<u8>, std::io::Error> {
         let mut f = File::open(path)?;
         f.seek(SeekFrom::Start(offset))?;
         let mut buf = vec![0u8; max_len];
@@ -640,11 +651,20 @@ impl OsProcessRunner {
             dirs_list.push(home.join(".local").join("bin"));
             dirs_list.push(home.join(".cargo").join("bin"));
             dirs_list.push(home.join(".npm-global").join("bin"));
+            dirs_list.push(home.join(".nvm").join("current").join("bin"));
+            dirs_list.push(home.join(".volta").join("bin"));
+            dirs_list.push(home.join(".bun").join("bin"));
+            dirs_list.push(home.join(".local").join("share").join("pnpm"));
             #[cfg(target_os = "windows")]
             {
                 if let Some(appdata) = dirs::config_dir() {
                     dirs_list.push(appdata.join("npm"));
                 }
+                if let Some(local) = dirs::data_local_dir() {
+                    dirs_list.push(local.join("Programs"));
+                    dirs_list.push(local.join("pnpm"));
+                }
+                dirs_list.push(home.join("scoop").join("shims"));
             }
         }
         #[cfg(not(target_os = "windows"))]
@@ -765,10 +785,7 @@ impl ProcessRunner for OsProcessRunner {
             .take()
             .ok_or_else(|| ProviderError::Network("Could not open process stdout.".into()))?;
 
-        let write_payload: String = stdin_lines
-            .iter()
-            .map(|l| format!("{l}\n"))
-            .collect();
+        let write_payload: String = stdin_lines.iter().map(|l| format!("{l}\n")).collect();
         let fut = async {
             let _ = stdin.write_all(write_payload.as_bytes()).await;
             let _ = stdin.flush().await;
@@ -849,7 +866,10 @@ impl ProviderEnv {
         if trimmed == "~" {
             return self.home_dir.clone();
         }
-        if let Some(rest) = trimmed.strip_prefix("~/").or_else(|| trimmed.strip_prefix("~\\")) {
+        if let Some(rest) = trimmed
+            .strip_prefix("~/")
+            .or_else(|| trimmed.strip_prefix("~\\"))
+        {
             return self.home_dir.join(rest);
         }
         PathBuf::from(trimmed)
@@ -906,7 +926,10 @@ pub mod fakes {
     #[async_trait]
     impl HttpClient for FakeHttpClient {
         async fn send(&self, request: HttpRequest) -> Result<HttpResponse, ProviderError> {
-            self.requests.lock().expect("requests").push(request.clone());
+            self.requests
+                .lock()
+                .expect("requests")
+                .push(request.clone());
             let mut q = self.queue.lock().expect("queue");
             if !q.is_empty() {
                 return q.remove(0);
@@ -992,6 +1015,7 @@ pub mod fakes {
     #[derive(Default)]
     pub struct InMemoryFileAccess {
         files: Mutex<BTreeMap<PathBuf, Vec<u8>>>,
+        mtimes: Mutex<BTreeMap<PathBuf, DateTime<Utc>>>,
     }
 
     impl InMemoryFileAccess {
@@ -1000,7 +1024,24 @@ pub mod fakes {
         }
 
         pub fn insert(&self, path: impl Into<PathBuf>, bytes: impl Into<Vec<u8>>) {
-            self.files.lock().expect("files").insert(path.into(), bytes.into());
+            self.files
+                .lock()
+                .expect("files")
+                .insert(path.into(), bytes.into());
+        }
+
+        pub fn insert_with_mtime(
+            &self,
+            path: impl Into<PathBuf>,
+            bytes: impl Into<Vec<u8>>,
+            mtime: DateTime<Utc>,
+        ) {
+            let p = path.into();
+            self.files
+                .lock()
+                .expect("files")
+                .insert(p.clone(), bytes.into());
+            self.mtimes.lock().expect("mtimes").insert(p, mtime);
         }
     }
 
@@ -1049,6 +1090,18 @@ pub mod fakes {
             out.sort();
             Ok(out)
         }
+
+        fn modified_time(&self, path: &Path) -> Option<DateTime<Utc>> {
+            self.mtimes.lock().expect("mtimes").get(path).copied()
+        }
+
+        fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
+            if self.exists(path) {
+                Some(path.to_path_buf())
+            } else {
+                None
+            }
+        }
     }
 
     #[derive(Default)]
@@ -1082,7 +1135,11 @@ pub mod fakes {
     #[async_trait]
     impl ProcessRunner for FakeProcessRunner {
         fn locate(&self, tool_name: &str) -> Option<PathBuf> {
-            self.located.lock().expect("located").get(tool_name).cloned()
+            self.located
+                .lock()
+                .expect("located")
+                .get(tool_name)
+                .cloned()
         }
 
         async fn run(

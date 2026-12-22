@@ -28,8 +28,8 @@ struct UsageUpdateRulesTests {
 
     @Test("Only a hand-maintained agent offers Update Usage")
     func offers() {
-        #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .geminiApp)))
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .manual)))
+        #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .geminiApp)) == false)
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .claudeCode)) == false)
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .openCode)) == false)
     }

@@ -335,10 +335,7 @@ fn validate_url_template(template: &str, self_hosted: bool) -> Result<(), Provid
         return Err(invalid_def());
     }
     let rest = &template["https://".len()..];
-    let authority = rest
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or("");
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     if authority.is_empty() || authority.contains("{{") || authority.contains("}}") {
         return Err(invalid_def());
     }
@@ -408,7 +405,10 @@ fn parse_credentials(val: Option<&Value>) -> Result<CredentialsSpec, ProviderErr
         if !setting_key_regex().is_match(&key) {
             return Err(invalid_def());
         }
-        let required = f.get("required").and_then(Value::as_bool).ok_or_else(invalid_def)?;
+        let required = f
+            .get("required")
+            .and_then(Value::as_bool)
+            .ok_or_else(invalid_def)?;
         settings.push(SettingSpec {
             key,
             label: non_empty_str(f.get("label"))?,
@@ -428,7 +428,10 @@ fn parse_credentials(val: Option<&Value>) -> Result<CredentialsSpec, ProviderErr
     })
 }
 
-fn parse_requests(val: Option<&Value>, self_hosted: bool) -> Result<Vec<RequestSpec>, ProviderError> {
+fn parse_requests(
+    val: Option<&Value>,
+    self_hosted: bool,
+) -> Result<Vec<RequestSpec>, ProviderError> {
     let arr = val.and_then(Value::as_array).ok_or_else(invalid_def)?;
     if arr.is_empty() || arr.len() > 3 {
         return Err(invalid_def());
