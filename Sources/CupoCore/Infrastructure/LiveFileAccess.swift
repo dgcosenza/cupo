@@ -20,9 +20,9 @@ public struct LiveFileAccess: FileAccess {
         try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])
     }
 
-    /// The file’s modification date, or `nil` when it cannot be read.
+    /// The file’s modification date, following symbolic links, or `nil` when it cannot be read.
     public func modificationDate(of url: URL) -> Date? {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path)
         return attributes?[.modificationDate] as? Date
     }
 

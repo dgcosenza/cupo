@@ -1,0 +1,40 @@
+[package]
+name = "cupo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Cupo native cross-platform AI agent quota monitor desktop shell (Tauri v2, Linux Hyprland/Omarchy/CachyOS & Windows 11)."
+default-run = "cupo"
+
+[lib]
+name = "cupo_desktop_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cupo"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cupo-core.workspace = true
+cupo-providers.workspace = true
+chrono.workspace = true
+dirs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.55"
+
+[dev-dependencies]
+tempfile.workspace = true

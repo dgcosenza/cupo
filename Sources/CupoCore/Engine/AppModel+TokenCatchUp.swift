@@ -5,17 +5,21 @@ extension AppModel {
     /// which counts again (E4.2).
     static let maximumCatchUpCalls = 200
 
-    /// Starts the catch-up count of `account`, unless one already runs for it or the app is quitting. It is one background task
-    /// of utility priority per account at most. It reads the agent’s logs only: no provider is asked (E4.2).
-    func startCatchUp(for account: AgentAccount, reader: any TokenLogReader, targets: [TokenCountTarget]) {
+    /// Starts the catch-up count of `account`, unless one already runs for it, the account is gone or disabled, a newer
+    /// reading has already superseded `epoch`, or the app is quitting. It is one background task of utility priority per
+    /// account at most. It reads the agent’s logs only: no provider is asked (E4.2).
+    func startCatchUp(for account: AgentAccount, reader: any TokenLogReader, targets: [TokenCountTarget],
+                      epoch: UInt64? = nil) {
         let id = account.id
-        guard !isTerminating else { return }
+        guard !isTerminating, self.account(id: id)?.isEnabled == true else { return }
+        let currentEpoch = tokenFigureEpoch[id] ?? 0
+        let activeEpoch = epoch ?? currentEpoch
+        guard activeEpoch == currentEpoch else { return }
         if let existing = catchUpCounts[id], !existing.isCancelled { return }
-        let epoch = tokenFigureEpoch[id] ?? 0
-        catchUpEpoch[id] = epoch
+        catchUpEpoch[id] = activeEpoch
         catchUpCounts[id] = Task(priority: .utility) { [weak self] in
-            await self?.runCatchUp(accountID: id, reader: reader, targets: targets, startedEpoch: epoch)
-            guard let self, self.catchUpEpoch[id] == epoch else { return }
+            await self?.runCatchUp(accountID: id, reader: reader, targets: targets, startedEpoch: activeEpoch)
+            guard let self, self.catchUpEpoch[id] == activeEpoch else { return }
             self.catchUpCounts[id] = nil
             self.catchUpEpoch[id] = nil
         }
@@ -26,9 +30,11 @@ extension AppModel {
     /// written into the snapshot.
     func runCatchUp(accountID: UUID, reader: any TokenLogReader, targets: [TokenCountTarget],
                     startedEpoch: UInt64? = nil) async {
+        await beforeCatchUp?(accountID)
         let intervals = targets.map(\.interval)
         for _ in 0..<Self.maximumCatchUpCalls {
             guard !Task.isCancelled, !isTerminating, let target = account(id: accountID), target.isEnabled else { return }
+            if let startedEpoch, tokenFigureEpoch[accountID] != startedEpoch { return }
             switch await tokenLedger.count(for: target, reader: reader, intervals: intervals) {
             case .backlog:
                 await Task.yield()

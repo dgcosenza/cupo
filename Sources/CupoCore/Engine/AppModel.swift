@@ -59,6 +59,9 @@ public final class AppModel {
     /// How many readings have asked for token figures for each account. A catch-up count writes only while this is still
     /// the generation it started in.
     @ObservationIgnored var tokenFigureEpoch: [UUID: UInt64] = [:]
+    /// Hook run at the start of a catch-up count before it touches the ledger. `nil` in production; tests use it to hold a
+    /// catch-up deterministically without racing on task scheduling.
+    @ObservationIgnored var beforeCatchUp: (@MainActor @Sendable (UUID) async -> Void)?
     /// `true` once `prepareForTermination()` has run. No catch-up count starts or goes on after that.
     @ObservationIgnored var isTerminating = false
     /// The figures of a catch-up count that finished while a refresh of its account was in flight. That refresh stores a new

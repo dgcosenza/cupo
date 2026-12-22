@@ -25,8 +25,8 @@ extension DeclarativeEvaluator {
     }
 
     static func renderPercent(_ value: FactValue) -> String? {
-        guard case .number(let number) = value, number.isFinite else { return nil }
-        let rounded = Int(number.rounded())
+        guard case .number(let number) = value, number.isFinite,
+              let rounded = Int(exactly: number.rounded()) else { return nil }
         return "\(rounded)%"
     }
 

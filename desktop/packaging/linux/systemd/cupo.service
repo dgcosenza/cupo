@@ -1,0 +1,26 @@
+[Unit]
+Description=Cupo — AI Agent Quota & Usage Monitor
+Documentation=https://github.com/dgcosenza/cupo
+PartOf=graphical-session.target
+After=graphical-session.target hyprland-session.target waybar.service
+ConditionEnvironment=|WAYLAND_DISPLAY
+ConditionEnvironment=|DISPLAY
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cupo --tray
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+
+# Process hardening.
+# ProtectHome is intentionally omitted because Cupo performs read-only checks
+# on local agent state in ~/.claude, ~/.codex, ~/.gemini, ~/.grok, and
+# ~/.local/share/opencode.
+NoNewPrivileges=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=graphical-session.target

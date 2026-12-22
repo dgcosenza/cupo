@@ -67,6 +67,12 @@ extension AppModel {
                 persistSnapshots()
                 deleteStoredHistory(for: account.id)
             }
+            if changesData || !updated.isEnabled {
+                tokenFigureEpoch[account.id, default: 0] += 1
+                pendingTokenFigures[account.id] = nil
+                catchUpCounts.removeValue(forKey: account.id)?.cancel()
+                catchUpEpoch[account.id] = nil
+            }
             configRevisions[account.id, default: 0] += 1
             consecutiveFailures[account.id] = 0
             lastErrors[account.id] = nil
@@ -88,6 +94,12 @@ extension AppModel {
         replaceAccounts(list)
         persistAccounts()
         configRevisions[id, default: 0] += 1
+        if !isEnabled {
+            tokenFigureEpoch[id, default: 0] += 1
+            pendingTokenFigures[id] = nil
+            catchUpCounts.removeValue(forKey: id)?.cancel()
+            catchUpEpoch[id] = nil
+        }
         if isEnabled {
             scheduleEditRefresh(for: id)
         }
@@ -157,6 +169,7 @@ extension AppModel {
         editRefreshTasks.removeValue(forKey: id)?.cancel()
         catchUpCounts.removeValue(forKey: id)?.cancel()
         catchUpEpoch[id] = nil
+        tokenFigureEpoch[id] = nil
         deleteStoredHistory(for: id)
     }
 

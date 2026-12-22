@@ -212,10 +212,10 @@ final class TokenFiguresHarness {
     }
 
     @Test func aCountLeftUnfinishedIsPublishedWithoutFiguresAndTheNextRefreshFinishesIt() async {
-        // The read budget is smaller than the log, so the first count leaves a backlog. The catch-up count of the account is
-        // held at its start: a task that waits on a gate takes its place, so no second count starts (E4.2). The reading is
-        // published without figures, and no thread is blocked. Once the gate opens, the next refresh counts on, and the catch-up
-        // it starts finishes the log and writes the figures.
+        // The read budget is smaller than the log, so the first count leaves a backlog and starts a catch-up count.
+        // The catch-up count is held at its start by a gate, so no second ledger call runs until the test releases it
+        // (E4.2). The reading is published without figures, and no thread is blocked. Once the gate is cleared, the next
+        // refresh cancels the held catch-up, counts on, and its catch-up finishes the log and writes the figures.
         var limits = TokenLedger.Limits()
         limits.readBudget = 40
         limits.chunkSize = 16
@@ -223,21 +223,24 @@ final class TokenFiguresHarness {
         let harness = TokenFiguresHarness(reading: reading([window("five", used: 0.42)]), reader: reader, tokenLimits: limits)
         writeLog(harness)
         let gate = CatchUpGate()
-        harness.model.catchUpCounts[TokenFiguresHarness.account.id] = Task { await gate.wait() }
+        harness.model.beforeCatchUp = { _ in await gate.wait() }
 
         await harness.refresh()
 
         #expect(harness.windows.first?.usedFraction == 0.42)
         #expect(harness.windows.first?.tokensUsed == nil)
+        #expect(harness.model.catchUpCounts[TokenFiguresHarness.account.id] != nil)
 
-        // Release the held place. An automatic refresh: a user refresh within five seconds of the last one would be ignored.
-        await gate.open()
-        harness.model.catchUpCounts[TokenFiguresHarness.account.id] = nil
+        // Remove the hold before the next refresh, then open the gate so the cancelled first catch-up exits cleanly.
+        // An automatic refresh: a user refresh within five seconds of the last one would be ignored.
+        harness.model.beforeCatchUp = nil
         await harness.model.refresh(id: TokenFiguresHarness.account.id, userInitiated: false)
+        await gate.open()
         let finished = await pollUntil { harness.windows.first?.tokensUsed != nil }
 
         #expect(finished)
         #expect(harness.windows.first?.tokensUsed == 1_050)
         #expect(harness.windows.first?.estimatedTokensLeft == 1_450)
+        await harness.model.prepareForTermination()
     }
 }

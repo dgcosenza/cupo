@@ -1,0 +1,27 @@
+[Desktop Entry]
+Version=1.5
+Type=Application
+Name=Cupo
+GenericName=AI Quota Monitor
+Comment=Monitor AI coding agent quotas, reset timers, and token usage
+Exec=cupo %u
+TryExec=cupo
+Icon=net.fnxlabs.cupo
+Terminal=false
+StartupNotify=true
+StartupWMClass=net.fnxlabs.cupo
+Categories=Utility;Development;Monitor;
+Keywords=ai;quota;usage;claude;codex;gemini;copilot;hyprland;monitor;
+Actions=open-overview;toggle-popover;demo-mode;
+
+[Desktop Action open-overview]
+Name=Open Overview
+Exec=cupo --show overview
+
+[Desktop Action toggle-popover]
+Name=Toggle Popover
+Exec=cupo --toggle-popover
+
+[Desktop Action demo-mode]
+Name=Launch in Demo Mode
+Exec=cupo --demo

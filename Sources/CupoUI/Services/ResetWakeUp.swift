@@ -19,13 +19,17 @@ enum ResetWakeUp {
         return soonest
     }
 
+    /// The longest single sleep chunk (one day), preventing `Duration.seconds` overflow on far-future dates
+    /// and ensuring timely wake-up after clock jumps or sleep.
+    private static let maximumSleepChunk: TimeInterval = 86_400
+
     /// Suspends until the clock has reached `date`. A sleep that the system ends early is resumed for the rest of the time, and
     /// a cancelled task returns at once.
     static func sleep(until date: Date) async {
         while !Task.isCancelled {
             let remaining = date.timeIntervalSinceNow
-            guard remaining > 0 else { return }
-            try? await Task.sleep(for: .seconds(remaining))
+            guard remaining.isFinite, remaining > 0 else { return }
+            try? await Task.sleep(for: .seconds(min(remaining, maximumSleepChunk)))
         }
     }
 }

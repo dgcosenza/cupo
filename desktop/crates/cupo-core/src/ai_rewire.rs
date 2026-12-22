@@ -1,0 +1,375 @@
+//! Safe bridge to the local `ai-rewire` CLI when installed.
+//!
+//! Invokes `ai-rewire` directly (no shell), with strict skill-name validation and minimal env.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+use uuid::Uuid;
+
+use crate::redactor::SecretRedactor;
+
+#[derive(Debug, Error)]
+pub enum AiRewireError {
+    #[error("ai-rewire is not installed.")]
+    NotInstalled,
+    #[error("Invalid skill name: {0}")]
+    InvalidSkillName(String),
+    #[error("Failed to execute ai-rewire: {0}")]
+    ExecutionFailed(String),
+    #[error("ai-rewire exited with status {code}: {stderr}")]
+    CommandFailed { code: i32, stderr: String },
+    #[error("Could not parse ai-rewire JSON output: {0}")]
+    InvalidJson(String),
+}
+
+/// Output captured from a non-JSON `ai-rewire` invocation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiRewireOutput {
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Validates an `ai-rewire` skill name: lowercase ASCII letters/digits separated by single hyphens.
+pub fn is_valid_skill_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && !name.contains("--")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Safe wrapper over the local `ai-rewire` CLI.
+#[derive(Debug, Clone)]
+pub struct AiRewireBridge {
+    binary: PathBuf,
+    home_dir: PathBuf,
+    brain_dir: PathBuf,
+}
+
+/// Shared profile, operating memory, and skill drafts stored under `~/AI-Brain/shared`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiRewireSharedDraft {
+    pub profile: String,
+    pub operating_memory: String,
+    pub profile_cap_bytes: usize,
+    pub operating_memory_cap_bytes: usize,
+    pub skills: Vec<AiRewireSkillEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiRewireSkillEntry {
+    pub name: String,
+    pub locked: bool,
+    pub size_bytes: Option<u64>,
+}
+
+impl AiRewireBridge {
+    pub const DEFAULT_PROFILE_CAP_BYTES: usize = 1_375;
+    pub const DEFAULT_OPERATING_MEMORY_CAP_BYTES: usize = 2_200;
+
+    /// Locates `ai-rewire` in `~/.local/bin/ai-rewire` or on `PATH`.
+    pub fn discover() -> Option<Self> {
+        let home = dirs::home_dir()?;
+        let binary = Self::find_binary(&home)?;
+        let brain = home.join("AI-Brain");
+        Some(Self {
+            binary,
+            home_dir: home,
+            brain_dir: brain,
+        })
+    }
+
+    pub fn with_paths(binary: PathBuf, home_dir: PathBuf, brain_dir: PathBuf) -> Self {
+        Self {
+            binary,
+            home_dir,
+            brain_dir,
+        }
+    }
+
+    pub fn binary_path(&self) -> &Path {
+        &self.binary
+    }
+
+    pub fn brain_dir(&self) -> &Path {
+        &self.brain_dir
+    }
+
+    /// Reads shared profile, operating memory, caps, and skill metadata from `~/AI-Brain`.
+    pub fn load_shared_draft(&self) -> AiRewireSharedDraft {
+        let shared = self.brain_dir.join("shared");
+        let skills_dir = shared.join("skills");
+        let profile = fs::read_to_string(shared.join("profile.md")).unwrap_or_default();
+        let operating_memory =
+            fs::read_to_string(shared.join("operating-memory.md")).unwrap_or_default();
+
+        let (profile_cap_bytes, operating_memory_cap_bytes) =
+            fs::read_to_string(self.brain_dir.join("config.json"))
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                .map(|v| {
+                    let p = v
+                        .get("profile_cap_bytes")
+                        .and_then(|x| x.as_u64())
+                        .filter(|&x| x > 0)
+                        .map(|x| x as usize)
+                        .unwrap_or(Self::DEFAULT_PROFILE_CAP_BYTES);
+                    let m = v
+                        .get("operating_memory_cap_bytes")
+                        .and_then(|x| x.as_u64())
+                        .filter(|&x| x > 0)
+                        .map(|x| x as usize)
+                        .unwrap_or(Self::DEFAULT_OPERATING_MEMORY_CAP_BYTES);
+                    (p, m)
+                })
+                .unwrap_or((
+                    Self::DEFAULT_PROFILE_CAP_BYTES,
+                    Self::DEFAULT_OPERATING_MEMORY_CAP_BYTES,
+                ));
+
+        let mut skills = Vec::new();
+        if let Ok(entries) = fs::read_dir(&skills_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+                    continue;
+                };
+                let skill_md = path.join("SKILL.md");
+                if !is_valid_skill_name(&name) || !skill_md.is_file() {
+                    continue;
+                }
+                let locked = path.join("LOCKED").exists();
+                let size_bytes = fs::metadata(&skill_md).ok().map(|m| m.len());
+                skills.push(AiRewireSkillEntry {
+                    name,
+                    locked,
+                    size_bytes,
+                });
+            }
+        }
+        skills.sort_by(|a, b| a.name.cmp(&b.name));
+
+        AiRewireSharedDraft {
+            profile,
+            operating_memory,
+            profile_cap_bytes,
+            operating_memory_cap_bytes,
+            skills,
+        }
+    }
+
+    fn find_binary(home: &Path) -> Option<PathBuf> {
+        #[cfg(target_os = "windows")]
+        let bin_name = "ai-rewire.exe";
+        #[cfg(not(target_os = "windows"))]
+        let bin_name = "ai-rewire";
+
+        let local = home.join(".local").join("bin").join(bin_name);
+        if local.is_file() {
+            return Some(local);
+        }
+        if let Ok(path_var) = std::env::var("PATH") {
+            for dir in std::env::split_paths(&path_var) {
+                let candidate = dir.join(bin_name);
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
+        }
+        None
+    }
+
+    /// Builds the fixed argument list for any subcommand.
+    pub fn build_args(&self, subcommand: &[&str]) -> Vec<String> {
+        let mut args = vec![
+            "--home".to_string(),
+            self.home_dir.to_string_lossy().to_string(),
+            "--brain".to_string(),
+            self.brain_dir.to_string_lossy().to_string(),
+        ];
+        args.extend(subcommand.iter().map(|s| (*s).to_string()));
+        args
+    }
+
+    fn run_raw(&self, subcommand: &[&str]) -> Result<AiRewireOutput, AiRewireError> {
+        if !self.binary.is_file() {
+            return Err(AiRewireError::NotInstalled);
+        }
+        let args = self.build_args(subcommand);
+        let mut cmd = Command::new(&self.binary);
+        cmd.args(&args);
+        cmd.env_clear();
+        cmd.env("HOME", &self.home_dir);
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(up) = std::env::var("USERPROFILE") {
+                cmd.env("USERPROFILE", up);
+            }
+            if let Ok(sr) = std::env::var("SYSTEMROOT") {
+                cmd.env("SYSTEMROOT", sr);
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            cmd.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+            cmd.env("LANG", "en_US.UTF-8");
+        }
+
+        let output = cmd
+            .output()
+            .map_err(|e| AiRewireError::ExecutionFailed(SecretRedactor::redact(&e.to_string())))?;
+
+        let stdout = SecretRedactor::redact(&String::from_utf8_lossy(&output.stdout));
+        let stderr = SecretRedactor::redact(&String::from_utf8_lossy(&output.stderr));
+        if !output.status.success() {
+            return Err(AiRewireError::CommandFailed {
+                code: output.status.code().unwrap_or(-1),
+                stderr,
+            });
+        }
+        Ok(AiRewireOutput { stdout, stderr })
+    }
+
+    fn run_json(&self, subcommand: &[&str]) -> Result<serde_json::Value, AiRewireError> {
+        let out = self.run_raw(subcommand)?;
+        serde_json::from_str(&out.stdout)
+            .map_err(|e| AiRewireError::InvalidJson(e.to_string()))
+    }
+
+    pub fn status_json(&self) -> Result<serde_json::Value, AiRewireError> {
+        self.run_json(&["status", "--json"])
+    }
+
+    pub fn run(&self) -> Result<AiRewireOutput, AiRewireError> {
+        self.run_raw(&["run"])
+    }
+
+    pub fn memory_show_json(&self) -> Result<serde_json::Value, AiRewireError> {
+        self.run_json(&["memory", "show", "--json"])
+    }
+
+    pub fn skill_list_json(&self) -> Result<serde_json::Value, AiRewireError> {
+        self.run_json(&["skill", "list", "--json"])
+    }
+
+    pub fn skill_audit_json(&self) -> Result<serde_json::Value, AiRewireError> {
+        self.run_json(&["skill", "audit", "--json"])
+    }
+
+    pub fn skill_lock(&self, name: &str) -> Result<AiRewireOutput, AiRewireError> {
+        if !is_valid_skill_name(name) {
+            return Err(AiRewireError::InvalidSkillName(name.to_string()));
+        }
+        self.run_raw(&["skill", "lock", name])
+    }
+
+    pub fn skill_unlock(&self, name: &str) -> Result<AiRewireOutput, AiRewireError> {
+        if !is_valid_skill_name(name) {
+            return Err(AiRewireError::InvalidSkillName(name.to_string()));
+        }
+        self.run_raw(&["skill", "unlock", name])
+    }
+
+    pub fn skill_remove(&self, name: &str) -> Result<AiRewireOutput, AiRewireError> {
+        if !is_valid_skill_name(name) {
+            return Err(AiRewireError::InvalidSkillName(name.to_string()));
+        }
+        self.run_raw(&["skill", "remove", name])
+    }
+
+    pub fn save_profile(&self, content: &str) -> Result<AiRewireOutput, AiRewireError> {
+        self.run_with_private_file("profile", content)
+    }
+
+    pub fn save_operating_memory(&self, content: &str) -> Result<AiRewireOutput, AiRewireError> {
+        self.run_with_private_file("operating-memory", content)
+    }
+
+    fn run_with_private_file(
+        &self,
+        subcommand: &str,
+        content: &str,
+    ) -> Result<AiRewireOutput, AiRewireError> {
+        let tmp = std::env::temp_dir().join(format!("cupo-ai-rewire-{}.md", Uuid::new_v4()));
+        let write_res = (|| -> std::io::Result<()> {
+            #[cfg(unix)]
+            let mut file = {
+                use std::os::unix::fs::OpenOptionsExt;
+                fs::OpenOptions::new()
+                    .create_new(true)
+                    .write(true)
+                    .mode(0o600)
+                    .open(&tmp)?
+            };
+            #[cfg(not(unix))]
+            let mut file = fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(&tmp)?;
+            file.write_all(content.as_bytes())?;
+            file.sync_all()?;
+            Ok(())
+        })();
+        if let Err(e) = write_res {
+            let _ = fs::remove_file(&tmp);
+            return Err(AiRewireError::ExecutionFailed(SecretRedactor::redact(
+                &e.to_string(),
+            )));
+        }
+        let tmp_str = tmp.to_string_lossy().to_string();
+        let res = self.run_raw(&[subcommand, "--file", &tmp_str]);
+        let _ = fs::remove_file(&tmp);
+        res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_skill_names_strictly() {
+        assert!(is_valid_skill_name("rust-core"));
+        assert!(is_valid_skill_name("a1"));
+        assert!(!is_valid_skill_name(""));
+        assert!(!is_valid_skill_name("-leading"));
+        assert!(!is_valid_skill_name("trailing-"));
+        assert!(!is_valid_skill_name("double--dash"));
+        assert!(!is_valid_skill_name("UpperCase"));
+        assert!(!is_valid_skill_name("../escape"));
+        assert!(!is_valid_skill_name("a;rm -rf"));
+    }
+
+    #[test]
+    fn builds_safe_argv_and_rejects_bad_skill_lock() {
+        let bridge = AiRewireBridge::with_paths(
+            PathBuf::from("/nonexistent/ai-rewire"),
+            PathBuf::from("/tmp/home"),
+            PathBuf::from("/tmp/home/AI-Brain"),
+        );
+        assert_eq!(
+            bridge.build_args(&["status", "--json"]),
+            vec!["--home", "/tmp/home", "--brain", "/tmp/home/AI-Brain", "status", "--json"]
+        );
+        assert!(matches!(
+            bridge.skill_lock("../evil"),
+            Err(AiRewireError::InvalidSkillName(_))
+        ));
+        assert!(matches!(
+            bridge.skill_unlock("valid-skill"),
+            Err(AiRewireError::NotInstalled)
+        ));
+    }
+}

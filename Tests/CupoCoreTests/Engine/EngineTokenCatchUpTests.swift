@@ -277,4 +277,84 @@ private final class CatchUpHarness {
         #expect(harness.model.pendingTokenFigures[id] == nil)
         await harness.model.prepareForTermination()
     }
+
+    @Test func aNewRefreshThatFinishesInOneCallClearsThePreviousCatchUpWithoutLeaking() async {
+        let harness = CatchUpHarness(limits: TokenLedger.Limits())
+        harness.writeFourLines()
+        await harness.model.loadSavedState()
+        let id = CatchUpHarness.account.id
+        let resetsAt = now.addingTimeInterval(9_000)
+        let target = TokenCountTarget(windowID: "five_hour", resetsAt: resetsAt,
+                                      interval: DateInterval(start: now.addingTimeInterval(-9_000), end: now))
+        let reader = TestLogReader(files: [CatchUpHarness.log])
+        let gate = CatchUpGate()
+        harness.model.beforeCatchUp = { _ in await gate.wait() }
+        harness.model.startCatchUp(for: CatchUpHarness.account, reader: reader, targets: [target])
+        #expect(harness.model.catchUpCounts[id] != nil)
+
+        // A fresh refresh finishes in one call: it cancels and removes the old catch-up and leaves catchUpCounts empty.
+        harness.model.beforeCatchUp = nil
+        await harness.model.refresh(id: id, userInitiated: false)
+        await gate.open()
+
+        #expect(harness.model.snapshot(for: id)?.windows.first?.tokensUsed == 1_000)
+        #expect(harness.model.catchUpCounts.isEmpty)
+        await harness.model.prepareForTermination()
+    }
+
+    @Test func stalePendingTokenFiguresFromAnOlderEpochDoNotOverwriteFreshFigures() async {
+        let harness = CatchUpHarness(limits: TokenLedger.Limits())
+        harness.writeFourLines()
+        await harness.model.loadSavedState()
+        let id = CatchUpHarness.account.id
+        let resetsAt = now.addingTimeInterval(9_000)
+        let target = TokenCountTarget(windowID: "five_hour", resetsAt: resetsAt,
+                                      interval: DateInterval(start: now.addingTimeInterval(-9_000), end: now))
+        // Simulate an older catch-up storing pending figures while a newer refresh is fetching.
+        harness.model.pendingTokenFigures[id] = PendingTokenFigures(targets: [target], tallies: [TokenTally(input: 77)])
+
+        await harness.model.refresh(id: id, userInitiated: false)
+
+        #expect(harness.model.snapshot(for: id)?.windows.first?.tokensUsed == 1_000)
+        #expect(harness.model.pendingTokenFigures[id] == nil)
+        await harness.model.prepareForTermination()
+    }
+
+    @Test func aStaleEpochCannotStartACatchUpAfterANewerReading() async {
+        let harness = CatchUpHarness(limits: backlogLimits)
+        harness.writeFourLines()
+        await harness.model.loadSavedState()
+        let id = CatchUpHarness.account.id
+        let resetsAt = now.addingTimeInterval(9_000)
+        let target = TokenCountTarget(windowID: "five_hour", resetsAt: resetsAt,
+                                      interval: DateInterval(start: now.addingTimeInterval(-9_000), end: now))
+        let reader = TestLogReader(files: [CatchUpHarness.log])
+
+        harness.model.tokenFigureEpoch[id] = 3
+        harness.model.startCatchUp(for: CatchUpHarness.account, reader: reader, targets: [target], epoch: 2)
+
+        #expect(harness.model.catchUpCounts.isEmpty)
+        await harness.model.prepareForTermination()
+    }
+
+    @Test func disablingAnAccountCancelsAndClearsItsCatchUpCount() async {
+        let harness = CatchUpHarness(limits: backlogLimits)
+        harness.writeFourLines()
+        await harness.model.loadSavedState()
+        let id = CatchUpHarness.account.id
+        let resetsAt = now.addingTimeInterval(9_000)
+        let target = TokenCountTarget(windowID: "five_hour", resetsAt: resetsAt,
+                                      interval: DateInterval(start: now.addingTimeInterval(-9_000), end: now))
+        let reader = TestLogReader(files: [CatchUpHarness.log])
+        let gate = CatchUpGate()
+        harness.model.beforeCatchUp = { _ in await gate.wait() }
+        harness.model.startCatchUp(for: CatchUpHarness.account, reader: reader, targets: [target])
+        #expect(harness.model.catchUpCounts[id] != nil)
+
+        harness.model.setEnabled(false, id: id)
+        await gate.open()
+
+        #expect(harness.model.catchUpCounts.isEmpty)
+        await harness.model.prepareForTermination()
+    }
 }

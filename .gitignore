@@ -7,3 +7,7 @@ build/
 handoff/
 .claude/
 .lane/
+desktop/target/
+desktop/src-tauri/gen/
+desktop/ui/node_modules/
+desktop/ui/dist/

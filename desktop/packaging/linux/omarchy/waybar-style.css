@@ -1,0 +1,64 @@
+/* ============================================================================
+ * Cupo Waybar Module Stylesheet — Omarchy & Hyprland Native
+ *
+ * Compatible with Omarchy dynamic themes:
+ *   @import "../omarchy/current/theme/waybar.css";
+ *   @import "cupo.css";
+ *
+ * Semantic gauge palette mirrors macOS Cupo (emerald -> sky -> amber -> coral).
+ * Override any `@define-color cupo-*` variable after importing to customize.
+ * ============================================================================ */
+
+@define-color cupo-normal #34d399;
+@define-color cupo-elevated #60a5fa;
+@define-color cupo-warning #fbbf24;
+@define-color cupo-critical #f9623e;
+@define-color cupo-offline #94a3b8;
+
+#custom-cupo {
+  padding: 0 9px;
+  margin: 0 3px;
+  border-radius: 6px;
+  color: @foreground;
+  background-color: transparent;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#custom-cupo:hover {
+  background-color: alpha(@foreground, 0.10);
+}
+
+/* Normal (< 60% used — healthy headroom) */
+#custom-cupo.cupo-normal,
+#custom-cupo.normal {
+  color: @cupo-normal;
+}
+
+/* Elevated (60% – 79% used — moderate consumption) */
+#custom-cupo.cupo-elevated,
+#custom-cupo.elevated {
+  color: @cupo-elevated;
+}
+
+/* Warning (80% – 94% used — approaching limit) */
+#custom-cupo.cupo-warning,
+#custom-cupo.warning {
+  color: @cupo-warning;
+  background-color: alpha(@cupo-warning, 0.12);
+}
+
+/* Critical (>= 95% used or exhausted — immediate attention) */
+#custom-cupo.cupo-critical,
+#custom-cupo.critical {
+  color: @cupo-critical;
+  background-color: alpha(@cupo-critical, 0.16);
+  font-weight: 700;
+}
+
+/* Offline / Needs sign-in / Stale reading */
+#custom-cupo.cupo-offline,
+#custom-cupo.offline {
+  color: @cupo-offline;
+  opacity: 0.78;
+}

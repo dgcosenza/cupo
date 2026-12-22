@@ -1,0 +1,203 @@
+# Cross-platform Desktop CI for Cupo (Linux Hyprland/Omarchy/CachyOS, Windows 11, Arch PKGBUILD).
+#
+# The native macOS Swift app continues to be tested on macos-26 in .github/workflows/ci.yml.
+# Every action is pinned to a full 40-character commit SHA and follows least-privilege permissions.
+
+name: Desktop CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: desktop-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-desktop-and-hyprland:
+    name: Linux Tauri v2, Rust Providers & Hyprland Certification
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux Tauri v2 & certification system libraries
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libsecret-1-dev \
+            desktop-file-utils \
+            shellcheck
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/ui/package-lock.json
+
+      - name: Typecheck, test, and build Desktop UI
+        working-directory: desktop/ui
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo workspace
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop -> target
+
+      - name: Clippy (zero warnings across workspace)
+        working-directory: desktop
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run full Rust test suite (core, 30 schema-1 providers, CLI, Tauri shell)
+        working-directory: desktop
+        run: cargo test --workspace
+
+      - name: Build Linux release binaries (cupo + cupo-probe)
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          cargo build --release --workspace
+          test -x target/release/cupo
+          test -x target/release/cupo-probe
+
+      - name: Verify non-blocking headless scan on Linux (no Secret Service daemon)
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          timeout 10 ./target/release/cupo-probe --scan --json > /tmp/scan.json
+          python3 -c 'import json; d=json.load(open("/tmp/scan.json")); assert len(d["readAutomatically"]) >= 40'
+
+      - name: Run full 10/10 Hyprland (Omarchy & CachyOS) certification suite
+        run: bash desktop/scripts/certify-hyprland.sh --require-probe
+
+  windows-desktop:
+    name: Windows 11 Tauri v2, Rust Providers & CLI Smoke Test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/ui/package-lock.json
+
+      - name: Typecheck, test, and build Desktop UI
+        working-directory: desktop/ui
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo workspace
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop -> target
+
+      - name: Clippy (zero warnings across workspace)
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run full Rust test suite on Windows
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo test --workspace
+
+      - name: Build native Windows release binaries (cupo.exe + cupo-probe.exe)
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --release --workspace
+          if (-not (Test-Path 'target\release\cupo.exe')) { throw 'Missing cupo.exe' }
+          if (-not (Test-Path 'target\release\cupo-probe.exe')) { throw 'Missing cupo-probe.exe' }
+
+      - name: Smoke-test cupo-probe.exe on Windows 11 runner
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $json = & '.\target\release\cupo-probe.exe' --demo --json | Out-String
+          $agents = $json | ConvertFrom-Json
+          if ($agents.Count -ne 13) { throw "Expected 13 demo agents, got $($agents.Count)" }
+          Write-Host "Windows cupo-probe.exe --demo --json verified: $($agents.Count) demo agents"
+
+  arch-cachyos-pkgbuild-check:
+    name: Arch / CachyOS / Omarchy PKGBUILD & XDG Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate PKGBUILD, .SRCINFO, and XDG desktop entry in archlinux:latest
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "${PWD}/desktop/packaging/linux:/pkg:ro" \
+            archlinux:latest \
+            bash -euo pipefail -c '
+              pacman -Sy --noconfirm --needed pacman-contrib namcap desktop-file-utils >/dev/null
+              desktop-file-validate /pkg/xdg/net.fnxlabs.cupo.desktop
+              bash -n /pkg/arch/PKGBUILD
+              cp -r /pkg/arch /tmp/arch-pkg
+              chown -R nobody:nobody /tmp/arch-pkg
+              su -s /bin/bash nobody -c "cd /tmp/arch-pkg && makepkg --printsrcinfo > /tmp/generated.SRCINFO"
+              diff -uB /pkg/arch/.SRCINFO /tmp/generated.SRCINFO
+              namcap_out="$(namcap /tmp/arch-pkg/PKGBUILD || true)"
+              printf "%s\n" "$namcap_out"
+              if printf "%s\n" "$namcap_out" | grep -q " E: "; then
+                echo "error: namcap reported hard PKGBUILD errors" >&2
+                exit 1
+              fi
+              echo "Arch / CachyOS / Omarchy PKGBUILD + .SRCINFO + XDG validation passed."
+            '

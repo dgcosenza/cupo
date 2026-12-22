@@ -5,10 +5,11 @@ extension DeclarativeEvaluator {
     static func resolvePlan(
         _ plan: DeclarativeDefinition.Plan?,
         responses: [String: JSONValue],
-        settings: [String: String]
+        settings: [String: String],
+        defaultRequestID: String? = nil
     ) -> String? {
         guard let plan else { return nil }
-        let requestID = plan.from ?? responses.keys.sorted().first
+        let requestID = plan.from ?? defaultRequestID ?? responses.keys.sorted().first
         guard let requestID, let root = responses[requestID],
               let value = value(at: plan.path, in: root, settings: settings),
               let text = textForValue(value), !text.isEmpty else {
@@ -266,10 +267,6 @@ extension DeclarativeEvaluator {
             if let resetsAt {
                 var calendar = Calendar(identifier: .gregorian)
                 calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-                if let interval = calendar.dateInterval(of: .month, for: resetsAt.addingTimeInterval(-1)) {
-                    return interval.duration
-                }
-                // fallback: length of the month ending at reset
                 if let start = calendar.date(byAdding: .month, value: -1, to: resetsAt) {
                     return resetsAt.timeIntervalSince(start)
                 }

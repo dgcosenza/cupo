@@ -57,6 +57,9 @@ extension AppModel {
         for task in catchUpCounts.values { task.cancel() }
         catchUpCounts = [:]
         catchUpEpoch = [:]
+        for id in tokenFigureEpoch.keys {
+            tokenFigureEpoch[id, default: 0] += 1
+        }
         for task in backgroundRefreshes.values { task.cancel() }
         backgroundRefreshes = [:]
         for id in refreshingAccountIDs { setRefreshing(id, false) }

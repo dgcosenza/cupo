@@ -8,6 +8,8 @@ public struct AgentDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
+    /// The origin of the 30-second timeline, fixed for the life of the view so redraws never restart it.
+    @State private var origin = Date()
 
     /// - Parameter accountID: the agent to show.
     public init(accountID: UUID) {
@@ -17,7 +19,7 @@ public struct AgentDetailView: View {
     public var body: some View {
         ScrollView {
             // The windows are read again every 30 seconds, so a window whose reset has passed shows as fresh.
-            TimelineView(.periodic(from: .now, by: 30)) { context in
+            TimelineView(.periodic(from: origin, by: 30)) { context in
                 content(now: context.date)
             }
         }

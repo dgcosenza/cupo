@@ -40,7 +40,12 @@ enum NotificationText {
     /// an hour ("40m"), and hours and minutes from an hour on ("1h 30m"). The long form is written from the rounded minutes,
     /// so 59 minutes and 1 second read as "1h 00m" rather than as "59m 01s" beside a count of sixty minutes.
     static func paceCountdown(from now: Date, to runsOutAt: Date) -> String {
-        let minutes = Int((max(0, runsOutAt.timeIntervalSince(now)) / 60).rounded(.up))
+        let elapsed = runsOutAt.timeIntervalSince(now)
+        guard elapsed.isFinite else { return CountdownFormatter.string(from: now, to: runsOutAt) }
+        let roundedMinutes = (max(0, elapsed) / 60).rounded(.up)
+        guard let minutes = Int(exactly: roundedMinutes) else {
+            return CountdownFormatter.string(from: now, to: runsOutAt)
+        }
         guard minutes >= 60 else { return "\(minutes)m" }
         return CountdownFormatter.string(from: now, to: now.addingTimeInterval(TimeInterval(minutes) * 60))
     }

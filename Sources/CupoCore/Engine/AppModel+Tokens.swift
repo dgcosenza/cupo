@@ -19,8 +19,9 @@ extension AppModel {
         guard !isDemo, let reader = tokenLogs.reader(for: account.provider) else { return reading }
         let epoch = (tokenFigureEpoch[account.id] ?? 0) + 1
         tokenFigureEpoch[account.id] = epoch
-        catchUpEpoch[account.id] = epoch
-        catchUpCounts[account.id]?.cancel()
+        pendingTokenFigures[account.id] = nil
+        catchUpCounts.removeValue(forKey: account.id)?.cancel()
+        catchUpEpoch[account.id] = nil
         let time = now
         var counted: [(index: Int, target: TokenCountTarget)] = []
         for (index, window) in reading.windows.enumerated() where WindowRanking.reportsUsage(window) {
@@ -30,7 +31,7 @@ extension AppModel {
             counted.append((index, target))
         }
         guard !counted.isEmpty,
-              let tallies = await countTokens(for: account, reader: reader, targets: counted.map(\.target)),
+              let tallies = await countTokens(for: account, reader: reader, targets: counted.map(\.target), epoch: epoch),
               tallies.count == counted.count else {
             return reading
         }
@@ -45,19 +46,19 @@ extension AppModel {
     /// cancelled. The count itself is neither cancelled nor awaited beyond the deadline: it finishes in the ledger, so the next
     /// refresh resumes from its progress. A count that leaves a backlog starts the catch-up count of the account (E4.2).
     private func countTokens(for account: AgentAccount, reader: any TokenLogReader,
-                             targets: [TokenCountTarget]) async -> [TokenTally]? {
+                             targets: [TokenCountTarget], epoch: UInt64) async -> [TokenTally]? {
         let counter = tokenLedger
         let intervals = targets.map(\.interval)
         let outcome = CompletionGate<[TokenTally]?>()
         Task { [weak self] in
             let result = await counter.count(for: account, reader: reader, intervals: intervals)
-            if result == .backlog {
-                self?.startCatchUp(for: account, reader: reader, targets: targets)
-            }
             if case .ready(let tallies) = result {
                 outcome.resolve(tallies)
             } else {
                 outcome.resolve(nil)
+                if result == .backlog {
+                    self?.startCatchUp(for: account, reader: reader, targets: targets, epoch: epoch)
+                }
             }
         }
         let deadline = Task {

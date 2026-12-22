@@ -1,0 +1,151 @@
+# Maintainer: Cupo Contributors <https://github.com/dgcosenza/cupo>
+# Arch Linux / CachyOS / Omarchy PKGBUILD for Cupo (Tauri v2 Wayland GUI + cupo-probe CLI)
+
+pkgname=cupo
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Native AI agent quota, rate-limit, and token monitor — certified for Hyprland, Omarchy, and CachyOS"
+arch=('x86_64' 'aarch64')
+url="https://github.com/dgcosenza/cupo"
+license=('MIT')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'libayatana-appindicator'
+  'sqlite'
+  'libsecret'
+  'hicolor-icon-theme'
+  'xdg-utils'
+)
+makedepends=(
+  'rust'
+  'cargo'
+  'nodejs'
+  'npm'
+  'pkgconf'
+  'clang'
+)
+optdepends=(
+  'hyprland: Certified Wayland window rules, floating popover, and keybindings'
+  'waybar: Native status bar quota module (custom/cupo)'
+  'mako: Lightweight Wayland desktop notifications on Hyprland and Omarchy'
+  'swaync: Notification center daemon for Hyprland and CachyOS'
+  'gnome-keyring: Secret Service backend for API-key providers and Claude Code'
+  'kwallet: KDE Secret Service backend for API-key providers'
+  'ai-rewire: Shared AI memory and history rebuild integration'
+)
+# Preserve CachyOS x86-64-v3 / x86-64-v4 compiler & linker flags from /etc/makepkg.conf
+# without stripping Rust/LTO settings unexpectedly; disable makepkg C-LTO mismatch on Rust crates.
+options=('!lto')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  export CARGO_TARGET_DIR="${srcdir}/${pkgname}-${pkgver}/desktop/target"
+
+  if [[ -f desktop/Cargo.toml ]]; then
+    cargo fetch --locked --manifest-path desktop/Cargo.toml --target "$(rustc -vV | sed -n 's/host: //p')"
+  fi
+  if [[ -f desktop/src-tauri/Cargo.toml ]]; then
+    cargo fetch --manifest-path desktop/src-tauri/Cargo.toml --target "$(rustc -vV | sed -n 's/host: //p')"
+  fi
+
+  if [[ -f desktop/ui/package-lock.json ]]; then
+    npm --prefix desktop/ui ci --no-audit --no-fund
+  elif [[ -f desktop/ui/package.json ]]; then
+    npm --prefix desktop/ui install --no-audit --no-fund
+  fi
+}
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  # Respect distro makepkg.conf CFLAGS, CXXFLAGS, LDFLAGS, and RUSTFLAGS
+  # (e.g. CachyOS -march=x86-64-v3 / -march=x86-64-v4 and -C target-cpu=...).
+  export CARGO_TARGET_DIR="${srcdir}/${pkgname}-${pkgver}/desktop/target"
+  export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable}"
+
+  if [[ -f desktop/ui/package.json ]]; then
+    npm --prefix desktop/ui run build
+  fi
+
+  cargo build --frozen --release --manifest-path desktop/Cargo.toml --workspace
+  if [[ -f desktop/src-tauri/Cargo.toml ]] && ! grep -q 'src-tauri' desktop/Cargo.toml; then
+    cargo build --release --manifest-path desktop/src-tauri/Cargo.toml
+  fi
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  export CARGO_TARGET_DIR="${srcdir}/${pkgname}-${pkgver}/desktop/target"
+  cargo test --frozen --release --manifest-path desktop/Cargo.toml --workspace -- --nocapture
+
+  if [[ -x desktop/target/release/cupo-probe ]]; then
+    CUPO_PROBE_BIN="${PWD}/desktop/target/release/cupo-probe" \
+      bash desktop/scripts/certify-hyprland.sh
+  fi
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  local target_dir="${srcdir}/${pkgname}-${pkgver}/desktop/target/release"
+  local gui_bin=""
+  local cand
+  for cand in \
+    "${target_dir}/cupo" \
+    "${target_dir}/cupo-desktop" \
+    "${target_dir}/cupo-app" \
+    "${srcdir}/${pkgname}-${pkgver}/desktop/src-tauri/target/release/cupo"; do
+    if [[ -x "$cand" ]]; then
+      gui_bin="$cand"
+      break
+    fi
+  done
+  if [[ -z "$gui_bin" ]]; then
+    printf 'error: compiled Cupo GUI binary not found in %s\n' "$target_dir" >&2
+    return 1
+  fi
+
+  # Core binaries & Wayland/Hyprland smart launcher
+  install -Dm755 "${gui_bin}" "${pkgdir}/usr/lib/cupo/cupo-bin"
+  install -Dm755 desktop/packaging/linux/launcher/cupo-wayland.sh "${pkgdir}/usr/bin/cupo"
+  install -Dm755 "${target_dir}/cupo-probe" "${pkgdir}/usr/bin/cupo-probe"
+
+  # XDG desktop entry & hardened systemd --user service
+  install -Dm644 desktop/packaging/linux/xdg/net.fnxlabs.cupo.desktop \
+    "${pkgdir}/usr/share/applications/net.fnxlabs.cupo.desktop"
+  install -Dm644 desktop/packaging/linux/systemd/cupo.service \
+    "${pkgdir}/usr/lib/systemd/user/cupo.service"
+
+  # Hicolor icon theme assets (raster PNGs + full-color & symbolic SVGs)
+  local sz
+  for sz in 16 32 48 64 128 256 512; do
+    install -Dm644 "desktop/packaging/icons/${sz}x${sz}.png" \
+      "${pkgdir}/usr/share/icons/hicolor/${sz}x${sz}/apps/net.fnxlabs.cupo.png"
+  done
+  install -Dm644 desktop/packaging/icons/cupo.svg \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/net.fnxlabs.cupo.svg"
+  install -Dm644 desktop/packaging/icons/cupo-symbolic.svg \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/net.fnxlabs.cupo-symbolic.svg"
+
+  # Hyprland & Omarchy integration assets
+  install -Dm644 desktop/packaging/linux/hyprland/cupo.conf \
+    "${pkgdir}/usr/share/cupo/hyprland/cupo.conf"
+  install -Dm644 desktop/packaging/linux/omarchy/waybar-module.jsonc \
+    "${pkgdir}/usr/share/cupo/omarchy/waybar-module.jsonc"
+  install -Dm644 desktop/packaging/linux/omarchy/waybar-style.css \
+    "${pkgdir}/usr/share/cupo/omarchy/waybar-style.css"
+  install -Dm644 desktop/packaging/linux/omarchy/hypr-autostart.conf \
+    "${pkgdir}/usr/share/cupo/omarchy/hypr-autostart.conf"
+  install -Dm644 desktop/packaging/linux/omarchy/hypr-bindings.conf \
+    "${pkgdir}/usr/share/cupo/omarchy/hypr-bindings.conf"
+  install -Dm644 desktop/packaging/linux/omarchy/README.md \
+    "${pkgdir}/usr/share/cupo/omarchy/README.md"
+
+  # License
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

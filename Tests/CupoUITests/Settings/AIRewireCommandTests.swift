@@ -66,4 +66,27 @@ import Testing
         #expect(draft.profileCapBytes == 1500)
         #expect(draft.operatingMemoryCapBytes == 2400)
     }
+
+    @Test func outputProbeMatchesPhrasesAcrossChunkBoundariesAndCase() {
+        let probe = AIRewireOutputProbe()
+        probe.append(Data("Error: skill 'alpha' Is ".utf8))
+        probe.append(Data("Locked\n".utf8))
+        probe.append(Data("REJECTED BY SEC".utf8))
+        probe.append(Data("URITY GUARD\n".utf8))
+        probe.append(Data("Another AI-Rewire ".utf8))
+        probe.append(Data("Run Is Active\n".utf8))
+        probe.append(Data("Already ".utf8))
+        probe.append(Data("Exists\n".utf8))
+        #expect(probe.foundSkillLocked)
+        #expect(probe.foundSecurityRejected)
+        #expect(probe.foundActiveRun)
+        #expect(probe.foundAlreadyExists)
+    }
+
+    @Test func paceCountdownHandlesExtremeFutureDatesWithoutTrapping() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let huge = Date(timeIntervalSince1970: 1e20)
+        let text = NotificationText.paceCountdown(from: now, to: huge)
+        #expect(!text.isEmpty)
+    }
 }

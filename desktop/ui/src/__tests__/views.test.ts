@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { PROVIDER_CATALOG, AGENT_TEMPLATES } from '../catalog';
+import { DemoBackend } from '../demo';
+import { renderProviderIcon, XAI_GROK_PATHS } from '../icons';
+import { normalizeStatus } from '../ipc';
+import { CupoStore } from '../store';
+import { renderDetailHtml } from '../views/detail';
+import { EditorController, renderAttentionModalHtml, renderScanAgentsModalHtml } from '../views/editor';
+import { renderOverviewHtml } from '../views/overview';
+import { renderPopoverHtml } from '../views/popover';
+import { renderSettingsModalHtml } from '../views/settings';
+import { renderSidebarListHtml } from '../views/sidebar';
+import { renderUpdateUsageModalHtml } from '../views/updateUsage';
+
+async function makeSeededStore(): Promise<CupoStore> {
+  const s = new CupoStore();
+  const demo = new DemoBackend();
+  s.applyPayload(demo.getState());
+  for (const acc of s.state.accounts) {
+    s.state.historyCache[acc.id] = demo.getHistory(acc.id);
+  }
+  s.state.aiRewire = demo.getAIRewireStatus();
+  return s;
+}
+
+describe('Views & Popover rendering parity', () => {
+  it('renders Popover view with enabled agents only, horizontal bars, error banner, and footer', async () => {
+    const store = await makeSeededStore();
+    const html = renderPopoverHtml(store.state);
+    const div = document.createElement('div');
+    div.innerHTML = html;
+
+    expect(div.querySelector('.popover-title')?.textContent).toBe('Cupo');
+    // 12 enabled agents (Grok Build — Personal is paused and excluded from popover)
+    const blocks = div.querySelectorAll('.popover-agent-block');
+    expect(blocks.length).toBe(12);
+    expect(html).not.toContain('Grok Build — Personal');
+    expect(html).toContain('Demo mode: the agent did not answer in time.');
+    expect(html).toContain('Next reset:');
+    expect(html).toContain('Settings…');
+    expect(html).toContain('Quit Cupo');
+    expect(div.querySelectorAll('.usage-bar').length).toBeGreaterThan(10);
+    // Popover bars always use severity colors (even in remaining mode) and numbers stay primary text.
+    expect(html).toContain('background:#30d158;');
+    expect(html).toContain('background:#ffd60a;');
+    expect(html).toContain('background:#ff9f0a;');
+    expect(html).toContain('background:#ff453a;');
+    expect(div.querySelector('.popover-win-num')?.getAttribute('style')).toBeNull();
+  });
+
+  it('renders Overview with 3 KPI cards, 13 agent cards, Antigravity tall layout, and storage warning', async () => {
+    const store = await makeSeededStore();
+    store.state.storageWarning = 'Could not save your agents.';
+    const html = renderOverviewHtml(store.state);
+    const div = document.createElement('div');
+    div.innerHTML = html;
+
+    expect(div.querySelector('.storage-warning-banner')?.textContent).toContain(
+      'Could not save your agents.'
+    );
+    expect(div.querySelectorAll('.kpi-card').length).toBe(3);
+    expect(div.querySelectorAll('.agent-card').length).toBe(13);
+    expect(div.querySelectorAll('.agent-card--tall').length).toBe(1);
+    expect(div.querySelectorAll('.agent-card.is-paused').length).toBe(1);
+    expect(html).toContain('12 agents');
+    expect(html).toContain('58%');
+  });
+
+  it('renders Agent Detail with 108px rings, elapsed bar, token breakdown, history chart, and editable notes', async () => {
+    const store = await makeSeededStore();
+    const claudeId = 'CA5E0000-0000-4000-8000-000000000001';
+    const html = renderDetailHtml(store.state, claudeId);
+    const div = document.createElement('div');
+    div.innerHTML = html;
+
+    expect(div.querySelector('.detail-title')?.textContent).toBe('Claude Code');
+    expect(html).toContain('Open Usage Page');
+    expect(html).toContain('42% used · 58% left');
+    expect(html).toContain('of the window has elapsed');
+    expect(html).toContain('Tokens on this machine');
+    expect(html).toContain('Re-read from cache');
+    expect(html).toContain('3.09B');
+    expect(html).toContain('Even pace to reset');
+    expect(div.querySelector('#detail-notes-textarea')).not.toBeNull();
+  });
+
+  it('renders Sidebar search filter and disables drag-and-drop while filtering', async () => {
+    const store = await makeSeededStore();
+    const unfiltered = renderSidebarListHtml(store.state);
+    expect(unfiltered).toContain('draggable="true"');
+
+    store.state.searchQuery = 'anthropic';
+    const filtered = renderSidebarListHtml(store.state);
+    const div = document.createElement('div');
+    div.innerHTML = filtered;
+    expect(div.querySelectorAll('.sidebar-agent-row').length).toBe(2);
+    expect(filtered).toContain('draggable="false"');
+  });
+
+  it('renders all 5 Settings tabs including Omarchy theme selector, Waybar snippet, and AI-Rewire Hermes panel', async () => {
+    const store = await makeSeededStore();
+    store.state.settings.appearance = 'omarchy';
+
+    const genHtml = renderSettingsModalHtml(store.state, 'general');
+    expect(genHtml).toContain('Omarchy (Dynamic)');
+    expect(genHtml).toContain('Tokyo Night');
+
+    const trayHtml = renderSettingsModalHtml(store.state, 'tray');
+    expect(trayHtml).toContain('cupo-probe --waybar');
+
+    const notifHtml = renderSettingsModalHtml(store.state, 'notifications');
+    expect(notifHtml).toContain('Send Test Notification');
+
+    const privHtml = renderSettingsModalHtml(store.state, 'privacy');
+    expect(privHtml).toContain('AI-Rewire (Hermes Shared Brain)');
+    expect(privHtml).toContain('21,892 sessions');
+    expect(privHtml).toContain('cupo-desktop-design');
+    expect(privHtml).toContain('Rebuild Brain');
+
+    const aboutHtml = renderSettingsModalHtml(store.state, 'about');
+    expect(aboutHtml).toContain('MIT License');
+  });
+
+  it('uses exact official xAI Grok SVG paths and includes full provider + template catalog', () => {
+    const grokIcon = renderProviderIcon({ kind: 'grokBuild', size: 32 });
+    expect(grokIcon).toContain(XAI_GROK_PATHS[0]);
+    expect(grokIcon).toContain(XAI_GROK_PATHS[1]);
+    expect(PROVIDER_CATALOG.length).toBe(44);
+    expect(AGENT_TEMPLATES.length).toBe(11);
+  });
+
+  it('normalizes Rust/Swift SnapshotStatus variants cleanly', () => {
+    expect(normalizeStatus({ ok: {} })).toEqual({ kind: 'ok' });
+    expect(normalizeStatus({ failed: { _0: 'Timeout' } })).toEqual({
+      kind: 'failed',
+      message: 'Timeout',
+    });
+    expect(normalizeStatus({ needsAuthentication: { _0: 'Expired' } })).toEqual({
+      kind: 'needsAuthentication',
+      message: 'Expired',
+    });
+  });
+
+  it('renders Add Agent Gallery, Full Editor Form, Unsaved-Changes Guard, Update Usage, Scan, and Attention modals', async () => {
+    const store = await makeSeededStore();
+    store.state.detections = new DemoBackend().scanAgents();
+
+    const ed = new EditorController(store);
+    ed.openAdd();
+    const galleryHtml = ed.renderHtml(store.state);
+    expect(galleryHtml).toContain('Read automatically');
+    expect(galleryHtml).toContain('Tracked by hand');
+    expect(galleryHtml).toContain('Custom Agent');
+    expect(galleryHtml).toContain('Detected on this machine');
+
+    ed.chooseProvider('claudeCode');
+    const formHtml = ed.renderHtml(store.state);
+    expect(formHtml).toContain('Test Connection');
+    expect(formHtml).toContain('Track this agent');
+
+    // Dirty check guard on Escape/Cancel
+    ed.data!.draft!.name = 'Claude Code Edited';
+    expect(ed.isDirty()).toBe(true);
+    expect(ed.requestCancel()).toBe(false);
+    expect(ed.renderHtml(store.state)).toContain('Discard unsaved changes?');
+
+    // Update Usage sheet for manual Gemini account
+    const uuHtml = renderUpdateUsageModalHtml(store.state, 'CA5E0000-0000-4000-8000-000000000011');
+    expect(uuHtml).toContain('Update Usage');
+    expect(uuHtml).toContain('5-hour window');
+    expect(uuHtml).toContain('Weekly');
+
+    // Scan & Attention sheets
+    expect(renderScanAgentsModalHtml(store.state)).toContain('GitHub Copilot');
+    expect(renderAttentionModalHtml(store.state)).toContain('Need Attention');
+  });
+});

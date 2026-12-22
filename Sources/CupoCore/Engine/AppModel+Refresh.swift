@@ -158,7 +158,8 @@ extension AppModel {
             outcome = .failure(.invalidResponse(String(localized: "Unexpected error.")))
         }
 
-        let durationMs = Int((self.now.timeIntervalSince(startedAt) * 1000).rounded())
+        let elapsedMs = max(0, (self.now.timeIntervalSince(startedAt) * 1000).rounded())
+        let durationMs = elapsedMs.isFinite ? (Int(exactly: min(elapsedMs, Double(Int.max / 2))) ?? 0) : 0
         switch outcome {
         case .success:
             CupoLog.refresh.event(.debug, "refresh.finish", provider: target.provider, durationMs: durationMs)

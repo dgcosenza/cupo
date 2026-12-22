@@ -232,9 +232,9 @@ public struct QuotaWindow: Codable, Hashable, Sendable, Identifiable {
     /// Fraction of the window still available, `0...1`.
     public var remainingFraction: Double { 1 - usedFraction }
 
-    /// When the current window started, if both the reset time and the length are known.
+    /// When the current window started, if both the reset time and the length are known and finite.
     public var startsAt: Date? {
-        guard let resetsAt, let duration else { return nil }
+        guard let resetsAt, let duration, duration.isFinite, duration > 0 else { return nil }
         return resetsAt.addingTimeInterval(-duration)
     }
 
@@ -258,9 +258,12 @@ public struct QuotaWindow: Codable, Hashable, Sendable, Identifiable {
         if let duration = copy.duration, duration > 0, duration.isFinite, let oldReset = copy.resetsAt,
            copy.kind == .daily || copy.kind == .weekly {
             let elapsed = now.timeIntervalSince(oldReset)
-            let step = ((elapsed / duration).rounded(.down) + 1) * duration
-            if elapsed.isFinite, step.isFinite {
-                copy.resetsAt = oldReset.addingTimeInterval(step)
+            let steps = (elapsed / duration).rounded(.down) + 1
+            let step = steps * duration
+            if elapsed.isFinite, abs(elapsed) <= ManualWindow.maximumScheduleDistance,
+               steps.isFinite, abs(steps) < 9.0e15, step.isFinite {
+                let next = oldReset.addingTimeInterval(step)
+                copy.resetsAt = next.timeIntervalSinceReferenceDate.isFinite && next > now ? next : nil
             } else {
                 copy.resetsAt = nil
             }
@@ -483,7 +486,7 @@ public struct ManualWindow: Codable, Hashable, Sendable, Identifiable {
     /// and zero once a reset has passed since it was entered (or when nothing was entered).
     /// Zero then means "unknown", not "nothing used": see `reading(at:)`.
     public func currentUsedPercent(at now: Date) -> Double {
-        guard hasEnteredUsage, usedUpdatedAt >= periodStart(at: now) else { return 0 }
+        guard reading(at: now) == .current else { return 0 }
         return ManualWindow.normalizedPercent(usedPercent)
     }
 }

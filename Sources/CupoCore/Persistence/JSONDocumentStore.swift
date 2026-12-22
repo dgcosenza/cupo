@@ -249,8 +249,20 @@ struct JSONDocumentStore: Sendable {
             throw PersistenceError.copyFailed(name)
         }
         do {
-            try data.write(to: target, options: .withoutOverwriting)
-            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: 0o600)], ofItemAtPath: target.path)
+            let descriptor = open(target.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+            guard descriptor >= 0 else {
+                throw PersistenceError.copyFailed(name)
+            }
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            do {
+                try handle.write(contentsOf: data)
+                try handle.close()
+                try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: 0o600)], ofItemAtPath: target.path)
+            } catch {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: target)
+                throw error
+            }
         } catch {
             throw PersistenceError.copyFailed(name)
         }

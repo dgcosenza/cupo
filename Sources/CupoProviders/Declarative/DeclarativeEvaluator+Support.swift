@@ -195,9 +195,11 @@ extension DeclarativeEvaluator {
 
         switch format {
         case "epochSeconds":
-            return String(Int64(date.timeIntervalSince1970.rounded(.towardZero)))
+            guard let seconds = Int64(exactly: date.timeIntervalSince1970.rounded(.towardZero)) else { return nil }
+            return String(seconds)
         case "epochMilliseconds":
-            return String(Int64((date.timeIntervalSince1970 * 1000).rounded(.towardZero)))
+            guard let milliseconds = Int64(exactly: (date.timeIntervalSince1970 * 1000).rounded(.towardZero)) else { return nil }
+            return String(milliseconds)
         case "rfc3339":
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime]

@@ -82,5 +82,8 @@ struct AgentActions {
         if case .edit(let id)? = router.editor, ids.contains(id) {
             router.editor = nil
         }
+        if let update = router.usageUpdate, ids.contains(update.accountID) {
+            router.usageUpdate = nil
+        }
     }
 }

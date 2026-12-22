@@ -1,0 +1,24 @@
+// Cupo Waybar Module — Certified for Omarchy, CachyOS, and Arch Hyprland
+//
+// Merge `"custom/cupo"` into ~/.config/waybar/config.jsonc and add
+// `"custom/cupo"` to your `"modules-right"` array (for example right next to
+// `"tray"` or `"network"`).
+//
+// Interactions:
+//   - Left click:   Toggle the floating Cupo Popover below Waybar
+//   - Right click:  Force an immediate quota refresh via RTMIN+12 signal
+//   - Middle click: Open the full Cupo Overview window
+{
+  "custom/cupo": {
+    "exec": "cupo-probe --waybar",
+    "exec-if": "command -v cupo-probe >/dev/null 2>&1",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 12,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "cupo --toggle-popover",
+    "on-click-right": "pkill -RTMIN+12 waybar",
+    "on-click-middle": "cupo"
+  }
+}

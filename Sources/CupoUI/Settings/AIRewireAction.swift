@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CupoCore
 
 /// Runs the owner's local AI-Rewire installation when explicitly requested from Cupo.
 /// The executable and argument list are fixed; no shell, user-supplied command, or inherited credentials are used.
@@ -117,8 +118,7 @@ public final class AIRewireAction {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("cupo-ai-rewire-\(UUID().uuidString).md")
         do {
-            try Data(text.utf8).write(to: url, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            try SecureFileWrite.write(Data(text.utf8), to: url)
             return url
         } catch {
             try? FileManager.default.removeItem(at: url)
@@ -157,32 +157,44 @@ public final class AIRewireAction {
         process.standardError = pipe
 
         let reader = pipe.fileHandleForReading
+        let pipeEnded = PipeDrainGate()
         reader.readabilityHandler = { handle in
             let data = handle.availableData
             guard !data.isEmpty else {
                 handle.readabilityHandler = nil
-                try? handle.close()
+                pipeEnded.resolve()
                 return
             }
-            // Inspect only the fixed lock-conflict phrase. Other output may contain local history details, so it is
-            // drained and discarded rather than shown in Cupo or written to a log.
+            // Inspect only the fixed lock-conflict and guard phrases. Other output may contain local history details,
+            // so it is drained and discarded rather than shown in Cupo or written to a log.
             outputProbe.append(data)
         }
         process.terminationHandler = { [weak self] process in
             let exitCode = process.terminationStatus
-            let lockConflict = outputProbe.foundActiveRun
-            let alreadyStored = outputProbe.foundAlreadyExists
-            let skillLocked = outputProbe.foundSkillLocked
-            let securityRejected = outputProbe.foundSecurityRejected
-            Task { @MainActor [weak self] in
-                self?.delete(temporaryFile)
-                self?.finish(
-                    exitCode: exitCode,
-                    lockConflict: lockConflict,
-                    alreadyStored: alreadyStored,
-                    skillLocked: skillLocked,
-                    securityRejected: securityRejected
-                )
+            Task {
+                // Wait briefly for readabilityHandler to observe EOF so fast-exiting errors are never missed.
+                await pipeEnded.wait(upTo: .milliseconds(500))
+                let lockConflict = outputProbe.foundActiveRun
+                let alreadyStored = outputProbe.foundAlreadyExists
+                let skillLocked = outputProbe.foundSkillLocked
+                let securityRejected = outputProbe.foundSecurityRejected
+                if let temporaryFile {
+                    try? FileManager.default.removeItem(at: temporaryFile)
+                }
+                await MainActor.run { [weak self] in
+                    guard let self else {
+                        reader.readabilityHandler = nil
+                        try? reader.close()
+                        return
+                    }
+                    self.finish(
+                        exitCode: exitCode,
+                        lockConflict: lockConflict,
+                        alreadyStored: alreadyStored,
+                        skillLocked: skillLocked,
+                        securityRejected: securityRejected
+                    )
+                }
             }
         }
 
@@ -240,9 +252,50 @@ public final class AIRewireAction {
     }
 }
 
+/// One-shot gate resolved when the child's stdout/stderr pipe reaches EOF.
+/// Invariant: `resolved` and `waiters` are accessed only under `lock`; continuations are resumed after unlocking.
+private final class PipeDrainGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var resolved = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func resolve() {
+        lock.lock()
+        guard !resolved else {
+            lock.unlock()
+            return
+        }
+        resolved = true
+        let pending = waiters
+        waiters.removeAll()
+        lock.unlock()
+        for waiter in pending {
+            waiter.resume()
+        }
+    }
+
+    func wait(upTo limit: Duration) async {
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            self.resolve()
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if resolved {
+                lock.unlock()
+                continuation.resume()
+            } else {
+                waiters.append(continuation)
+                lock.unlock()
+            }
+        }
+        timer.cancel()
+    }
+}
+
 /// Streaming detector that retains no command output beyond the suffix needed to match one phrase.
-/// Invariant: `suffix` and `didFindActiveRun` are guarded by `lock`; `phrase` is immutable.
-private final class AIRewireOutputProbe: @unchecked Sendable {
+/// Invariant: `suffix` and the match flags are guarded by `lock`; the target phrases are immutable.
+final class AIRewireOutputProbe: @unchecked Sendable {
     private let lock = NSLock()
     private let activeRun = Data("another ai-rewire run is active".utf8)
     private let alreadyExists = Data("already exists".utf8)
@@ -285,7 +338,10 @@ private final class AIRewireOutputProbe: @unchecked Sendable {
             return
         }
         var window = suffix
-        window.append(bytes)
+        window.reserveCapacity(suffix.count + bytes.count)
+        for byte in bytes {
+            window.append((byte >= 65 && byte <= 90) ? byte + 32 : byte)
+        }
         if window.range(of: activeRun) != nil { didFindActiveRun = true }
         if window.range(of: alreadyExists) != nil { didFindAlreadyExists = true }
         if window.range(of: skillLocked) != nil { didFindSkillLocked = true }

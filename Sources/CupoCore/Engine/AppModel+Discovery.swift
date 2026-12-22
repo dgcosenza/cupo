@@ -6,7 +6,7 @@ extension AppModel {
     static let addedAfterFirstRelease: [ProviderKind] = [
         .geminiApp, .openCode, .gitHubCopilot, .openRouter, .deepSeek, .moonshot, .siliconFlow,
         .synthetic, .deepInfra, .stepFun, .resembleAI, .vercelAIGateway, .zai, .hyperbolic, .xaiPrepaidBalance, .novita,
-    ]
+    ] + DeclarativeCatalogAdditions.descriptors.map(\.kind)
 
     // MARK: Discovering
 
@@ -64,8 +64,6 @@ extension AppModel {
             }
         }
         recordEverythingOffered(completingOnboarding: scope == .firstLaunch)
-        if scope == .firstLaunch {
-        }
         replacePendingDiscovery([], scope: nil)
     }
 

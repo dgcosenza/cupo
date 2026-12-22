@@ -369,6 +369,105 @@ import CupoTestSupport
         }
     }
 
+    @Test func percentFactWithOverflowNumberIsOmittedWithoutTrapping() async throws {
+        let json = """
+        {
+          "schema": 1, "id": "test", "displayName": "Test", "vendor": "Test",
+          "summary": "s", "status": "experimental", "documentation": "https://example.com/docs",
+          "fallbackSymbol": "circle", "tintHex": "#000000",
+          "credentials": { "secret": { "label": "Key", "env": ["TEST_KEY"] }, "settings": [] },
+          "requests": [{
+            "id": "r1", "method": "GET", "url": "https://api.example.com/v1/usage",
+            "headers": { "Authorization": "Bearer {{secret}}" }
+          }],
+          "windows": [],
+          "facts": [
+            { "label": "Huge", "style": "percent", "value": { "path": "huge" } },
+            { "label": "Ok", "style": "percent", "value": { "path": "ok" } }
+          ]
+        }
+        """
+        let definition = try DeclarativeDefinition.parse(Data(json.utf8))
+        let http = FakeHTTPClient()
+        http.on("GET", urlContaining: "api.example.com") { _ in
+            HTTPResponse(status: 200, headers: [:], body: Data(#"{"huge":1e20,"ok":42.4}"#.utf8))
+        }
+        let result = try await DeclarativeEvaluator.read(definition: definition, secret: secret, settings: [:], using: http, now: now)
+        #expect(result.facts == [UsageFact(label: "Ok", value: "42%")])
+    }
+
+    @Test func planWithoutFromDefaultsToFirstDeclaredRequestNotAlphabetical() async throws {
+        let json = """
+        {
+          "schema": 1, "id": "test", "displayName": "Test", "vendor": "Test",
+          "summary": "s", "status": "experimental", "documentation": "https://example.com/docs",
+          "fallbackSymbol": "circle", "tintHex": "#000000",
+          "credentials": { "secret": { "label": "Key", "env": ["TEST_KEY"] }, "settings": [] },
+          "requests": [
+            { "id": "usage", "method": "GET", "url": "https://api.example.com/v1/usage", "headers": { "Authorization": "Bearer {{secret}}" } },
+            { "id": "account", "method": "GET", "url": "https://api.example.com/v1/account", "headers": { "Authorization": "Bearer {{secret}}" } }
+          ],
+          "plan": { "path": "tier", "style": "capitalized" },
+          "windows": [{ "id": "w", "title": "W", "kind": "daily", "percentUsed": { "path": "used" } }],
+          "facts": []
+        }
+        """
+        let definition = try DeclarativeDefinition.parse(Data(json.utf8))
+        let http = FakeHTTPClient()
+        http.on("GET", urlContaining: "/v1/usage") { _ in
+            HTTPResponse(status: 200, headers: [:], body: Data(#"{"tier":"pro","used":25}"#.utf8))
+        }
+        http.on("GET", urlContaining: "/v1/account") { _ in
+            HTTPResponse(status: 200, headers: [:], body: Data(#"{"tier":"free"}"#.utf8))
+        }
+        let result = try await DeclarativeEvaluator.read(definition: definition, secret: secret, settings: [:], using: http, now: now)
+        #expect(result.planName == "Pro")
+    }
+
+    @Test func monthlyDurationForMidMonthResetMatchesActualBillingMonth() async throws {
+        let json = """
+        {
+          "schema": 1, "id": "test", "displayName": "Test", "vendor": "Test",
+          "summary": "s", "status": "experimental", "documentation": "https://example.com/docs",
+          "fallbackSymbol": "circle", "tintHex": "#000000",
+          "credentials": { "secret": { "label": "Key", "env": ["TEST_KEY"] }, "settings": [] },
+          "requests": [{
+            "id": "r1", "method": "GET", "url": "https://api.example.com/v1/usage",
+            "headers": { "Authorization": "Bearer {{secret}}" }
+          }],
+          "windows": [{
+            "id": "w", "title": "W", "kind": "monthly",
+            "percentUsed": { "path": "used" },
+            "resetsAt": { "path": "reset", "format": "rfc3339" }
+          }],
+          "facts": []
+        }
+        """
+        let definition = try DeclarativeDefinition.parse(Data(json.utf8))
+        let http = FakeHTTPClient()
+        // Mid-month reset on 2026-03-15T12:00:00Z spans 2026-02-15T12:00:00Z -> 2026-03-15T12:00:00Z (28 days).
+        http.on("GET", urlContaining: "api.example.com") { _ in
+            HTTPResponse(status: 200, headers: [:], body: Data(#"{"used":30,"reset":"2026-03-15T12:00:00Z"}"#.utf8))
+        }
+        let nowMar1 = try #require(FlexibleDateParser.parse("2026-03-01T00:00:00Z"))
+        let result = try await DeclarativeEvaluator.read(definition: definition, secret: secret, settings: [:], using: http, now: nowMar1)
+        #expect(result.windows.first?.duration == TimeInterval(28 * 86_400))
+    }
+
+    @Test func httpProviderErrorIsPreservedWithoutOverwriting() async throws {
+        let definition = try DeclarativeDefinition.parse(Data(definitionJSON(url: "https://api.example.com/v1/usage").utf8))
+        let http = FakeHTTPClient()
+        http.on("GET", urlContaining: "api.example.com") { _ in
+            throw ProviderError.network(NetworkMessages.offline)
+        }
+        do {
+            _ = try await DeclarativeEvaluator.read(definition: definition, secret: secret, settings: [:], using: http, now: now)
+            #expect(Bool(false), "expected offline error")
+        } catch let error as ProviderError {
+            #expect(error == .network(NetworkMessages.offline))
+        }
+    }
+
     // MARK: - Helpers
 
     private func definitionJSON(url: String) -> String {

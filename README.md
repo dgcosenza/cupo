@@ -124,8 +124,22 @@ Detection checks only that a bundle, a command or a folder exists. Nothing is op
 
 ## Requirements
 
-- macOS 26 or later.
-- Swift 6.2 or later, with the Command Line Tools. Xcode is not required. The package declares `swift-tools-version: 6.2` and uses the Swift 5 language mode.
+- **macOS (Swift native app):** macOS 26 or later and Swift 6.2 or later with the Command Line Tools. Xcode is not required. The package declares `swift-tools-version: 6.2` and uses the Swift 5 language mode.
+- **Linux (Hyprland / Omarchy / CachyOS) & Windows 11 (Rust + Tauri v2 desktop app):** Rust 1.85+, Node.js 20+, and platform WebView libraries (WebKitGTK 4.1 on Linux, WebView2 Runtime on Windows 11).
+
+## Cross-platform desktop (Linux & Windows)
+
+Cupo also ships a native Rust + Tauri v2 desktop shell (`desktop/`) sharing the same 44-provider catalog (14 built-in + 30 schema-1 declarative providers), local token ledger, forecast engine, 0700/0600 atomic storage, and zero-cookie privacy architecture as the macOS Swift app:
+
+- **Linux (Hyprland, Omarchy & CachyOS):** Native Wayland support, floating `360×540` tray/Waybar popover (`cupo --toggle-popover`), live Omarchy dynamic theme watcher (`~/.config/omarchy/current/theme/`), `cupo-probe --waybar` Pango status bar module, systemd user service, and Arch/CachyOS `PKGBUILD`. See [docs/LINUX-HYPRLAND.md](docs/LINUX-HYPRLAND.md).
+- **Windows 11:** Native WebView2 + PerMonitorV2 DPI awareness, Windows Credential Manager integration, dynamic ring-gauge system tray icon with floating popover, WinRT toast notifications, and PowerShell / NSIS / MSI installation. See [docs/WINDOWS.md](docs/WINDOWS.md).
+
+```sh
+npm --prefix desktop/ui ci && npm --prefix desktop/ui run build
+cargo test --manifest-path desktop/Cargo.toml --workspace
+cargo build --release --manifest-path desktop/Cargo.toml --workspace
+bash desktop/scripts/certify-hyprland.sh --require-probe
+```
 
 ## Build, test and install
 
@@ -275,10 +289,9 @@ Two copies of Cupo must not share one data folder. A copy that starts while anot
 
 ## Project status and roadmap
 
-- The macOS app is built from source; version 1.0.0 is not yet released. Cupo is a macOS app only: it has no command line and no build for any other system.
-- Full schema-1 production interpretation and product integration for the 30 provider definitions remain open; no agent is marked verified by a definition check.
-- The Swift provider-definition interpreter and publication follow the owner's order in [ROADMAP.md](ROADMAP.md).
-- CI, secret scanning and release workflows are configured in `.github/workflows/`, but they have not run on GitHub yet. Contributors can run the same lint, build and test steps locally with `Scripts/ci-local.sh`.
+- The macOS Swift app (`Sources/`) and the cross-platform Rust + Tauri v2 desktop shell (`desktop/`, targeting Linux Hyprland/Omarchy/CachyOS and Windows 11) are built from source; version 1.0.0 is not yet released.
+- All 30 schema-1 declarative provider definitions are implemented and conformance-tested in Rust (`desktop/crates/cupo-providers`), and Swift coverage continues per [ROADMAP.md](ROADMAP.md); no experimental definition is marked verified against live vendor accounts yet.
+- CI (`ci.yml` on `macos-26`, `desktop-ci.yml` on `ubuntu-latest`, `windows-latest`, and Arch `PKGBUILD` validation) and secret/lint scanning (`security.yml`) run in `.github/workflows/`. Contributors can run macOS checks locally with `Scripts/ci-local.sh` and Hyprland certification with `desktop/scripts/certify-hyprland.sh --require-probe`.
 
 ## Contributing
 

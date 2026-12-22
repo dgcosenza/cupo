@@ -240,6 +240,18 @@ import Testing
             == ["provider:geminiApp", "provider:openCode", "provider:gitHubCopilot", "template:cursor"])
     }
 
+    @Test func schema1DeclarativeCatalogueAdditionsAreOfferedToFirstReleaseInstalls() async {
+        var legacy = AppSettings()
+        legacy.hasCompletedOnboarding = true
+        let storage = InMemoryAppStorage(accounts: [codex], settings: legacy)
+        let harness = DiscoveryHarness(storage: storage, kinds: [.codex, .elevenLabs, .tavily],
+                                       detections: [.codex: engineFound, .elevenLabs: engineFound, .tavily: engineFound])
+
+        await harness.model.loadSavedState()
+
+        #expect(harness.model.pendingDiscovery.map(\.id) == ["provider:elevenLabs", "provider:tavily"])
+    }
+
     @Test func completingOnboardingRecordsTheTemplatesAsOfferedToo() throws {
         let storage = InMemoryAppStorage()
         let harness = DiscoveryHarness(storage: storage)

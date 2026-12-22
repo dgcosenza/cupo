@@ -1,0 +1,20 @@
+[package]
+name = "cupo-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Cross-platform core domain models, persistence, forecasting, token ledger, and integrations for Cupo."
+
+[dependencies]
+chrono.workspace = true
+dirs.workspace = true
+fs2.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

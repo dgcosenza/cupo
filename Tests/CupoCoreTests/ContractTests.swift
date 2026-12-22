@@ -190,6 +190,41 @@ import Testing
         #expect(month.projected(at: now).usedFraction == 0)
     }
 
+    @Test func quotaWindowStartsAtAndProjectedHandleExtremeDurationsAndDates() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let zeroDuration = QuotaWindow(id: "z", kind: .daily, title: "Zero", usedFraction: 0.2,
+                                       resetsAt: now.addingTimeInterval(3600), duration: 0)
+        let negativeDuration = QuotaWindow(id: "n", kind: .daily, title: "Neg", usedFraction: 0.2,
+                                           resetsAt: now.addingTimeInterval(3600), duration: -60)
+        let nanDuration = QuotaWindow(id: "nan", kind: .daily, title: "NaN", usedFraction: 0.2,
+                                      resetsAt: now.addingTimeInterval(3600), duration: .nan)
+        #expect(zeroDuration.startsAt == nil)
+        #expect(negativeDuration.startsAt == nil)
+        #expect(nanDuration.startsAt == nil)
+
+        // When elapsed / duration exceeds 2^53, adding 1 is lost in Double precision; projected must drop resetsAt
+        // rather than returning a stale reset at or before now.
+        let ancientReset = Date(timeIntervalSince1970: -1e20)
+        let extreme = QuotaWindow(id: "ext", kind: .daily, title: "Extreme", usedFraction: 0.5,
+                                  resetsAt: ancientReset, duration: 1)
+        let projected = extreme.projected(at: now)
+        #expect(projected.resetsAt == nil)
+    }
+
+    @Test func manualWindowCurrentUsedPercentAgreesWithReadingForNonFiniteAnchor() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let broken = ManualWindow(
+            title: "Broken",
+            kind: .daily,
+            periodSeconds: 86_400,
+            anchor: Date(timeIntervalSinceReferenceDate: .nan),
+            usedPercent: 75,
+            usedUpdatedAt: now
+        )
+        #expect(broken.reading(at: now) == .outdated)
+        #expect(broken.currentUsedPercent(at: now) == 0)
+    }
+
     @Test func catalogCoversEveryKind() {
         #expect(ProviderCatalog.all.map(\.kind) == ProviderKind.allCases)
         for kind in ProviderKind.allCases {

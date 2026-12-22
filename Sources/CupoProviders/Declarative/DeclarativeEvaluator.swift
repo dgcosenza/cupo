@@ -53,6 +53,8 @@ public enum DeclarativeEvaluator {
                 response = try await http.send(httpRequest)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let error as ProviderError {
+                throw error
             } catch {
                 throw ProviderError.network(NetworkMessages.connectionFailed)
             }
@@ -75,9 +77,10 @@ public enum DeclarativeEvaluator {
             }
         }
 
-        let planName = resolvePlan(definition.plan, responses: responses, settings: settings)
-        let windows = definition.windows.compactMap { resolveWindow($0, responses: responses, settings: settings, now: now, defaultRequestID: definition.requests.first?.id) }
-        let facts = definition.facts.compactMap { resolveFact($0, responses: responses, settings: settings, defaultRequestID: definition.requests.first?.id) }
+        let defaultRequestID = definition.requests.first?.id
+        let planName = resolvePlan(definition.plan, responses: responses, settings: settings, defaultRequestID: defaultRequestID)
+        let windows = definition.windows.compactMap { resolveWindow($0, responses: responses, settings: settings, now: now, defaultRequestID: defaultRequestID) }
+        let facts = definition.facts.compactMap { resolveFact($0, responses: responses, settings: settings, defaultRequestID: defaultRequestID) }
 
         guard planName != nil || !windows.isEmpty || !facts.isEmpty else {
             throw ProviderError.invalidResponse("The provider sent a response Cupo could not read.")
