@@ -158,7 +158,7 @@ for list_key in ("Categories", "Keywords", "Actions"):
     assert val.endswith(";"), f"{list_key} must end with trailing semicolon"
 
 cats = [c for c in de["Categories"].split(";") if c]
-for req_cat in ("Utility", "Development", "Monitor"):
+for req_cat in ("System", "Monitor"):
     assert req_cat in cats, f"Missing required category {req_cat}"
 
 actions = [a for a in de["Actions"].split(";") if a]

@@ -10,7 +10,7 @@ Icon=net.fnxlabs.cupo
 Terminal=false
 StartupNotify=true
 StartupWMClass=net.fnxlabs.cupo
-Categories=Utility;Development;Monitor;
+Categories=System;Monitor;
 Keywords=ai;quota;usage;claude;codex;gemini;copilot;hyprland;monitor;
 Actions=open-overview;toggle-popover;demo-mode;
 

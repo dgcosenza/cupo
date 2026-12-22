@@ -186,7 +186,7 @@ jobs:
             -v "${PWD}/desktop/packaging/linux:/pkg:ro" \
             archlinux:latest \
             bash -euo pipefail -c '
-              pacman -Sy --noconfirm --needed pacman-contrib namcap desktop-file-utils >/dev/null
+              pacman -Sy --noconfirm --needed pacman-contrib namcap desktop-file-utils diffutils >/dev/null
               desktop-file-validate /pkg/xdg/net.fnxlabs.cupo.desktop
               bash -n /pkg/arch/PKGBUILD
               useradd -m builder
