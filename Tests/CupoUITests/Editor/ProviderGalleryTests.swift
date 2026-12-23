@@ -8,7 +8,7 @@ struct ProviderGalleryTests {
     func builtInOrder() {
         #expect(ProviderGalleryLayout.builtInKinds == [
             .claudeCode, .codex, .antigravity, .geminiApp, .geminiCLI, .grokBuild, .grokBot, .openCode, .gitHubCopilot,
-            .openRouter, .deepSeek, .moonshot, .siliconFlow,
+            .museCode, .openRouter, .deepSeek, .moonshot, .siliconFlow,
             .synthetic, .deepInfra, .stepFun, .resembleAI, .vercelAIGateway, .zai, .hyperbolic, .xaiPrepaidBalance, .novita,
             .anthropicCostReport, .cartesia, .deepgram, .deeplFree, .deeplPro, .deepseekAccount, .elevenLabs,
             .featherlessCredits, .linkup, .mistralSpendLimit, .moonshotCN, .moonshotInternational, .openRouterCredits,
@@ -31,8 +31,8 @@ struct ProviderGalleryTests {
         #expect(eightRows.allSatisfy { $0.count == 2 })
 
         let allBuiltIn = ProviderGalleryLayout.builtInKinds
-        #expect(allBuiltIn.count % 2 == 1)
-        #expect(ProviderGalleryLayout.rows(of: allBuiltIn).last == [.zhipuBigModel])
+        #expect(allBuiltIn.count % 2 == 0)
+        #expect(ProviderGalleryLayout.rows(of: allBuiltIn).last == [.venice, .zhipuBigModel])
 
         let five = Array(eight.prefix(5))
         #expect(ProviderGalleryLayout.rows(of: five).last == [.geminiCLI])

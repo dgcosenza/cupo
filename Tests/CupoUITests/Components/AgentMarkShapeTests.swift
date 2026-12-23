@@ -21,6 +21,11 @@ struct AgentMarkShapeTests {
 
     @Test("A mark is drawn, not empty")
     func notEmpty() {
-        #expect(!AgentMarkShape(mark: .xAI).path(in: CGRect(x: 0, y: 0, width: 40, height: 44)).isEmpty)
+        for mark in AgentMark.allCases {
+            let box = AgentMarkShape(mark: mark).path(in: CGRect(x: 0, y: 0, width: 40, height: 44)).boundingRect
+            #expect(!box.isEmpty)
+            #expect(abs(box.width - 40) < 0.01)
+            #expect(abs(box.height - 44) < 0.01)
+        }
     }
 }

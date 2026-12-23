@@ -28,11 +28,43 @@ enum UsageUpdateRules {
         descriptor.isManuallyTracked
     }
 
+    /// Whether Update Usage applies to this agent given its current snapshot: true for hand-maintained
+    /// agents and for auto-first agents currently operating in manual fallback (such as Muse Code before `muse login`).
+    static func offers(to descriptor: ProviderDescriptor, snapshot: UsageSnapshot?) -> Bool {
+        descriptor.isManuallyTracked || snapshot?.source == .manual
+    }
+
+    /// The manual windows presented by the Update Usage sheet. For an agent in manual fallback that has
+    /// no saved manual windows yet (such as a newly added Muse Code account before sign-in), seeds standard
+    /// 5-hour and weekly placeholder windows so the user can enter usage immediately.
+    static func editableWindows(for account: AgentAccount, now: Date) -> [ManualWindow] {
+        if !account.manualWindows.isEmpty {
+            return account.manualWindows
+        }
+        guard account.provider == .museCode else { return [] }
+        return [StandardWindow.fiveHour, .weekly].map { standard in
+            ManualWindow(
+                title: standard.title,
+                kind: standard.kind,
+                periodSeconds: standard.duration,
+                anchor: now.addingTimeInterval(standard.duration),
+                usedPercent: 0,
+                usedUpdatedAt: ManualWindow.neverEntered,
+                scheduleIsPlaceholder: true
+            )
+        }
+    }
+
     /// One row per window of `account`, showing the share and the reset that the Overview counts at `now`. A window
     /// without a current reading, whether never entered or outdated, has no share to show until one is chosen, so its row
     /// shows a dash rather than a zero.
     static func rows(for account: AgentAccount, now: Date) -> [UsageUpdateRow] {
-        account.manualWindows.map { window in
+        rows(for: account.manualWindows, now: now)
+    }
+
+    /// One row per manual window in `windows`.
+    static func rows(for windows: [ManualWindow], now: Date) -> [UsageUpdateRow] {
+        windows.map { window in
             UsageUpdateRow(
                 id: window.id,
                 title: ManualWindowEdit.displayTitle(window.title),
@@ -47,11 +79,19 @@ enum UsageUpdateRules {
     /// `account` with the rows written into its windows. A window whose share and reset are as the sheet showed them is
     /// left as it is, so only the windows the user changed get a new entry time. A row for a window the account no longer
     /// has is ignored.
-    static func apply(_ rows: [UsageUpdateRow], to account: AgentAccount, now: Date) -> AgentAccount {
+    static func apply(_ rows: [UsageUpdateRow], to account: AgentAccount, now: Date, seededWindows: [ManualWindow] = []) -> AgentAccount {
         var updated = account
-        updated.manualWindows = account.manualWindows.map { window in
+        let baseWindows = account.manualWindows.isEmpty ? seededWindows : account.manualWindows
+        let mapped = baseWindows.map { window in
             guard let row = rows.first(where: { $0.id == window.id }) else { return window }
             return written(row, into: window, now: now)
+        }
+        if account.manualWindows.isEmpty {
+            // Only persist seeded windows if the user entered a figure or confirmed a schedule.
+            let changed = mapped != baseWindows
+            updated.manualWindows = changed ? mapped : []
+        } else {
+            updated.manualWindows = mapped
         }
         return updated
     }

@@ -43,6 +43,7 @@ enum UsageUpdateLayout {
 /// The form of one agent. It edits rows that start from the figures the Overview shows at the moment the sheet opens.
 private struct UsageUpdateForm: View {
     let account: AgentAccount
+    let seededWindows: [ManualWindow]
     @State private var rows: [UsageUpdateRow]
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
@@ -50,7 +51,9 @@ private struct UsageUpdateForm: View {
 
     init(account: AgentAccount, now: Date) {
         self.account = account
-        _rows = State(initialValue: UsageUpdateRules.rows(for: account, now: now))
+        let editable = UsageUpdateRules.editableWindows(for: account, now: now)
+        self.seededWindows = account.manualWindows.isEmpty ? editable : []
+        _rows = State(initialValue: UsageUpdateRules.rows(for: editable, now: now))
     }
 
     var body: some View {
@@ -129,7 +132,7 @@ private struct UsageUpdateForm: View {
             router.usageUpdate = nil
             return
         }
-        let updated = UsageUpdateRules.apply(rows, to: current, now: model.now)
+        let updated = UsageUpdateRules.apply(rows, to: current, now: model.now, seededWindows: seededWindows)
         if updated != current {
             model.updateAccount(updated)
         }

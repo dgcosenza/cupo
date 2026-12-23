@@ -30,8 +30,31 @@ struct UsageUpdateRulesTests {
     func offers() {
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .manual)))
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .geminiApp)) == false)
+        #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .museCode)) == false)
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .claudeCode)) == false)
         #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .openCode)) == false)
+
+        let manualSnap = UsageSnapshot(accountID: UUID(), fetchedAt: now, status: .ok, source: .manual)
+        let liveSnap = UsageSnapshot(accountID: UUID(), fetchedAt: now, status: .ok, source: .liveAPI)
+        #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .museCode), snapshot: manualSnap))
+        #expect(UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: .museCode), snapshot: liveSnap) == false)
+    }
+
+    @Test("Muse Code in manual fallback seeds 5-hour and weekly windows for Update Usage and saves changes")
+    func museCodeManualFallbackSeeding() {
+        let muse = AgentAccount(name: "Muse Code", provider: .museCode)
+        let seeded = UsageUpdateRules.editableWindows(for: muse, now: now)
+        #expect(seeded.map(\.kind) == [.fiveHour, .weekly])
+        var rows = UsageUpdateRules.rows(for: seeded, now: now)
+        #expect(rows.count == 2)
+        // Unchanged save keeps manualWindows empty
+        #expect(UsageUpdateRules.apply(rows, to: muse, now: now, seededWindows: seeded).manualWindows.isEmpty)
+        // Entering usage persists both windows with the entered value
+        rows[0].usedPercent = 30
+        let saved = UsageUpdateRules.apply(rows, to: muse, now: now, seededWindows: seeded)
+        #expect(saved.manualWindows.count == 2)
+        #expect(saved.manualWindows[0].usedPercent == 30)
+        #expect(saved.manualWindows[0].hasEnteredUsage)
     }
 
     @Test("The sheet opens with the share and reset that the Overview counts")

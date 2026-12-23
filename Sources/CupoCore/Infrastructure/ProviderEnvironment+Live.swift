@@ -11,7 +11,8 @@ public extension ProviderEnvironment {
             files: LiveFileAccess(),
             keychain: LiveKeychainAccess(processes: processes),
             processes: processes,
-            homeDirectory: homeDirectory
+            homeDirectory: homeDirectory,
+            environmentVariables: ProcessInfo.processInfo.environment
         )
     }
 }

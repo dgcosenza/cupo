@@ -26,6 +26,8 @@ public struct ProviderSettingField: Sendable, Hashable, Identifiable {
 public enum AgentMark: String, Sendable, Equatable, CaseIterable {
     /// xAI’s Grok mark: the G the Grok icon shows, crossed by its long slash, as grok.com publishes it.
     case xAI
+    /// Meta Muse Code’s mark: the Meta infinity loop paired with the Muse spark.
+    case metaMuse
 }
 
 /// Static, UI-facing description of a provider. Lives in Core so the UI never
@@ -97,13 +99,19 @@ public enum ProviderSettingKey {
     public static let templateID = "templateID"
     /// The team identifier required by some declarative providers, such as xAI prepaid credit.
     public static let teamID = "teamId"
+    /// Custom configuration directory override (Muse Code).
+    public static let configDir = "configDir"
+    /// Custom executable path override (Muse Code).
+    public static let binaryPath = "binaryPath"
+    /// Optional plan name override shown during manual tracking before live sign-in (Muse Code).
+    public static let planName = "planName"
 }
 
 public enum ProviderCatalog {
     /// Every provider, in the order shown in the "Add Agent" gallery.
     public static let all: [ProviderDescriptor] = {
         var providers: [ProviderDescriptor] = [
-            claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, openRouter, deepSeek,
+            claudeCode, codex, antigravity, geminiApp, geminiCLI, grokBuild, grokBot, openCode, gitHubCopilot, museCode, openRouter, deepSeek,
             moonshot, siliconFlow,
             synthetic.identified(as: "synthetic"),
             deepInfra.identified(as: "deepinfra"),
@@ -382,6 +390,43 @@ public enum ProviderCatalog {
             ),
         ],
         windowsNote: "Copilot’s allowances renew at the start of each month (UTC). Cupo shows every allowance your plan limits: chat messages, code completions and premium requests.",
+        isManuallyTracked: false
+    )
+
+    public static let museCode = ProviderDescriptor(
+        kind: .museCode,
+        displayName: "Muse Code",
+        vendor: "Meta",
+        summary: "5-hour and weekly limits of your Meta Muse Code plan.",
+        windowSummary: "5-hour · Weekly",
+        fallbackSymbol: "sparkles",
+        mark: .metaMuse,
+        tintHex: "#0668E1",
+        appBundleIdentifiers: [],
+        dataSourceNote: "Reads your `muse login` device-code session from ~/.config/muse, the macOS keychain (`ai.meta.dev.credentials`), or environment variables and queries api.meta.ai in memory only. Falls back to `muse usage`, local session logs, or manual tracking when signed out.",
+        signInHint: "Run `muse login` to sign in with a device-code session (`dca:` token), or track usage manually until signed in.",
+        usagePageURL: URL(string: "https://dev.meta.ai"),
+        settingsFields: [
+            ProviderSettingField(
+                key: ProviderSettingKey.configDir,
+                label: "Muse config directory",
+                placeholder: "~/.config/muse",
+                help: "Optional directory containing auth.json, credentials.json, or settings.json."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.binaryPath,
+                label: "Muse executable",
+                placeholder: "Detected automatically",
+                help: "Optional path to the `muse` CLI executable."
+            ),
+            ProviderSettingField(
+                key: ProviderSettingKey.planName,
+                label: "Plan (optional)",
+                placeholder: "Everyday, High, Power, Maximum, Contributor, Free",
+                help: "Optional plan name shown during manual tracking; live sign-in overrides this automatically."
+            ),
+        ],
+        windowsNote: "Muse Code meters usage over a rolling 5-hour window and optional weekly limits. When signed out, you can track usage manually and Cupo upgrades automatically as soon as you run `muse login`.",
         isManuallyTracked: false
     )
 

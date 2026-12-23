@@ -9,12 +9,12 @@ struct AgentMarkShape: Shape {
 
     /// The mark’s width for a given height, from the artwork’s proportions.
     static func width(for mark: AgentMark, height: CGFloat) -> CGFloat {
-        let bounds = artworkBounds
+        let bounds = artworkBounds(of: mark)
         return height * bounds.width / bounds.height
     }
 
     func path(in rect: CGRect) -> Path {
-        let bounds = Self.artworkBounds
+        let bounds = Self.artworkBounds(of: mark)
         var transform = CGAffineTransform(
             a: rect.width / bounds.width,
             b: 0,
@@ -27,9 +27,26 @@ struct AgentMarkShape: Shape {
         return Path(mapped)
     }
 
-    /// The bounding box of the artwork the shapes are drawn in. xAI’s Grok mark is drawn in a box of
-    /// 400 × 400, which its two shapes fill exactly.
-    private static let artworkBounds = CGRect(x: 56, y: 56, width: 400, height: 400)
+    /// The bounding box of each mark’s artwork. xAI’s Grok mark is drawn in 400 × 400; Meta Muse’s
+    /// infinity-and-spark emblem uses its exact path bounds so any frame draws it undistorted.
+    private static func artworkBounds(of mark: AgentMark) -> CGRect {
+        switch mark {
+        case .xAI:
+            return CGRect(x: 56, y: 56, width: 400, height: 400)
+        case .metaMuse:
+            return metaMuseBounds
+        }
+    }
+
+    private static let metaMusePath: CGPath = {
+        let path = CGMutablePath()
+        for shape in metaMuseShapes {
+            path.addPath(CGPath.svg(shape))
+        }
+        return path
+    }()
+
+    private static let metaMuseBounds: CGRect = metaMusePath.boundingBoxOfPath
 
     /// The outline of each mark, in the artwork’s own coordinates: the artwork as its vendor publishes it.
     private static func artwork(of mark: AgentMark) -> CGPath {
@@ -40,8 +57,19 @@ struct AgentMarkShape: Shape {
                 path.addPath(CGPath.svg(shape))
             }
             return path
+        case .metaMuse:
+            return metaMusePath
         }
     }
+
+    /// Meta Muse Code emblem: a crisp 4-point Muse spark centered above Meta's continuous infinity ribbon
+    /// (outer contour clockwise, inner cutouts counter-clockwise for non-zero fill parity on SwiftUI and SVG).
+    private static let metaMuseShapes = [
+        "M50 8C51.4 16 54 19.6 61 21C54 22.4 51.4 26 50 34C48.6 26 46 22.4 39 21C46 19.6 48.6 16 50 8Z",
+        "M50 50C57 41 64 38 73 38C85.5 38 94 48.5 94 62C94 75.5 85.5 86 73 86C63 86 56.5 81 50 72C43.5 81 37 86 27 86C14.5 86 6 75.5 6 62C6 48.5 14.5 38 27 38C36 38 43 41 50 50Z",
+        "M41 62C36.5 54 32.5 49 27 49C20.5 49 17 54.8 17 62C17 69.2 20.5 75 27 75C32.5 75 36.5 70 41 62Z",
+        "M59 62C63.5 70 67.5 75 73 75C79.5 75 83 69.2 83 62C83 54.8 79.5 49 73 49C67.5 49 63.5 54 59 62Z",
+    ]
 
     /// The two shapes of the Grok mark, exactly as grok.com publishes them. Together they draw the G crossed by
     /// the slash.

@@ -9,6 +9,12 @@ export const XAI_GROK_PATHS = [
   'M183.042 337.641C136.519 291.294 144.54 219.567 184.236 178.203C213.59 147.59 261.683 135.096 303.666 153.464L348.755 131.75C340.632 125.627 330.221 119.042 318.275 114.414C264.277 91.2407 199.63 102.774 155.735 148.516C113.513 192.549 100.236 260.254 123.036 318.027C140.069 361.206 112.148 391.748 84.0229 422.575C74.0561 433.503 64.0553 444.431 56 456L183.007 337.677',
 ] as const;
 
+/** Exact Meta Muse Code mark paths matching Sources/CupoUI/Components/AgentMarkShape.swift (viewBox 0..100) */
+export const META_MUSE_PATHS = [
+  'M50 8C51.4 16 54 19.6 61 21C54 22.4 51.4 26 50 34C48.6 26 46 22.4 39 21C46 19.6 48.6 16 50 8Z',
+  'M50 50C57 41 64 38 73 38C85.5 38 94 48.5 94 62C94 75.5 85.5 86 73 86C63 86 56.5 81 50 72C43.5 81 37 86 27 86C14.5 86 6 75.5 6 62C6 48.5 14.5 38 27 38C36 38 43 41 50 50ZM41 62C36.5 54 32.5 49 27 49C20.5 49 17 54.8 17 62C17 69.2 20.5 75 27 75C32.5 75 36.5 70 41 62ZM59 62C63.5 70 67.5 75 73 75C79.5 75 83 69.2 83 62C83 54.8 79.5 49 73 49C67.5 49 63.5 54 59 62Z',
+] as const;
+
 let iconUidCounter = 0;
 function nextUid(prefix: string): string {
   iconUidCounter += 1;
@@ -324,6 +330,23 @@ function renderBrandIcon(
         <rect x="20" y="29" width="24" height="10" rx="5" fill="${fg}"/>
         <circle cx="27" cy="34" r="2.2" fill="${tint}"/>
         <circle cx="37" cy="34" r="2.2" fill="${tint}"/>
+      </svg>`;
+    }
+
+    case 'museCode': {
+      // Meta blue (#0668E1) rounded tile with crisp Meta Muse infinity + spark emblem
+      const tint = tintOverride || '#0668E1';
+      const id = nextUid('muse');
+      const top = mixHex(tint, '#FFFFFF', 0.12);
+      const bottom = mixHex(tint, '#000000', 0.14);
+      const fg = iconGlyphUsesWhite(tint) ? '#FFFFFF' : '#111111';
+      return `<svg class="provider-icon-svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${top}"/><stop offset="100%" stop-color="${bottom}"/></linearGradient></defs>
+        <rect width="64" height="64" rx="14.4" fill="url(#${id})"/>
+        <svg x="10" y="10" width="44" height="44" viewBox="0 0 100 100">
+          <path d="${META_MUSE_PATHS[0]}" fill="${fg}"/>
+          <path d="${META_MUSE_PATHS[1]}" fill="${fg}"/>
+        </svg>
       </svg>`;
     }
 

@@ -1,4 +1,4 @@
-//! Static provider catalog (44 providers) and hand-tracked agent template catalog (11 templates).
+//! Static provider catalog (45 providers) and hand-tracked agent template catalog (11 templates).
 
 use std::sync::OnceLock;
 
@@ -21,6 +21,8 @@ pub struct ProviderSettingField {
 pub enum AgentMark {
     #[serde(rename = "xAI")]
     Xai,
+    #[serde(rename = "metaMuse")]
+    MetaMuse,
 }
 
 /// Setting keys understood by built-in and declarative providers.
@@ -39,6 +41,9 @@ impl ProviderSettingKey {
     pub const TEMPLATE_ID: &'static str = "templateID";
     pub const TEAM_ID: &'static str = "teamId";
     pub const PROJECT_ID: &'static str = "projectId";
+    pub const CONFIG_DIR: &'static str = "configDir";
+    pub const BINARY_PATH: &'static str = "binaryPath";
+    pub const PLAN_NAME: &'static str = "planName";
 }
 
 /// Static description of a provider.
@@ -347,6 +352,42 @@ fn build_catalog() -> Vec<ProviderDescriptor> {
                 help: "Path to the `gh` command.",
             }],
             windows_note: "Copilot's allowances renew at the start of each month (UTC).",
+            is_manually_tracked: false,
+            definition_id: None,
+        },
+        ProviderDescriptor {
+            kind: ProviderKind::MuseCode,
+            display_name: "Muse Code",
+            vendor: "Meta",
+            summary: "5-hour and weekly limits of your Meta Muse Code plan.",
+            window_summary: "5-hour · Weekly",
+            fallback_symbol: "sparkles",
+            mark: Some(AgentMark::MetaMuse),
+            tint_hex: "#0668E1",
+            data_source_note: "Reads your `muse login` device-code session from ~/.config/muse (or %APPDATA%\\muse), the OS credential store (`ai.meta.dev.credentials`), or environment variables and queries api.meta.ai in memory only. Falls back to `muse usage`, local session logs, or manual tracking when signed out.",
+            sign_in_hint: "Run `muse login` to sign in with a device-code session (`dca:` token), or track usage manually until signed in.",
+            usage_page_url: Some("https://dev.meta.ai"),
+            settings_fields: vec![
+                ProviderSettingField {
+                    key: ProviderSettingKey::CONFIG_DIR,
+                    label: "Muse config directory",
+                    placeholder: "~/.config/muse",
+                    help: "Optional directory containing auth.json, credentials.json, or settings.json.",
+                },
+                ProviderSettingField {
+                    key: ProviderSettingKey::BINARY_PATH,
+                    label: "Muse executable",
+                    placeholder: "Detected automatically",
+                    help: "Optional path to the `muse` CLI executable.",
+                },
+                ProviderSettingField {
+                    key: ProviderSettingKey::PLAN_NAME,
+                    label: "Plan (optional)",
+                    placeholder: "Everyday, High, Power, Maximum, Contributor, Free",
+                    help: "Optional plan name shown during manual tracking; live sign-in overrides this automatically.",
+                },
+            ],
+            windows_note: "Muse Code meters usage over a rolling 5-hour window and optional weekly limits. When signed out, you can track usage manually and Cupo upgrades automatically as soon as you run `muse login`.",
             is_manually_tracked: false,
             definition_id: None,
         },
@@ -805,8 +846,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_covers_all_44_providers_and_11_templates() {
-        assert_eq!(ProviderCatalog::all().len(), 44);
+    fn catalog_covers_all_45_providers_and_11_templates() {
+        assert_eq!(ProviderCatalog::all().len(), 45);
         for &kind in ProviderKind::ALL {
             let desc = ProviderCatalog::descriptor(kind);
             assert_eq!(desc.kind, kind);

@@ -8,6 +8,7 @@ export type ProviderKind =
   | 'grokBot'
   | 'openCode'
   | 'gitHubCopilot'
+  | 'museCode'
   | 'openRouter'
   | 'deepSeek'
   | 'moonshot'
@@ -268,7 +269,7 @@ export interface ProviderDescriptor {
   summary: string;
   windowSummary: string;
   fallbackSymbol: string;
-  mark?: 'xAI';
+  mark?: 'xAI' | 'metaMuse';
   tintHex: string;
   dataSourceNote: string;
   signInHint: string;

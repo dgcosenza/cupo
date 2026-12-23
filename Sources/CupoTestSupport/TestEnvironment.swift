@@ -15,6 +15,8 @@ public struct TestParts {
     public let clock: TestClock
     /// Deterministic random source, 0..<1. Defaults to 1 (max) unless a test overrides it.
     public let randomUnit: @Sendable () -> Double
+    /// Synthetic process environment variables visible to providers in tests.
+    public var environmentVariables: [String: String]
 
     /// A `ProviderEnvironment` over these fakes. Its home is `TestEnvironment.home`, and its `now` reads `clock` at each call.
     public var environment: ProviderEnvironment {
@@ -27,7 +29,8 @@ public struct TestParts {
             processes: processes,
             homeDirectory: TestEnvironment.home,
             now: { clock.now },
-            randomUnit: randomUnit
+            randomUnit: randomUnit,
+            environmentVariables: environmentVariables
         )
     }
 }
@@ -40,14 +43,19 @@ public enum TestEnvironment {
     public static let referenceNow = Date(timeIntervalSince1970: 1_791_734_000)
 
     /// New fakes whose clock starts at `now`.
-    public static func make(now: Date = referenceNow, randomUnit: @escaping @Sendable () -> Double = { 1 }) -> TestParts {
+    public static func make(
+        now: Date = referenceNow,
+        randomUnit: @escaping @Sendable () -> Double = { 1 },
+        environmentVariables: [String: String] = [:]
+    ) -> TestParts {
         TestParts(
             http: FakeHTTPClient(),
             files: InMemoryFileAccess(),
             keychain: FakeKeychain(),
             processes: FakeProcessRunner(),
             clock: TestClock(now),
-            randomUnit: randomUnit
+            randomUnit: randomUnit,
+            environmentVariables: environmentVariables
         )
     }
 }

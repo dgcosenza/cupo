@@ -16,7 +16,7 @@ use cupo_core::models::{
 use cupo_providers::builtin::{
     AntigravityProvider, ClaudeCodeProvider, CodexProvider, DeepSeekProvider, GeminiAppProvider,
     GeminiCliProvider, GitHubCopilotProvider, GrokBotProvider, GrokBuildProvider, ManualProvider,
-    MoonshotProvider, OpenCodeProvider, OpenRouterProvider, SiliconFlowProvider,
+    MoonshotProvider, MuseCodeProvider, OpenCodeProvider, OpenRouterProvider, SiliconFlowProvider,
 };
 use cupo_providers::env::fakes::{
     FakeHttpClient, FakeProcessRunner, FakeSecretStore, FixedClock, InMemoryFileAccess,
@@ -698,4 +698,261 @@ async fn grok_bot_reads_base32_sand_client_persistence_blobs_separately_from_gro
     assert_eq!(build_reading.plan_name.as_deref(), Some("SuperGrok"));
     assert_eq!(build_reading.windows[0].kind, WindowKind::Weekly);
     assert!((build_reading.windows[0].used_fraction - 0.93).abs() < 1e-6);
+}
+
+#[tokio::test]
+async fn muse_code_live_api_idle_window_auth_errors_and_rate_limit() {
+    let now = Utc.with_ymd_and_hms(2026, 12, 23, 12, 0, 0).unwrap();
+
+    // 1. Active live POST /muse-code/key with subs_usage + weekly + requests_remaining + tier mapping
+    let files = Arc::new(InMemoryFileAccess::new());
+    files.insert(
+        "/home/tester/.config/muse/auth.json",
+        br#"{"token":"dca:test-fixture-rust-001","email":"dev@example.com"}"#.to_vec(),
+    );
+    let http = Arc::new(FakeHttpClient::new());
+    http.enqueue(Ok(HttpResponse {
+        status: 200,
+        headers: BTreeMap::new(),
+        body: br#"{
+            "auth_status": "authenticated",
+            "tier": "power_usage",
+            "subs_usage": {
+                "window_seconds": 18000,
+                "used_percent": 42.5,
+                "reset_in_seconds": 7200,
+                "requests_remaining": 148,
+                "requests_limit": 250,
+                "weekly": {
+                    "window_seconds": 604800,
+                    "used_percent": 18.0,
+                    "reset_in_seconds": 345600
+                }
+            }
+        }"#
+        .to_vec(),
+    }));
+    let env = make_env(
+        http.clone(),
+        Arc::new(FakeSecretStore::new()),
+        files,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    assert!(MuseCodeProvider.detect(&env).await.is_detected);
+    let acc = AgentAccount::new("Muse Code", ProviderKind::MuseCode);
+    let reading = MuseCodeProvider.fetch_usage(&acc, &env).await.unwrap();
+    assert_eq!(reading.source, SnapshotSource::LiveApi);
+    assert_eq!(reading.plan_name.as_deref(), Some("Power"));
+    assert_eq!(reading.account_label.as_deref(), Some("dev@example.com"));
+    assert_eq!(reading.windows.len(), 2);
+    assert!((reading.windows[0].used_fraction - 0.425).abs() < 1e-6);
+    assert!((reading.windows[1].used_fraction - 0.18).abs() < 1e-6);
+    assert_eq!(reading.facts[0].label, "Requests remaining");
+    assert_eq!(reading.facts[0].value, "148 of 250");
+    let reqs = http.recorded_requests();
+    assert_eq!(reqs[0].method, "POST");
+    assert_eq!(reqs[0].url, MuseCodeProvider::ENDPOINT_URL);
+    assert_eq!(
+        reqs[0].headers.get("Authorization").map(String::as_str),
+        Some("Bearer dca:test-fixture-rust-001")
+    );
+
+    // 2. Idle 200 response with subs_usage omitted -> clean 0% 5-hour window
+    let http_idle = Arc::new(FakeHttpClient::new());
+    http_idle.enqueue(Ok(HttpResponse {
+        status: 200,
+        headers: BTreeMap::new(),
+        body: br#"{"auth_status":"authenticated","tier":"everyday_usage"}"#.to_vec(),
+    }));
+    let secrets_idle = Arc::new(FakeSecretStore::new());
+    secrets_idle.insert(
+        MuseCodeProvider::DEFAULT_KEYCHAIN_SERVICE,
+        None,
+        "dca:test-fixture-idle-002",
+    );
+    let env_idle = make_env(
+        http_idle,
+        secrets_idle,
+        Arc::new(InMemoryFileAccess::new()),
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    assert!(MuseCodeProvider.detect(&env_idle).await.is_detected);
+    let idle = MuseCodeProvider.fetch_usage(&acc, &env_idle).await.unwrap();
+    assert_eq!(idle.plan_name.as_deref(), Some("Everyday"));
+    assert_eq!(idle.windows.len(), 1);
+    assert!((idle.windows[0].used_fraction - 0.0).abs() < 1e-9);
+    assert_eq!(
+        idle.windows[0].note.as_deref(),
+        Some("No usage in current 5-hour window")
+    );
+
+    // 3. 401 with LLM_ key emits device-code guidance without leaking key
+    let http_llm = Arc::new(FakeHttpClient::new());
+    http_llm.enqueue(Ok(HttpResponse {
+        status: 401,
+        headers: BTreeMap::new(),
+        body: br#"{"error":"unauthorized"}"#.to_vec(),
+    }));
+    let mut env_llm = make_env(
+        http_llm,
+        Arc::new(FakeSecretStore::new()),
+        Arc::new(InMemoryFileAccess::new()),
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    env_llm
+        .env_vars
+        .insert("META_API_KEY".into(), "LLM_0000000003".into());
+    let llm_err = MuseCodeProvider
+        .fetch_usage(&acc, &env_llm)
+        .await
+        .unwrap_err();
+    assert_eq!(llm_err.case_name(), "needsAuthentication");
+    let llm_msg = llm_err.message();
+    assert!(llm_msg.contains("muse login"));
+    assert!(llm_msg.contains("dca:"));
+    assert!(llm_msg.contains("LLM_"));
+    assert!(!llm_msg.contains("LLM_0000000003"));
+
+    // 4. 429 rate limited with Retry-After
+    let http_rl = Arc::new(FakeHttpClient::new());
+    http_rl.enqueue(Ok(HttpResponse {
+        status: 429,
+        headers: BTreeMap::from([("retry-after".into(), "75".into())]),
+        body: br#"{"error":"rate_limited"}"#.to_vec(),
+    }));
+    let mut env_rl = make_env(
+        http_rl,
+        Arc::new(FakeSecretStore::new()),
+        Arc::new(InMemoryFileAccess::new()),
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    env_rl
+        .env_vars
+        .insert("MUSE_TOKEN".into(), "dca:test-fixture-rl-004".into());
+    let rl_err = MuseCodeProvider
+        .fetch_usage(&acc, &env_rl)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        rl_err,
+        ProviderError::RateLimited {
+            retry_after: Some(75.0)
+        }
+    );
+}
+
+#[tokio::test]
+async fn muse_code_cli_sessions_and_manual_fallback_layers() {
+    let now = Utc.with_ymd_and_hms(2026, 12, 23, 18, 0, 0).unwrap();
+    let acc = AgentAccount::new("Muse Code", ProviderKind::MuseCode);
+
+    // Layer 2: CLI fallback (`muse usage`) text & JSON output
+    let procs_text = Arc::new(FakeProcessRunner::new());
+    procs_text.register_tool("muse", "/usr/local/bin/muse");
+    procs_text.enqueue_output(Ok(ProcessOutput {
+        exit_code: 0,
+        stdout: b"Tier: High\n5-hour window: 36% used (resets in 2h 15m)\nWeekly: 75% remaining - resets in 4d 6h\nRequests remaining: 82\n".to_vec(),
+        stderr: vec![],
+    }));
+    let env_cli = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        Arc::new(InMemoryFileAccess::new()),
+        procs_text,
+        now,
+    );
+    assert!(MuseCodeProvider.detect(&env_cli).await.is_detected);
+    let cli_reading = MuseCodeProvider.fetch_usage(&acc, &env_cli).await.unwrap();
+    assert_eq!(cli_reading.source, SnapshotSource::CliBridge);
+    assert_eq!(cli_reading.plan_name.as_deref(), Some("High"));
+    assert_eq!(cli_reading.windows.len(), 2);
+    assert!((cli_reading.windows[0].used_fraction - 0.36).abs() < 1e-6);
+    assert!((cli_reading.windows[1].used_fraction - 0.25).abs() < 1e-6);
+
+    // Layer 3: Local session log fallback (~/.local/share/muse/sessions/) including reasoning_tokens
+    let files_sess = Arc::new(InMemoryFileAccess::new());
+    files_sess.insert_with_mtime(
+        "/home/tester/.local/share/muse/sessions/s1.jsonl",
+        br#"{"timestamp":"2026-12-23T17:00:00Z","model":"meta-muse-large","usage":{"prompt_tokens":10000,"completion_tokens":5000,"reasoning_tokens":3000}}
+{"timestamp":"2026-12-23T08:00:00Z","model":"meta-muse-large","usage":{"prompt_tokens":20000,"completion_tokens":10000,"reasoning_tokens":2000}}
+"#
+        .to_vec(),
+        now,
+    );
+    files_sess.insert_with_mtime(
+        "/home/tester/.local/share/muse/sessions/s2.json",
+        br#"{"model":"meta-muse-fast","messages":[{"created_at":"2026-12-20T12:00:00Z","usage":{"prompt_tokens":40000,"completion_tokens":5000,"reasoning_tokens":5000}}]}"#
+            .to_vec(),
+        now,
+    );
+    let env_sess = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files_sess,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    assert!(MuseCodeProvider.detect(&env_sess).await.is_detected);
+    let sess_reading = MuseCodeProvider.fetch_usage(&acc, &env_sess).await.unwrap();
+    assert_eq!(sess_reading.source, SnapshotSource::LocalCache);
+    let fmap: BTreeMap<_, _> = sess_reading
+        .facts
+        .iter()
+        .map(|f| (f.label.as_str(), f.value.as_str()))
+        .collect();
+    assert_eq!(fmap.get("Last 5 hours"), Some(&"18k tokens"));
+    assert_eq!(fmap.get("Today"), Some(&"50k tokens"));
+    assert_eq!(fmap.get("This week"), Some(&"100k tokens"));
+    assert_eq!(fmap.get("Reasoning tokens"), Some(&"10k tokens"));
+    assert_eq!(fmap.get("Models"), Some(&"meta-muse-fast, meta-muse-large"));
+
+    // Layer 4: Manual tracking fallback when unauthenticated (default & user-entered windows)
+    let env_empty = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        Arc::new(InMemoryFileAccess::new()),
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    assert!(!MuseCodeProvider.detect(&env_empty).await.is_detected);
+    let mut manual_acc = AgentAccount::new("Muse Code", ProviderKind::MuseCode);
+    manual_acc
+        .settings
+        .insert(ProviderSettingKey::PLAN_NAME.into(), "Contributor".into());
+    let default_manual = MuseCodeProvider
+        .fetch_usage(&manual_acc, &env_empty)
+        .await
+        .unwrap();
+    assert_eq!(default_manual.source, SnapshotSource::Manual);
+    assert_eq!(default_manual.plan_name.as_deref(), Some("Contributor"));
+    assert_eq!(default_manual.windows.len(), 2);
+    assert_eq!(default_manual.windows[0].reading, ReadingState::Missing);
+
+    manual_acc.manual_windows.push(ManualWindow {
+        id: uuid::Uuid::new_v4(),
+        title: "5-hour window".into(),
+        kind: WindowKind::FiveHour,
+        period_seconds: 18_000.0,
+        anchor: now + chrono::Duration::hours(3),
+        used_percent: 45.0,
+        used_updated_at: now - chrono::Duration::minutes(10),
+        follows_calendar_month: false,
+        schedule_is_placeholder: false,
+    });
+    let entered_manual = MuseCodeProvider
+        .fetch_usage(&manual_acc, &env_empty)
+        .await
+        .unwrap();
+    assert_eq!(entered_manual.source, SnapshotSource::Manual);
+    assert!((entered_manual.windows[0].used_fraction - 0.45).abs() < 1e-6);
+
+    // Verify ProviderKind::MuseCode JSON round-trip
+    let encoded = serde_json::to_string(&manual_acc).unwrap();
+    assert!(encoded.contains("\"museCode\""));
+    let decoded: AgentAccount = serde_json::from_str(&encoded).unwrap();
+    assert_eq!(decoded.provider, ProviderKind::MuseCode);
 }

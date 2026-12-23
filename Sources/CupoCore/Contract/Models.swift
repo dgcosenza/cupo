@@ -19,6 +19,9 @@ public enum ProviderKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case openCode
     /// GitHub Copilot. Its monthly allowances are read from GitHub with the sign-in of the GitHub CLI (`gh`).
     case gitHubCopilot
+    /// Meta Muse Code. 5-hour and weekly subscription limits read from Meta's Muse Code endpoint, the `muse` CLI,
+    /// local session logs, or manual tracking when unauthenticated.
+    case museCode
     /// OpenRouter API key usage and credit.
     case openRouter
     /// DeepSeek API account balance.

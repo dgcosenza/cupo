@@ -78,7 +78,11 @@ public struct RootView: View {
     private var currentFocus: AgentFocus? {
         guard case .agent(let id) = router.selection, let account = model.account(id: id) else { return nil }
         let descriptor = ProviderCatalog.descriptor(for: account.provider)
-        return AgentFocus(id: id, isEnabled: account.isEnabled, isManuallyTracked: UsageUpdateRules.offers(to: descriptor))
+        return AgentFocus(
+            id: id,
+            isEnabled: account.isEnabled,
+            isManuallyTracked: UsageUpdateRules.offers(to: descriptor, snapshot: model.snapshot(for: id))
+        )
     }
 
     /// The agents awaiting confirmation, in sidebar order.

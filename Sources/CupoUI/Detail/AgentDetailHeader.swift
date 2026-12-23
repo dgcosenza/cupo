@@ -70,7 +70,7 @@ struct AgentDetailHeader: View {
     /// "Update Usage…" for a hand-maintained agent and "Open Usage Page" for a provider that names one; nothing otherwise.
     @ViewBuilder
     private var actions: some View {
-        let offersUpdate = UsageUpdateRules.offers(to: descriptor)
+        let offersUpdate = UsageUpdateRules.offers(to: descriptor, snapshot: snapshot)
         let offersPage = AgentDetailPresentation.offersUsagePage(agentIdentity)
         if offersUpdate || offersPage {
             HStack(spacing: Theme.Spacing.s) {

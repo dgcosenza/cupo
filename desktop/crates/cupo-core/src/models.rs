@@ -169,6 +169,8 @@ pub enum ProviderKind {
     OpenCode,
     #[serde(rename = "gitHubCopilot")]
     GitHubCopilot,
+    #[serde(rename = "museCode")]
+    MuseCode,
     #[serde(rename = "openRouter")]
     OpenRouter,
     #[serde(rename = "deepSeek")]
@@ -253,6 +255,7 @@ impl ProviderKind {
         Self::GrokBot,
         Self::OpenCode,
         Self::GitHubCopilot,
+        Self::MuseCode,
         Self::OpenRouter,
         Self::DeepSeek,
         Self::Moonshot,
@@ -302,6 +305,7 @@ impl ProviderKind {
             Self::GrokBot => "grokBot",
             Self::OpenCode => "openCode",
             Self::GitHubCopilot => "gitHubCopilot",
+            Self::MuseCode => "museCode",
             Self::OpenRouter => "openRouter",
             Self::DeepSeek => "deepSeek",
             Self::Moonshot => "moonshot",
@@ -1429,7 +1433,7 @@ mod tests {
 
     #[test]
     fn provider_kind_all_round_trip() {
-        assert_eq!(ProviderKind::ALL.len(), 44);
+        assert_eq!(ProviderKind::ALL.len(), 45);
         for &kind in ProviderKind::ALL {
             let json = serde_json::to_string(&kind).unwrap();
             let back: ProviderKind = serde_json::from_str(&json).unwrap();

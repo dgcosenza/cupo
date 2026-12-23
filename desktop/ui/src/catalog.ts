@@ -316,6 +316,44 @@ export const PROVIDER_CATALOG: ProviderDescriptor[] = [
     isManuallyTracked: false,
   },
   {
+    kind: 'museCode',
+    displayName: 'Muse Code',
+    vendor: 'Meta',
+    summary: '5-hour and weekly limits of your Meta Muse Code plan.',
+    windowSummary: '5-hour · Weekly',
+    fallbackSymbol: 'sparkles',
+    mark: 'metaMuse',
+    tintHex: '#0668E1',
+    dataSourceNote:
+      'Reads your `muse login` device-code session from ~/.config/muse (or %APPDATA%\\muse), the OS credential store (`ai.meta.dev.credentials`), or environment variables and queries api.meta.ai in memory only. Falls back to `muse usage`, local session logs, or manual tracking when signed out.',
+    signInHint:
+      'Run `muse login` to sign in with a device-code session (`dca:` token), or track usage manually until signed in.',
+    usagePageUrl: 'https://dev.meta.ai',
+    settingsFields: [
+      {
+        key: 'configDir',
+        label: 'Muse config directory',
+        placeholder: '~/.config/muse',
+        help: 'Optional directory containing auth.json, credentials.json, or settings.json.',
+      },
+      {
+        key: 'binaryPath',
+        label: 'Muse executable',
+        placeholder: 'Detected automatically',
+        help: 'Optional path to the `muse` CLI executable.',
+      },
+      {
+        key: 'planName',
+        label: 'Plan (optional)',
+        placeholder: 'Everyday, High, Power, Maximum, Contributor, Free',
+        help: 'Optional plan name shown during manual tracking; live sign-in overrides this automatically.',
+      },
+    ],
+    windowsNote:
+      'Muse Code meters usage over a rolling 5-hour window and optional weekly limits. When signed out, you can track usage manually and Cupo upgrades automatically as soon as you run `muse login`.',
+    isManuallyTracked: false,
+  },
+  {
     kind: 'openRouter',
     displayName: 'OpenRouter',
     vendor: 'OpenRouter',
@@ -1029,7 +1067,7 @@ export function getAccountIdentity(account: AgentAccount): {
   vendor: string;
   tintHex: string;
   fallbackSymbol: string;
-  mark?: 'xAI';
+  mark?: 'xAI' | 'metaMuse';
   usagePageUrl?: string;
   windowsNote: string;
   dataSourceNote: string;

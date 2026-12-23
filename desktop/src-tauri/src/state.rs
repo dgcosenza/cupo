@@ -622,7 +622,7 @@ impl AppEngine {
             return Ok(self.build_payload(&st));
         };
 
-        for upd in updates {
+        for (idx, upd) in updates.iter().enumerate() {
             if let Some(mw) = acc.manual_windows.iter_mut().find(|w| w.id == upd.id) {
                 mw.anchor = upd.anchor;
                 mw.schedule_is_placeholder = upd.schedule_is_placeholder;
@@ -630,6 +630,40 @@ impl AppEngine {
                     mw.used_percent = cupo_core::models::ManualWindow::normalized_percent(pct);
                     mw.used_updated_at = now;
                 }
+            } else if acc.provider == ProviderKind::MuseCode {
+                // Upsert default 5-hour / Weekly manual window seeded by Update Usage for unauthenticated Muse Code.
+                let is_weekly = idx > 0;
+                let (title, kind, period_seconds) = if is_weekly {
+                    (
+                        "Weekly",
+                        cupo_core::models::WindowKind::Weekly,
+                        7.0 * 86_400.0,
+                    )
+                } else {
+                    (
+                        "5-hour window",
+                        cupo_core::models::WindowKind::FiveHour,
+                        5.0 * 3600.0,
+                    )
+                };
+                acc.manual_windows.push(cupo_core::models::ManualWindow {
+                    id: upd.id,
+                    title: title.to_string(),
+                    kind,
+                    period_seconds,
+                    anchor: upd.anchor,
+                    used_percent: upd
+                        .used_percent
+                        .map(cupo_core::models::ManualWindow::normalized_percent)
+                        .unwrap_or(0.0),
+                    used_updated_at: if upd.used_percent.is_some() {
+                        now
+                    } else {
+                        cupo_core::models::ManualWindow::never_entered()
+                    },
+                    follows_calendar_month: false,
+                    schedule_is_placeholder: upd.schedule_is_placeholder,
+                });
             }
         }
 

@@ -4,7 +4,7 @@ extension AppModel {
     /// The agents that were added after the first release. A user who installed the first release was offered every other
     /// provider kind then, so these are the only kinds that are new to such a user.
     static let addedAfterFirstRelease: [ProviderKind] = [
-        .geminiApp, .openCode, .gitHubCopilot, .openRouter, .deepSeek, .moonshot, .siliconFlow,
+        .geminiApp, .openCode, .gitHubCopilot, .museCode, .openRouter, .deepSeek, .moonshot, .siliconFlow,
         .synthetic, .deepInfra, .stepFun, .resembleAI, .vercelAIGateway, .zai, .hyperbolic, .xaiPrepaidBalance, .novita,
     ] + DeclarativeCatalogAdditions.descriptors.map(\.kind)
 

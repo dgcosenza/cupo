@@ -101,4 +101,12 @@ import CupoTestSupport
         #expect(reading.windows.count == 3)
         #expect(current)
     }
+
+    @Test func museCodeWindowsAreCurrent() throws {
+        let payload = try JSONValue.parse(#"{"auth_status":"authenticated","tier":"high_usage","subs_usage":{"window_seconds":18000,"used_percent":28,"reset_in_seconds":9000}}"#)
+        let reading = try MuseCodeAPI.mapReading(from: payload, now: now, source: .liveAPI)
+        let current = allCurrent(reading.windows)
+        #expect(reading.windows.count == 1)
+        #expect(current)
+    }
 }

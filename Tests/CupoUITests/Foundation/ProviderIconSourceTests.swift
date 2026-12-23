@@ -88,6 +88,19 @@ struct ProviderIconSourceTests {
         #expect(source == .mark(.xAI))
     }
 
+    @Test func theCatalogMuseCodeEntryUsesTheMetaMuseMark() {
+        let museCode = ProviderCatalog.descriptor(for: .museCode)
+        let source = ProviderIconSource.resolve(
+            symbolOverride: nil,
+            mark: museCode.mark,
+            bundleIdentifiers: museCode.appBundleIdentifiers,
+            fallbackSymbol: museCode.fallbackSymbol,
+            symbolExists: { _ in true },
+            isInstalled: { _ in false }
+        )
+        #expect(source == .mark(.metaMuse))
+    }
+
     @Test func theCatalogCodexEntryUsesItsChatAppWhenOnlyThatIsInstalled() {
         let codex = ProviderCatalog.descriptor(for: .codex)
         let source = ProviderIconSource.resolve(

@@ -20,7 +20,7 @@ struct AgentMenuItems: View {
             router.presentEdit(account.id)
         }
 
-        if UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: account.provider)) {
+        if UsageUpdateRules.offers(to: ProviderCatalog.descriptor(for: account.provider), snapshot: model.snapshot(for: account.id)) {
             Button("Update Usage…") {
                 router.presentUsageUpdate(account.id)
             }

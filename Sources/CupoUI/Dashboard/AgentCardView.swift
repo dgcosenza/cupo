@@ -77,7 +77,7 @@ import CupoCore
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(speech(identity: identity, snapshot: snapshot, windows: windows, presentations: presentations))
             .accessibilityAddTraits(.isButton)
-            if UsageUpdateRules.offers(to: descriptor) {
+            if UsageUpdateRules.offers(to: descriptor, snapshot: snapshot) {
                 AgentCardUpdateFooter(account: account, windows: windows)
             }
         }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROVIDER_CATALOG, AGENT_TEMPLATES } from '../catalog';
 import { DemoBackend } from '../demo';
-import { renderProviderIcon, XAI_GROK_PATHS } from '../icons';
+import { META_MUSE_PATHS, renderProviderIcon, XAI_GROK_PATHS } from '../icons';
 import { normalizeStatus } from '../ipc';
 import { CupoStore } from '../store';
 import { renderDetailHtml } from '../views/detail';
@@ -122,11 +122,14 @@ describe('Views & Popover rendering parity', () => {
     expect(aboutHtml).toContain('MIT License');
   });
 
-  it('uses exact official xAI Grok SVG paths and includes full provider + template catalog', () => {
+  it('uses exact official xAI Grok and Meta Muse Code SVG paths and includes full provider + template catalog', () => {
     const grokIcon = renderProviderIcon({ kind: 'grokBuild', size: 32 });
     expect(grokIcon).toContain(XAI_GROK_PATHS[0]);
     expect(grokIcon).toContain(XAI_GROK_PATHS[1]);
-    expect(PROVIDER_CATALOG.length).toBe(44);
+    const museIcon = renderProviderIcon({ kind: 'museCode', size: 32 });
+    expect(museIcon).toContain(META_MUSE_PATHS[0]);
+    expect(museIcon).toContain(META_MUSE_PATHS[1]);
+    expect(PROVIDER_CATALOG.length).toBe(45);
     expect(AGENT_TEMPLATES.length).toBe(11);
   });
 
@@ -243,5 +246,78 @@ describe('Views & Popover rendering parity', () => {
     // Popover renders inline toast when feedback is shown
     store.state.toast = { id: 1, text: 'AI-Rewire synced · 21,892 sessions', tone: 'success' };
     expect(renderPopoverHtml(store.state)).toContain('AI-Rewire synced · 21,892 sessions');
+  });
+
+  it('registers Meta Muse Code in Add Agent gallery, Editor settings, and manual-to-live Update Usage transition', async () => {
+    const store = await makeSeededStore();
+    store.state.detections = new DemoBackend().scanAgents();
+
+    const ed = new EditorController(store);
+    ed.openAdd();
+    ed.data!.gallerySearch = 'Meta';
+    const galleryHtml = ed.renderHtml(store.state);
+    expect(galleryHtml).toContain('Muse Code');
+    expect(galleryHtml).toContain('data-editor-pick-kind="museCode"');
+
+    ed.chooseProvider('museCode');
+    const formHtml = ed.renderHtml(store.state);
+    expect(formHtml).toContain('Muse config directory');
+    expect(formHtml).toContain('Muse executable');
+    expect(formHtml).toContain('Plan (optional)');
+    expect(formHtml).toContain('Test Connection');
+
+    // Add a Muse Code account in manual fallback -> offers Update Usage with default 5-hour & Weekly sliders
+    const museId = 'CA5E0000-0000-4000-8000-000000000099';
+    store.state.accounts.push({
+      id: museId,
+      name: 'Muse Code',
+      provider: 'museCode',
+      symbolName: null,
+      tintHex: null,
+      isEnabled: true,
+      notes: '',
+      settings: { planName: 'Power' },
+      manualWindows: [],
+      createdAt: store.state.now.toISOString(),
+      sortIndex: 99,
+    });
+    store.state.snapshots[museId] = {
+      accountId: museId,
+      fetchedAt: store.state.now.toISOString(),
+      lastSuccessAt: store.state.now.toISOString(),
+      dataAsOf: null,
+      status: { kind: 'ok' },
+      source: 'manual',
+      planName: 'Power',
+      accountLabel: null,
+      windows: [
+        {
+          id: 'five_hour',
+          kind: 'fiveHour',
+          title: '5-hour window',
+          usedFraction: 0,
+          resetsAt: null,
+          duration: 18000,
+          isDisabled: false,
+          tokensLeftIsExact: false,
+          reading: 'missing',
+          note: 'Not entered yet',
+        },
+      ],
+      facts: [],
+    };
+
+    const manualOverview = renderOverviewHtml(store.state);
+    expect(manualOverview).toContain('Muse Code');
+    expect(renderDetailHtml(store.state, museId)).toContain('Update Usage…');
+    expect(renderDetailHtml(store.state, museId)).toContain('https://dev.meta.ai');
+
+    const uuHtml = renderUpdateUsageModalHtml(store.state, museId);
+    expect(uuHtml).toContain('5-hour window');
+    expect(uuHtml).toContain('Weekly');
+
+    // Once upgraded to liveAPI, Update Usage… is hidden automatically
+    store.state.snapshots[museId].source = 'liveAPI';
+    expect(renderDetailHtml(store.state, museId)).not.toContain('Update Usage…');
   });
 });

@@ -258,6 +258,9 @@ public struct ProviderEnvironment: Sendable {
     public var userAgent: String
     /// Returns a value in `0..<1` for jitter and other randomized decisions. Tests inject a deterministic value.
     public var randomUnit: @Sendable () -> Double
+    /// Process environment variables visible to providers (such as `XDG_CONFIG_HOME` or `MUSE_TOKEN`).
+    /// Tests pass explicit values so nothing reads the host process environment implicitly.
+    public var environmentVariables: [String: String]
 
     public init(
         http: any HTTPClient,
@@ -267,7 +270,8 @@ public struct ProviderEnvironment: Sendable {
         homeDirectory: URL,
         now: @escaping @Sendable () -> Date = { Date() },
         userAgent: String = ProviderEnvironment.defaultUserAgent,
-        randomUnit: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) }
+        randomUnit: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) },
+        environmentVariables: [String: String] = [:]
     ) {
         self.http = http
         self.files = files
@@ -277,6 +281,14 @@ public struct ProviderEnvironment: Sendable {
         self.now = now
         self.userAgent = userAgent
         self.randomUnit = randomUnit
+        self.environmentVariables = environmentVariables
+    }
+
+    /// Trimmed non-empty value of `name` from `environmentVariables`, or `nil` when absent or blank.
+    public func environmentVariable(_ name: String) -> String? {
+        guard let raw = environmentVariables[name] else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     public static let defaultUserAgent = "Cupo/1.0 (macOS; personal usage monitor)"

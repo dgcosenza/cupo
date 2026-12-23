@@ -8,6 +8,7 @@ pub mod gemini_cli;
 pub mod github_copilot;
 pub mod grok_build;
 pub mod manual;
+pub mod muse_code;
 pub mod opencode;
 
 use std::sync::Arc;
@@ -27,9 +28,10 @@ pub use gemini_cli::GeminiCliProvider;
 pub use github_copilot::GitHubCopilotProvider;
 pub use grok_build::{GrokBotProvider, GrokBuildProvider};
 pub use manual::{GeminiAppProvider, ManualProvider};
+pub use muse_code::MuseCodeProvider;
 pub use opencode::OpenCodeProvider;
 
-/// Shipped providers & token-log readers (44 total providers: 14 handwritten + 30 declarative).
+/// Shipped providers & token-log readers (45 total providers: 15 handwritten + 30 declarative).
 pub struct LiveProviders;
 
 impl LiveProviders {
@@ -44,6 +46,7 @@ impl LiveProviders {
             Arc::new(GrokBotProvider),
             Arc::new(OpenCodeProvider),
             Arc::new(GitHubCopilotProvider),
+            Arc::new(MuseCodeProvider),
             Arc::new(OpenRouterProvider),
             Arc::new(DeepSeekProvider),
             Arc::new(MoonshotProvider),

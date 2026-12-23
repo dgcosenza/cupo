@@ -11,12 +11,50 @@ function toLocalInput(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const NEVER_ENTERED = '0001-01-01T00:00:00Z';
+
+function resolveEditableManualWindows(state: UIState, accountId: string) {
+  const account = state.accounts.find((a) => a.id === accountId);
+  if (!account) return [];
+  if (account.manualWindows.length > 0) return account.manualWindows;
+  const snap = state.snapshots[accountId];
+  if (account.provider === 'museCode' && snap?.source === 'manual') {
+    const nowMs = state.now.getTime();
+    return [
+      {
+        id: '00000000-0000-4000-8000-00000000A501',
+        title: '5-hour window',
+        kind: 'fiveHour' as const,
+        periodSeconds: 5 * 3600,
+        anchor: new Date(nowMs + 5 * 3600 * 1000).toISOString(),
+        usedPercent: 0,
+        usedUpdatedAt: NEVER_ENTERED,
+        followsCalendarMonth: false,
+        scheduleIsPlaceholder: true,
+      },
+      {
+        id: '00000000-0000-4000-8000-00000000A502',
+        title: 'Weekly',
+        kind: 'weekly' as const,
+        periodSeconds: 7 * 86_400,
+        anchor: new Date(nowMs + 7 * 86_400 * 1000).toISOString(),
+        usedPercent: 0,
+        usedUpdatedAt: NEVER_ENTERED,
+        followsCalendarMonth: false,
+        scheduleIsPlaceholder: true,
+      },
+    ];
+  }
+  return [];
+}
+
 export function renderUpdateUsageModalHtml(state: UIState, accountId: string): string {
   const account = state.accounts.find((a) => a.id === accountId);
   if (!account) return '';
   const identity = getAccountIdentity(account);
+  const editableWindows = resolveEditableManualWindows(state, accountId);
 
-  const windowsHtml = account.manualWindows
+  const windowsHtml = editableWindows
     .map((mw) => {
       const entered = manualWindowHasEntered(mw);
       const val = Math.round(mw.usedPercent);

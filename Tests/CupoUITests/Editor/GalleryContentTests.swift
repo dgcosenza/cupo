@@ -26,6 +26,7 @@ struct GalleryContentTests {
     @Test("A search matches a tile’s vendor, for built-in agents and templates alike")
     func searchMatchesVendor() {
         #expect(GalleryContent.make(query: "anthropic").readAutomatically == [.claudeCode, .anthropicCostReport])
+        #expect(GalleryContent.make(query: "meta").readAutomatically == [.museCode])
         #expect(GalleryContent.make(query: "amazon").trackedByHand == [AgentTemplateCatalog.kiro])
         #expect(GalleryContent.make(query: "OPENAI").readAutomatically == [.codex])
         #expect(GalleryContent.make(query: "openai").trackedByHand == [AgentTemplateCatalog.chatGPT])
@@ -34,7 +35,7 @@ struct GalleryContentTests {
     @Test("A search that matches several tiles keeps the order of each group")
     func searchKeepsOrder() {
         let content = GalleryContent.make(query: "code")
-        #expect(content.readAutomatically == [.claudeCode, .codex, .openCode])
+        #expect(content.readAutomatically == [.claudeCode, .codex, .openCode, .museCode])
         #expect(content.trackedByHand.map(\.id) == ["qwen-code", "augment"])
         #expect(content.showsCustom == false)
     }

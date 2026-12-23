@@ -67,9 +67,10 @@ struct AgentIdentityTests {
         #expect(identity.usagePageURL == descriptor.usagePageURL)
     }
 
-    @Test("Grok Build carries xAI’s mark; a provider without one and a template carry none")
+    @Test("Grok Build carries xAI’s mark and Muse Code carries Meta Muse’s mark; providers without one carry none")
     func marksComeFromDescriptorsOnly() {
         #expect(AgentIdentity.make(kind: .grokBuild).mark == .xAI)
+        #expect(AgentIdentity.make(kind: .museCode).mark == .metaMuse)
         #expect(AgentIdentity.make(kind: .codex).mark == nil)
         #expect(AgentIdentity.make(template: AgentTemplateCatalog.cursor).mark == nil)
     }

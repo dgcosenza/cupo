@@ -599,9 +599,9 @@ async fn declarative_refuses_redirects_and_percent_encodes_traversal_and_redacts
 }
 
 #[test]
-fn all_44_providers_are_registered_and_cataloged() {
+fn all_45_providers_are_registered_and_cataloged() {
     let registry = LiveProviders::registry();
-    assert_eq!(registry.kinds().len(), 44);
+    assert_eq!(registry.kinds().len(), 45);
     for &kind in ProviderKind::ALL {
         assert!(
             registry.provider(kind).is_some(),

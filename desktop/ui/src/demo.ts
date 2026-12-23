@@ -932,8 +932,23 @@ export class DemoBackend {
     const acc = this.accounts.find((a) => a.id === accountId);
     if (!acc) return this.getState();
     const nowIso = new Date().toISOString();
-    for (const upd of updates) {
-      const mw = acc.manualWindows.find((w) => w.id === upd.id);
+    for (const [idx, upd] of updates.entries()) {
+      let mw = acc.manualWindows.find((w) => w.id === upd.id);
+      if (!mw && acc.provider === 'museCode') {
+        const isWeekly = idx > 0;
+        mw = {
+          id: upd.id,
+          title: isWeekly ? 'Weekly' : '5-hour window',
+          kind: isWeekly ? 'weekly' : 'fiveHour',
+          periodSeconds: isWeekly ? 7 * 86_400 : 5 * 3600,
+          anchor: upd.anchor,
+          usedPercent: 0,
+          usedUpdatedAt: '0001-01-01T00:00:00Z',
+          followsCalendarMonth: false,
+          scheduleIsPlaceholder: upd.scheduleIsPlaceholder,
+        };
+        acc.manualWindows.push(mw);
+      }
       if (!mw) continue;
       mw.anchor = upd.anchor;
       mw.scheduleIsPlaceholder = upd.scheduleIsPlaceholder;

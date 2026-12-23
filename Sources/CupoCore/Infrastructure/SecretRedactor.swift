@@ -24,9 +24,11 @@ public enum SecretRedactor {
             return Rule(expression: expression, template: template)
         }
         let candidates: [(String, String)] = [
-            (#"(\bBearer\s+)([A-Za-z0-9._~+/=-]{6,})"#, "$1" + mask),
+            (#"(\bBearer\s+)([A-Za-z0-9._~+/:=-]{6,})"#, "$1" + mask),
             (#"(\bAuthorization["']?\s*:\s*["']?)(?:(?:Bearer|Basic|Token|Digest|MAC)[ \t]+)?[^\s"',;]+"#, "$1" + mask),
             (#"\bsk-(?:or-v1-|ant-)?[A-Za-z0-9_-]{4,}"#, mask),
+            (#"\bdca:[A-Za-z0-9._~+/:=-]{6,}"#, mask),
+            (#"\bLLM_[A-Za-z0-9._~+/=-]{6,}"#, mask),
             (#"\bgh[pous]_[A-Za-z0-9]{8,}"#, mask),
             (#"\bgithub_pat_[A-Za-z0-9_]{8,}"#, mask),
             (#"\bxai-[A-Za-z0-9_-]{8,}"#, mask),

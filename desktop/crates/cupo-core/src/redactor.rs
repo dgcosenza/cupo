@@ -24,12 +24,14 @@ impl SecretRedactor {
         static RULES: OnceLock<Vec<RedactRule>> = OnceLock::new();
         RULES.get_or_init(|| {
             let specs: &[(&str, &str)] = &[
-                (r"(?i)(\bBearer\s+)([A-Za-z0-9._~+/=-]{6,})", "${1}[REDACTED]"),
+                (r"(?i)(\bBearer\s+)([A-Za-z0-9._~+/:=-]{6,})", "${1}[REDACTED]"),
                 (
                     r#"(?i)(\bAuthorization["']?\s*:\s*["']?)(?:(?:Bearer|Basic|Token|Digest|MAC)[ \t]+)?[^\s"',;]+"#,
                     "${1}[REDACTED]",
                 ),
                 (r"(?i)\bsk-(?:or-v1-|ant-)?[A-Za-z0-9_-]{4,}", "[REDACTED]"),
+                (r"(?i)\bdca:[A-Za-z0-9._~+/:=-]{6,}", "[REDACTED]"),
+                (r"(?i)\bLLM_[A-Za-z0-9._~+/=-]{6,}", "[REDACTED]"),
                 (r"(?i)\bgh[pous]_[A-Za-z0-9]{8,}", "[REDACTED]"),
                 (r"(?i)\bgithub_pat_[A-Za-z0-9_]{8,}", "[REDACTED]"),
                 (r"(?i)\bxai-[A-Za-z0-9_-]{8,}", "[REDACTED]"),
@@ -147,12 +149,15 @@ mod tests {
     #[test]
     fn redacts_all_known_credential_patterns_and_is_idempotent() {
         let sample = "Authorization: Bearer sk-ant-api03-secret12345 \
+            dca:test_secret_token_999 LLM_test_secret_key_888 \
             ghp_1234567890abcdef xai-secret987654321 \
             ya29.a0AfB_byC123456789 \
             eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig123 \
             https://example.com/v1?api_key=supersecret&ok=1";
         let redacted = SecretRedactor::redact(sample);
         assert!(!redacted.contains("sk-ant-api03"));
+        assert!(!redacted.contains("test_secret_token_999"));
+        assert!(!redacted.contains("test_secret_key_888"));
         assert!(!redacted.contains("ghp_1234567890"));
         assert!(!redacted.contains("xai-secret"));
         assert!(!redacted.contains("ya29."));
