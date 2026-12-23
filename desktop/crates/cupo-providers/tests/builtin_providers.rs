@@ -598,9 +598,9 @@ async fn gemini_app_auto_detects_oauth_then_antigravity_and_only_falls_back_when
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     {
         let files_bsd = Arc::new(InMemoryFileAccess::new());
-        files_bsd.add_file(
+        files_bsd.insert(
             "/usr/local/share/applications/gemini.desktop",
-            b"[Desktop Entry]\nName=Gemini\n",
+            b"[Desktop Entry]\nName=Gemini\n".to_vec(),
         );
         let env_bsd = make_env(
             Arc::new(FakeHttpClient::new()),
