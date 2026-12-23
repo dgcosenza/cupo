@@ -5,13 +5,16 @@ import CupoCore
 public struct StatusBanner: View {
     private let status: SnapshotStatus
     private let hint: String?
+    private let onOpenFullDiskAccess: (() -> Void)?
 
     /// - Parameters:
     ///   - status: the status to explain; `.ok` draws nothing.
     ///   - hint: the next step for the user, such as how to sign in again.
-    public init(status: SnapshotStatus, hint: String?) {
+    ///   - onOpenFullDiskAccess: optional action offered when the status asks for macOS Full Disk Access.
+    public init(status: SnapshotStatus, hint: String?, onOpenFullDiskAccess: (() -> Void)? = nil) {
         self.status = status
         self.hint = hint
+        self.onOpenFullDiskAccess = onOpenFullDiskAccess
     }
 
     public var body: some View {
@@ -30,6 +33,12 @@ public struct StatusBanner: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let onOpenFullDiskAccess, StatusPresentation.needsFullDiskAccess(status) {
+                        Button("Open Full Disk Access…", action: onOpenFullDiskAccess)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .padding(.top, Theme.Spacing.xxs)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -38,7 +47,7 @@ public struct StatusBanner: View {
                 RoundedRectangle(cornerRadius: Theme.insetCornerRadius, style: .continuous)
                     .fill(.quaternary)
             )
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: onOpenFullDiskAccess != nil && StatusPresentation.needsFullDiskAccess(status) ? .contain : .combine)
         }
     }
 }
@@ -61,5 +70,14 @@ public enum StatusPresentation {
         case .needsAuthentication, .failed: return true
         case .ok, .unavailable: return false
         }
+    }
+
+    /// `true` when the status explains that macOS is blocking Full Disk Access (such as Chrome’s data).
+    public static func needsFullDiskAccess(_ status: SnapshotStatus) -> Bool {
+        guard !status.isOK, let message = status.message else { return false }
+        let lower = message.localizedLowercase
+        return lower.contains("full disk access")
+            || lower.contains("chrome’s data")
+            || lower.contains("chrome's data")
     }
 }

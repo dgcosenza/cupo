@@ -218,7 +218,7 @@ export type AIRewireActionRequest =
   | { action: 'removeSkill'; name: string };
 
 export interface PlatformInfo {
-  os: 'linux' | 'windows' | 'macos' | 'web';
+  os: 'linux' | 'freebsd' | 'windows' | 'macos' | 'web';
   label: string;
   desktop?: string | null;
   version: string;

@@ -1,9 +1,12 @@
 #!/bin/bash
 # Usage: Scripts/bundle.sh [--open]
 #
-# Builds the release binaries and assembles build/Cupo.app from scratch, ad hoc signs it
-# and verifies it with check-bundle.sh. CUPO_VERSION (default 1.0.0) and CUPO_BUILD
-# (default the current YYYYMMDDHHMM) stamp the version keys of the bundle's Info.plist.
+# Builds the release binaries and assembles build/Cupo.app from scratch, signs it with a
+# persistent code-signing identity (preserving macOS Full Disk Access, Keychain ACLs, and
+# Login Items across rebuilds; falling back to ad-hoc signing only in CI or when
+# CUPO_CODESIGN_IDENTITY=- is explicitly set) and verifies it with check-bundle.sh.
+# CUPO_VERSION (default 1.0.0) and CUPO_BUILD (default the current YYYYMMDDHHMM) stamp
+# the version keys of the bundle's Info.plist.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -67,9 +70,103 @@ done
 cp "$BIN_DIR/cupo-probe" "$PROBE" || fail "could not copy cupo-probe to build/"
 chmod 755 "$PROBE"
 
-echo "Signing ad hoc."
-codesign --force --sign - --identifier net.fnxlabs.cupo "$APP" \
-  || fail "ad hoc signing failed"
+SIGN_KEYCHAIN=""
+resolve_signing_identity() {
+  # 1. Explicit override (supports "-" for explicit ad-hoc signing).
+  if [[ -n "${CUPO_CODESIGN_IDENTITY:-}" ]]; then
+    if [[ -n "${CUPO_CODESIGN_KEYCHAIN:-}" && -f "${CUPO_CODESIGN_KEYCHAIN}" ]]; then
+      SIGN_KEYCHAIN="$CUPO_CODESIGN_KEYCHAIN"
+    fi
+    printf '%s\n' "$CUPO_CODESIGN_IDENTITY"
+    return 0
+  fi
+
+  # 2. Any valid Apple-issued signing certificate (prefer Developer ID Application).
+  local apple_sha1
+  apple_sha1="$(security find-identity -v -p codesigning 2>/dev/null \
+    | awk '
+        /Developer ID Application:/ && $2 ~ /^[0-9A-Fa-f]{40}$/ { print $2; found=1; exit }
+        /Apple Development:/ && $2 ~ /^[0-9A-Fa-f]{40}$/ && !dev { dev=$2 }
+        END { if (!found && dev) print dev }
+      ' || true)"
+  if [[ -n "$apple_sha1" ]]; then
+    printf '%s\n' "$apple_sha1"
+    return 0
+  fi
+
+  # 3. Persistent "Cupo Local Signing" identity (dedicated signing keychain or login keychain; non-CI).
+  if [[ "${GITHUB_ACTIONS:-}" != "true" && "${CI:-}" != "true" ]]; then
+    local signing_kc="${CUPO_CODESIGN_KEYCHAIN:-$HOME/Library/Keychains/cupo-signing.keychain-db}"
+    local login_kc="$HOME/Library/Keychains/login.keychain-db"
+    if [[ ! -f "$login_kc" && -f "$HOME/Library/Keychains/login.keychain" ]]; then
+      login_kc="$HOME/Library/Keychains/login.keychain"
+    fi
+
+    # Ensure identity exists and dedicated keychain is unlocked via setup-signing.sh.
+    if [[ -x "$SCRIPT_DIR/setup-signing.sh" ]]; then
+      "$SCRIPT_DIR/setup-signing.sh" >&2 || true
+    fi
+
+    local local_sha1=""
+    if [[ -f "$signing_kc" ]]; then
+      local_sha1="$(security find-identity -p codesigning "$signing_kc" 2>/dev/null \
+        | awk 'index($0, "\"Cupo Local Signing\"") > 0 && $2 ~ /^[0-9A-Fa-f]{40}$/ { print $2; exit }' || true)"
+      if [[ -n "$local_sha1" ]]; then
+        SIGN_KEYCHAIN="$signing_kc"
+        printf '%s\n' "$local_sha1"
+        return 0
+      fi
+    fi
+
+    if [[ -f "$login_kc" ]]; then
+      local_sha1="$(security find-identity -p codesigning "$login_kc" 2>/dev/null \
+        | awk 'index($0, "\"Cupo Local Signing\"") > 0 && $2 ~ /^[0-9A-Fa-f]{40}$/ { print $2; exit }' || true)"
+      if [[ -n "$local_sha1" ]]; then
+        SIGN_KEYCHAIN="$login_kc"
+        printf '%s\n' "$local_sha1"
+        return 0
+      fi
+    fi
+  fi
+
+  # 4. Fallback to ad-hoc signing (headless CI or unavailable keychain).
+  printf '%s\n' "-"
+}
+
+SIGN_IDENTITY="$(resolve_signing_identity)"
+# Re-resolve SIGN_KEYCHAIN in the parent shell (command substitution runs in a subshell).
+if [[ "$SIGN_IDENTITY" != "-" ]]; then
+  if [[ -n "${CUPO_CODESIGN_KEYCHAIN:-}" && -f "${CUPO_CODESIGN_KEYCHAIN}" ]]; then
+    SIGN_KEYCHAIN="$CUPO_CODESIGN_KEYCHAIN"
+  elif [[ -f "$HOME/Library/Keychains/cupo-signing.keychain-db" ]]; then
+    cupo_kc_ids="$(security find-identity -p codesigning "$HOME/Library/Keychains/cupo-signing.keychain-db" 2>/dev/null || true)"
+    if grep -Fq "$SIGN_IDENTITY" <<< "$cupo_kc_ids"; then
+      SIGN_KEYCHAIN="$HOME/Library/Keychains/cupo-signing.keychain-db"
+    fi
+  fi
+fi
+
+CODESIGN_ARGS=(--force --sign "$SIGN_IDENTITY")
+if [[ -n "$SIGN_KEYCHAIN" ]]; then
+  CODESIGN_ARGS+=(--keychain "$SIGN_KEYCHAIN")
+fi
+
+if [[ "$SIGN_IDENTITY" == "-" ]]; then
+  echo "Signing ad hoc (CI/override)."
+else
+  echo "Signing with persistent identity: $SIGN_IDENTITY"
+fi
+codesign "${CODESIGN_ARGS[@]}" --identifier net.fnxlabs.cupo "$APP" \
+  || fail "code signing $APP failed"
+codesign "${CODESIGN_ARGS[@]}" --identifier net.fnxlabs.cupo-probe "$PROBE" \
+  || fail "code signing $PROBE failed"
+
+DESIGNATED_REQ="$(codesign -dr - "$APP" 2>&1 | grep -E 'designated =>' || true)"
+if [[ "$DESIGNATED_REQ" == *"certificate"* && "$DESIGNATED_REQ" != *"cdhash"* ]]; then
+  echo "Signing identity is STABLE (certificate-bound -> preserves macOS Full Disk Access & Keychain ACLs across rebuilds)."
+else
+  echo "Signing identity is AD-HOC (cdhash -> macOS TCC permissions reset on rebuild)."
+fi
 
 "$SCRIPT_DIR/check-bundle.sh" "$APP"
 

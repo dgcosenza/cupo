@@ -89,6 +89,7 @@ impl GeminiCliProvider {
                 .unwrap_or_else(|| env.home(&[".config"]));
             candidates.push(("Chrome", cfg.join("google-chrome")));
             candidates.push(("Chromium", cfg.join("chromium")));
+            candidates.push(("Chromium", cfg.join("ungoogled-chromium")));
             candidates.push(("Brave", cfg.join("BraveSoftware").join("Brave-Browser")));
             candidates.push(("Edge", cfg.join("microsoft-edge")));
             candidates.push(("Vivaldi", cfg.join("vivaldi")));

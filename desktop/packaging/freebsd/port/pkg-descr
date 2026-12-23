@@ -1,0 +1,9 @@
+Cupo monitors AI coding agent usage limits, rolling reset windows,
+rate-limit forecasts, and local token counts across 44 built-in and
+declarative providers (Claude Code, Codex, Gemini, Antigravity, Grok,
+OpenCode, GitHub Copilot, OpenRouter, and more).
+
+On FreeBSD and Daemonarchy (Hyprland + Waybar), Cupo supports both a
+headless CLI/Waybar probe (cupo-probe) and a native Tauri v2 desktop
+shell with dynamic Daemonarchy/Omarchy theming, floating tray popover,
+and zero systemd dependencies.

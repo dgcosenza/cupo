@@ -1272,12 +1272,17 @@ impl AppEngine {
         let os = match std::env::consts::OS {
             "windows" => "windows",
             "macos" => "macos",
+            "freebsd" => "freebsd",
             _ => "linux",
         };
         let desktop = detect_desktop_env();
         let label = match os {
             "windows" => "Windows 11".to_string(),
             "macos" => "macOS".to_string(),
+            "freebsd" => match &desktop {
+                Some(de) => format!("FreeBSD · {de}"),
+                None => "FreeBSD".to_string(),
+            },
             _ => match &desktop {
                 Some(de) => format!("Linux · {de}"),
                 None => "Linux".to_string(),
@@ -1494,7 +1499,11 @@ fn build_manual_snapshot(account: &AgentAccount, now: DateTime<Utc>) -> UsageSna
 
 fn detect_desktop_env() -> Option<String> {
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        if OmarchyTheme::default_theme_dir().is_some_and(|p| p.exists()) {
+        if let Some(theme_dir) = OmarchyTheme::default_theme_dir().filter(|p| p.exists()) {
+            let path_str = theme_dir.to_string_lossy();
+            if path_str.contains("daemonarchy") || std::env::consts::OS == "freebsd" {
+                return Some("Hyprland (Daemonarchy)".to_string());
+            }
             return Some("Hyprland (Omarchy)".to_string());
         }
         return Some("Hyprland".to_string());

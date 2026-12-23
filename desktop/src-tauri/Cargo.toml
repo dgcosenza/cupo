@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Cupo native cross-platform AI agent quota monitor desktop shell (Tauri v2, Linux Hyprland/Omarchy/CachyOS & Windows 11)."
+description = "Cupo native cross-platform AI agent quota monitor desktop shell (Tauri v2, Linux Hyprland/Omarchy/CachyOS, FreeBSD/Daemonarchy & Windows 11)."
 default-run = "cupo"
 
 [lib]

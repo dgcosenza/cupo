@@ -246,7 +246,7 @@ pub trait SecretStore: Send + Sync {
 
 /// Cross-platform native credential store backed by `keyring`:
 /// - Windows Credential Manager on Windows
-/// - D-Bus Secret Service / KWallet on Linux
+/// - D-Bus Secret Service / KWallet on Linux & FreeBSD
 /// - macOS Keychain on macOS
 pub struct KeyringSecretStore;
 
@@ -273,8 +273,8 @@ impl KeyringSecretStore {
         }
     }
 
-    #[cfg(target_os = "linux")]
-    fn linux_dbus_session_present() -> bool {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn unix_dbus_session_present() -> bool {
         if let Ok(addr) = std::env::var("DBUS_SESSION_BUS_ADDRESS") {
             if !addr.trim().is_empty() {
                 return true;
@@ -289,23 +289,23 @@ impl KeyringSecretStore {
         false
     }
 
-    #[cfg(target_os = "linux")]
-    fn linux_secret_service_in_backoff() -> bool {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn secret_service_in_backoff() -> bool {
         use std::sync::atomic::Ordering;
-        let until = LINUX_KEYRING_BACKOFF_UNTIL.load(Ordering::Relaxed);
+        let until = SECRET_SERVICE_BACKOFF_UNTIL.load(Ordering::Relaxed);
         until > Utc::now().timestamp()
     }
 
-    #[cfg(target_os = "linux")]
-    fn mark_linux_secret_service_unavailable() {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn mark_secret_service_unavailable() {
         use std::sync::atomic::Ordering;
         // Avoid blocking every provider during a scan when no Secret Service daemon is running.
-        LINUX_KEYRING_BACKOFF_UNTIL.store(Utc::now().timestamp() + 15, Ordering::Relaxed);
+        SECRET_SERVICE_BACKOFF_UNTIL.store(Utc::now().timestamp() + 15, Ordering::Relaxed);
     }
 }
 
-#[cfg(target_os = "linux")]
-static LINUX_KEYRING_BACKOFF_UNTIL: std::sync::atomic::AtomicI64 =
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+static SECRET_SERVICE_BACKOFF_UNTIL: std::sync::atomic::AtomicI64 =
     std::sync::atomic::AtomicI64::new(0);
 
 #[async_trait]
@@ -350,9 +350,9 @@ impl SecretStore for KeyringSecretStore {
                 _ => Ok(None),
             }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         {
-            if !Self::linux_dbus_session_present() || Self::linux_secret_service_in_backoff() {
+            if !Self::unix_dbus_session_present() || Self::secret_service_in_backoff() {
                 return Ok(None);
             }
             let service = service.to_string();
@@ -366,7 +366,7 @@ impl SecretStore for KeyringSecretStore {
                         Err(
                             keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_),
                         ) => {
-                            Self::mark_linux_secret_service_unavailable();
+                            Self::mark_secret_service_unavailable();
                             return Ok(None);
                         }
                         Err(_) => return Ok(None),
@@ -378,7 +378,7 @@ impl SecretStore for KeyringSecretStore {
                 Ok(Ok(res)) => res,
                 Ok(Err(_)) => Ok(None),
                 Err(_) => {
-                    Self::mark_linux_secret_service_unavailable();
+                    Self::mark_secret_service_unavailable();
                     Ok(None)
                 }
             }
@@ -424,11 +424,11 @@ impl SecretStore for KeyringSecretStore {
                 Ok(Ok(status)) if status.success()
             )
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         {
             // Fast-fail cleanly when no D-Bus session bus or Secret Service daemon is running
-            // (e.g. headless CI or fresh Hyprland without gnome-keyring).
-            if !Self::linux_dbus_session_present() || Self::linux_secret_service_in_backoff() {
+            // (e.g. headless CI, FreeBSD jails, or fresh Hyprland/Daemonarchy without gnome-keyring).
+            if !Self::unix_dbus_session_present() || Self::secret_service_in_backoff() {
                 return false;
             }
             let service = service.to_string();
@@ -436,7 +436,7 @@ impl SecretStore for KeyringSecretStore {
             let task = tokio::task::spawn_blocking(move || {
                 for user in Self::candidate_accounts(account) {
                     let Ok(entry) = Self::entry(&service, Some(&user)) else {
-                        Self::mark_linux_secret_service_unavailable();
+                        Self::mark_secret_service_unavailable();
                         return false;
                     };
                     match entry.get_password() {
@@ -448,7 +448,7 @@ impl SecretStore for KeyringSecretStore {
                         Err(
                             keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_),
                         ) => {
-                            Self::mark_linux_secret_service_unavailable();
+                            Self::mark_secret_service_unavailable();
                             return false;
                         }
                         Err(_) => return false,
@@ -460,7 +460,7 @@ impl SecretStore for KeyringSecretStore {
                 Ok(Ok(found)) => found,
                 Ok(Err(_)) => false,
                 Err(_) => {
-                    Self::mark_linux_secret_service_unavailable();
+                    Self::mark_secret_service_unavailable();
                     false
                 }
             }

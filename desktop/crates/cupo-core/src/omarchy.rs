@@ -1,7 +1,8 @@
-//! Omarchy dynamic Linux theme reader.
+//! Omarchy & Daemonarchy dynamic Hyprland theme reader.
 //!
-//! Reads `~/.config/omarchy/current/theme/` (`colors.toml`, `waybar.css`, `alacritty.toml`,
-//! `hyprland.conf`) into structured RGB/hex theme tokens with graceful fallback when not on Omarchy.
+//! Reads `~/.config/omarchy/current/theme/` (Linux/Omarchy) and
+//! `~/.config/daemonarchy/current/theme/` (FreeBSD/Daemonarchy) (`colors.toml`, `waybar.css`,
+//! `alacritty.toml`, `hyprland.conf`) into structured RGB/hex theme tokens with graceful fallback.
 
 use std::collections::HashMap;
 use std::fs;
@@ -144,19 +145,53 @@ impl OmarchyTheme {
         )
     }
 
-    pub fn default_theme_dir() -> Option<PathBuf> {
-        let base = std::env::var("XDG_CONFIG_HOME")
+    fn xdg_config_base() -> Option<PathBuf> {
+        std::env::var("XDG_CONFIG_HOME")
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(PathBuf::from)
-            .or_else(|| dirs::home_dir().map(|h| h.join(".config")))?;
-        Some(base.join("omarchy").join("current").join("theme"))
+            .or_else(|| dirs::home_dir().map(|h| h.join(".config")))
     }
 
-    /// Reads the live Omarchy theme from `~/.config/omarchy/current/theme/`, returning `None` if absent.
+    /// Candidate theme directories under `config_base`, ordered by OS preference
+    /// (Daemonarchy first on FreeBSD, Omarchy first on Linux/other Unix).
+    pub fn candidate_theme_dirs_in(config_base: &Path) -> Vec<PathBuf> {
+        let daemonarchy = config_base
+            .join("daemonarchy")
+            .join("current")
+            .join("theme");
+        let omarchy = config_base.join("omarchy").join("current").join("theme");
+        if cfg!(target_os = "freebsd") {
+            vec![daemonarchy, omarchy]
+        } else {
+            vec![omarchy, daemonarchy]
+        }
+    }
+
+    /// Candidate theme directories for the current user (`daemonarchy` and `omarchy`).
+    pub fn candidate_theme_dirs() -> Vec<PathBuf> {
+        Self::xdg_config_base()
+            .map(|base| Self::candidate_theme_dirs_in(&base))
+            .unwrap_or_default()
+    }
+
+    /// Returns the active theme directory (first existing candidate, or platform default).
+    pub fn default_theme_dir() -> Option<PathBuf> {
+        let dirs = Self::candidate_theme_dirs();
+        dirs.iter()
+            .find(|p| p.exists())
+            .cloned()
+            .or_else(|| dirs.into_iter().next())
+    }
+
+    /// Reads the live Omarchy / Daemonarchy theme, returning `None` if absent.
     pub fn load_current() -> Option<Self> {
-        let dir = Self::default_theme_dir()?;
-        Self::load_from_dir(&dir)
+        for dir in Self::candidate_theme_dirs() {
+            if let Some(theme) = Self::load_from_dir(&dir) {
+                return Some(theme);
+            }
+        }
+        None
     }
 
     /// Reads the Omarchy theme or falls back gracefully when not on Omarchy.
@@ -468,5 +503,32 @@ color3 = "#f9e2af"
         assert_eq!(theme.foreground_hex, "#eceff4");
         assert_eq!(theme.accent_hex, "#81a1c1");
         assert_eq!(theme.critical_hex, "#bf616a");
+    }
+
+    #[test]
+    fn resolves_both_daemonarchy_and_omarchy_candidate_theme_dirs() {
+        let tmp = TempDir::new().unwrap();
+        let candidates = OmarchyTheme::candidate_theme_dirs_in(tmp.path());
+        assert_eq!(candidates.len(), 2);
+        assert!(candidates
+            .iter()
+            .any(|p| p.ends_with("daemonarchy/current/theme")));
+        assert!(candidates
+            .iter()
+            .any(|p| p.ends_with("omarchy/current/theme")));
+
+        let daemonarchy_dir = tmp.path().join("daemonarchy/current/theme");
+        fs::create_dir_all(&daemonarchy_dir).unwrap();
+        fs::write(
+            daemonarchy_dir.join("colors.toml"),
+            "background = \"#16161e\"\nforeground = \"#c0caf5\"\naccent = \"#ab2b28\"\n",
+        )
+        .unwrap();
+        let loaded = candidates
+            .iter()
+            .find_map(|dir| OmarchyTheme::load_from_dir(dir))
+            .unwrap();
+        assert!(loaded.detected);
+        assert_eq!(loaded.accent_hex, "#ab2b28");
     }
 }

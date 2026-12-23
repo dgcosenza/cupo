@@ -229,6 +229,47 @@ import CupoTestSupport
         #expect(parts.http.requests[0].url == parts.http.requests[1].url)
     }
 
+    @Test func aLockedOnDiskCookieStoreRetriesViaSnapshotCopy() async throws {
+        let fm = FileManager.default
+        let tempHome = fm.temporaryDirectory.appendingPathComponent("cupo-gemini-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tempHome) }
+        let defaultProfile = tempHome.appendingPathComponent("Library/Application Support/Google/Chrome/Default", isDirectory: true)
+        try fm.createDirectory(at: defaultProfile, withIntermediateDirectories: true)
+        let dbURL = defaultProfile.appendingPathComponent("Cookies")
+        try Data("sqlite-fixture".utf8).write(to: dbURL)
+
+        let parts = TestEnvironment.make()
+        let environment = ProviderEnvironment(
+            http: parts.http,
+            files: parts.files,
+            keychain: parts.keychain,
+            processes: parts.processes,
+            homeDirectory: tempHome,
+            now: { parts.clock.now }
+        )
+        let blob = try #require(ChromeCookieCrypto.seal(plaintext: cookieValue, password: password, host: ".google.com"))
+        let hex = blob.map { String(format: "%02X", $0) }.joined()
+        parts.keychain.setItem(service: GeminiChromeSession.keychainService,
+                               account: GeminiChromeSession.keychainAccount,
+                               secret: password)
+        parts.http.on(urlContaining: "executeQuery", status: 200, json: usageBody())
+
+        let line = Data(".google.com\tSAPISID\t\(hex)\n".utf8)
+        let lockError = Data("Error: database is locked\n".utf8)
+        parts.processes.onRun(tool: "sqlite3") { args, _ in
+            if args.contains(where: { $0.contains("immutable=1") }) {
+                return ProcessOutput(exitCode: 0, stdout: line)
+            }
+            return ProcessOutput(exitCode: 5, stderr: lockError)
+        }
+
+        let reading = try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: environment)
+        #expect(reading.windows.map(\.id) == ["five_hour", "weekly"])
+        let sqliteCalls = parts.processes.invocations.filter { $0.executable.lastPathComponent == "sqlite3" }
+        #expect(sqliteCalls.count == 2)
+        #expect(sqliteCalls[1].arguments.contains(where: { $0.contains("immutable=1") }))
+    }
+
     @Test func sealingACookieRoundTripsWithoutKeepingThePasswordInTheText() throws {
         let blob = try #require(ChromeCookieCrypto.seal(plaintext: cookieValue, password: password, host: ".google.com"))
         let opened = ChromeCookieCrypto.open(blob: blob, password: password, host: ".google.com")

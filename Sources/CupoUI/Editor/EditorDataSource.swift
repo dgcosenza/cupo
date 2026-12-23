@@ -172,7 +172,11 @@ struct ConnectionResultRows: View {
             Text("No usage windows were reported.")
                 .foregroundStyle(.secondary)
         case .failed(let status, let hint):
-            StatusBanner(status: status, hint: hint)
+            StatusBanner(
+                status: status,
+                hint: hint,
+                onOpenFullDiskAccess: { SystemSettingsLink.openFullDiskAccess() }
+            )
         }
     }
 }

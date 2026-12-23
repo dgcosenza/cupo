@@ -125,13 +125,14 @@ Detection checks only that a bundle, a command or a folder exists. Nothing is op
 ## Requirements
 
 - **macOS (Swift native app):** macOS 26 or later and Swift 6.2 or later with the Command Line Tools. Xcode is not required. The package declares `swift-tools-version: 6.2` and uses the Swift 5 language mode.
-- **Linux (Hyprland / Omarchy / CachyOS) & Windows 11 (Rust + Tauri v2 desktop app):** Rust 1.85+, Node.js 20+, and platform WebView libraries (WebKitGTK 4.1 on Linux, WebView2 Runtime on Windows 11).
+- **Linux (Hyprland / Omarchy / CachyOS), FreeBSD (Daemonarchy), & Windows 11 (Rust + Tauri v2 desktop app):** Rust 1.85+, Node.js 20+, and platform WebView libraries (WebKitGTK 4.1 on Linux/FreeBSD, WebView2 Runtime on Windows 11). Pure-Rust CLI-only builds (`cupo-probe`) require only Rust 1.85+.
 
-## Cross-platform desktop (Linux & Windows)
+## Cross-platform desktop (Linux, FreeBSD & Windows)
 
 Cupo also ships a native Rust + Tauri v2 desktop shell (`desktop/`) sharing the same 44-provider catalog (14 built-in + 30 schema-1 declarative providers), local token ledger, forecast engine, 0700/0600 atomic storage, and zero-cookie privacy architecture as the macOS Swift app:
 
 - **Linux (Hyprland, Omarchy & CachyOS):** Native Wayland support, floating `360×540` tray/Waybar popover (`cupo --toggle-popover`), live Omarchy dynamic theme watcher (`~/.config/omarchy/current/theme/`), `cupo-probe --waybar` Pango status bar module, systemd user service, and Arch/CachyOS `PKGBUILD`. See [docs/LINUX-HYPRLAND.md](docs/LINUX-HYPRLAND.md).
+- **FreeBSD & Daemonarchy (Hyprland + Waybar):** First-class FreeBSD support with zero systemd dependencies, strict POSIX `/bin/sh` installer (`install-freebsd.sh`, including `--cli-only` for headless servers/jails), native FreeBSD Port (`desktop/packaging/freebsd/port/`), `/usr/local/bin` CLI discovery, XDG autostart + Hyprland `exec-once`, and live Daemonarchy/Omarchy dynamic theme watching (`~/.config/daemonarchy/current/theme/`). See [docs/FREEBSD-DAEMONARCHY.md](docs/FREEBSD-DAEMONARCHY.md).
 - **Windows 11:** Native WebView2 + PerMonitorV2 DPI awareness, Windows Credential Manager integration, dynamic ring-gauge system tray icon with floating popover, WinRT toast notifications, and PowerShell / NSIS / MSI installation. See [docs/WINDOWS.md](docs/WINDOWS.md).
 
 ```sh
@@ -139,6 +140,7 @@ npm --prefix desktop/ui ci && npm --prefix desktop/ui run build
 cargo test --manifest-path desktop/Cargo.toml --workspace
 cargo build --release --manifest-path desktop/Cargo.toml --workspace
 bash desktop/scripts/certify-hyprland.sh --require-probe
+sh desktop/scripts/certify-freebsd-daemonarchy.sh --require-probe
 ```
 
 ## Build, test and install
@@ -146,6 +148,7 @@ bash desktop/scripts/certify-hyprland.sh --require-probe
 Use the scripts, not `swift build` or `swift test`: `Scripts/env.sh` selects the macOS 26 SDK and passes the Swift Testing plugin path that the Command Line Tools need, and the scripts source it.
 
 ```sh
+Scripts/setup-signing.sh                            # create persistent "Cupo Local Signing" cert once (macOS)
 Scripts/build.sh                                    # debug build
 Scripts/build.sh release                            # release build
 Scripts/test.sh                                     # the whole test suite
@@ -154,7 +157,9 @@ Scripts/bundle.sh [--open]                          # build/Cupo.app, with build
 Scripts/install.sh [--no-launch] [--skip-build]     # install into /Applications, or ~/Applications
 ```
 
-`Scripts/install.sh` quits only the copy that it replaces, and it checks the bundle before it installs anything. Set `CUPO_INSTALL_DIR` to install into another folder. `CUPO_JOBS` sets the number of parallel compile jobs (default 2). `CUPO_VERSION` and `CUPO_BUILD` stamp the version of the bundle. The bundle is signed ad hoc with the identifier `net.fnxlabs.cupo`.
+`Scripts/install.sh` quits only the copy that it replaces, and it checks the bundle before it installs anything. Set `CUPO_INSTALL_DIR` to install into another folder. `CUPO_JOBS` sets the number of parallel compile jobs (default 2). `CUPO_VERSION` and `CUPO_BUILD` stamp the version of the bundle.
+
+On a local Mac, `Scripts/bundle.sh` signs the bundle with a persistent code-signing identity (`Developer ID Application` / `Apple Development` if present, otherwise a 10-year local `Cupo Local Signing` certificate created once in `~/Library/Keychains/cupo-signing.keychain-db` by `Scripts/setup-signing.sh`), giving `Cupo.app` a stable certificate-bound Designated Requirement so macOS Full Disk Access (for Gemini Chrome cookies), Keychain ACLs, Notifications, and Login Items survive rebuilds and updates. Set `CUPO_CODESIGN_IDENTITY=-` to force ad-hoc signing (the default in headless CI).
 
 To run the debug build in demo mode, use `.build/debug/Cupo --demo`. The visual checks in `docs/CONTRIBUTING.md` always use demo mode.
 
@@ -289,9 +294,9 @@ Two copies of Cupo must not share one data folder. A copy that starts while anot
 
 ## Project status and roadmap
 
-- The macOS Swift app (`Sources/`) and the cross-platform Rust + Tauri v2 desktop shell (`desktop/`, targeting Linux Hyprland/Omarchy/CachyOS and Windows 11) are built from source; version 1.0.0 is not yet released.
+- The macOS Swift app (`Sources/`) and the cross-platform Rust + Tauri v2 desktop shell (`desktop/`, targeting Linux Hyprland/Omarchy/CachyOS, FreeBSD/Daemonarchy, and Windows 11) are built from source; version 1.0.0 is not yet released.
 - All 30 schema-1 declarative provider definitions are implemented and conformance-tested in Rust (`desktop/crates/cupo-providers`), and Swift coverage continues per [ROADMAP.md](ROADMAP.md); no experimental definition is marked verified against live vendor accounts yet.
-- CI (`ci.yml` on `macos-26`, `desktop-ci.yml` on `ubuntu-latest`, `windows-latest`, and Arch `PKGBUILD` validation) and secret/lint scanning (`security.yml`) run in `.github/workflows/`. Contributors can run macOS checks locally with `Scripts/ci-local.sh` and Hyprland certification with `desktop/scripts/certify-hyprland.sh --require-probe`.
+- CI (`ci.yml` on `macos-26`, `desktop-ci.yml` on `ubuntu-latest`, `windows-latest`, Arch `PKGBUILD` validation, and FreeBSD/Daemonarchy certification + cross-check) and secret/lint scanning (`security.yml`) run in `.github/workflows/`. Contributors can run macOS checks locally with `Scripts/ci-local.sh`, Hyprland certification with `desktop/scripts/certify-hyprland.sh --require-probe`, and FreeBSD/Daemonarchy certification with `sh desktop/scripts/certify-freebsd-daemonarchy.sh --require-probe`.
 
 ## Contributing
 
@@ -321,7 +326,7 @@ Cupo is released under the MIT License. See [LICENSE](LICENSE).
 - **Unreadable data files.** A file that Cupo cannot decode at all is moved to `<name>.corrupt-<unix seconds>`. If `accounts.json` is affected this way, Cupo starts as on a first launch: the welcome sheet offers the agents it detects, and it adds none until you choose. An agent that cannot be decoded, such as one written by a newer version of Cupo, is left out while the other agents are read, and the original file is kept as a `.corrupt-<unix seconds>` copy. The warning banner on the Overview says how many entries were left out.
 - **No notifications.** Check that Cupo runs from an app bundle, that Allow notifications is on in Cupo, and that System Settings › Notifications allows Cupo. Nothing is sent for the first reading of an agent.
 - **Logs.** Cupo writes its error messages to the system log. In Console, filter by the subsystem `net.fnxlabs.cupo`. The categories are `persistence`, `notifications`, `process` and `token-ledger`.
-- **Ad-hoc signing.** The bundle is signed ad hoc, without a developer identity. macOS ties some permissions and login-item approvals to the code signature, and an ad-hoc signature changes with every build. After you rebuild or reinstall, you may need to approve Cupo again under Login Items, and to allow notifications again. Another Mac may refuse to open the app until you allow it under System Settings › Privacy & Security.
+- **Persistent local signing & Full Disk Access (Gemini).** Local builds via `Scripts/bundle.sh` / `Scripts/install.sh` are signed with a persistent certificate (`Cupo Local Signing`, created once in `~/Library/Keychains/cupo-signing.keychain-db` by `Scripts/setup-signing.sh`, or your Apple Developer certificate when present). Because the Designated Requirement stays identical across every rebuild (`identifier "net.fnxlabs.cupo" and certificate root = H"..."`), macOS Full Disk Access (needed on macOS to read Chrome’s cookies for Gemini’s Usage page), Keychain ACLs, Notifications, and Login Items remain valid after updates. If upgrading from an older ad-hoc build, remove Cupo (`−`) and re-add `/Applications/Cupo.app` (`+`) once in *System Settings › Privacy & Security › Full Disk Access* (Cupo’s status banner offers a one-click **Open Full Disk Access…** button); future rebuilds will not require re-approval. Headless CI builds still sign ad hoc (`CUPO_CODESIGN_IDENTITY=-`).
 
 ## Uninstalling
 

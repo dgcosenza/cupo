@@ -96,7 +96,7 @@ impl UsageProvider for ManualProvider {
     }
 }
 
-/// Auto-detecting Gemini provider across Windows 11, Linux, and macOS:
+/// Auto-detecting Gemini provider across Windows 11, Linux, FreeBSD/Daemonarchy, and macOS:
 /// 1. Gemini CLI `~/.gemini/oauth_creds.json` + OAuth refresh -> Google Cloud Code Assist quota API
 /// 2. Antigravity CLI (`agy -p /usage --output-format json`) -> live Gemini Models 5h & Weekly quota
 /// 3. Falls back to manual windows ONLY when truly unauthenticated.
@@ -157,6 +157,7 @@ impl GeminiAppProvider {
         {
             for p in [
                 env.home(&[".local", "share", "applications", "gemini.desktop"]),
+                std::path::PathBuf::from("/usr/local/share/applications/gemini.desktop"),
                 std::path::PathBuf::from("/usr/share/applications/gemini.desktop"),
             ] {
                 if env.files.exists(&p) {

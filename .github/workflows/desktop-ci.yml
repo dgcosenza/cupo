@@ -1,4 +1,4 @@
-# Cross-platform Desktop CI for Cupo (Linux Hyprland/Omarchy/CachyOS, Windows 11, Arch PKGBUILD).
+# Cross-platform Desktop CI for Cupo (Linux Hyprland/Omarchy/CachyOS, FreeBSD/Daemonarchy, Windows 11, Arch PKGBUILD).
 #
 # The native macOS Swift app continues to be tested on macos-26 in .github/workflows/ci.yml.
 # Every action is pinned to a full 40-character commit SHA and follows least-privilege permissions.
@@ -94,6 +94,9 @@ jobs:
 
       - name: Run full 10/10 Hyprland (Omarchy & CachyOS) certification suite
         run: bash desktop/scripts/certify-hyprland.sh --require-probe
+
+      - name: Run FreeBSD & Daemonarchy certification suite (with live cupo-probe)
+        run: sh desktop/scripts/certify-freebsd-daemonarchy.sh --require-probe
 
   windows-desktop:
     name: Windows 11 Tauri v2, Rust Providers & CLI Smoke Test
@@ -202,3 +205,52 @@ jobs:
               fi
               echo "Arch / CachyOS / Omarchy PKGBUILD + .SRCINFO + XDG validation passed."
             '
+
+  freebsd-daemonarchy-certification:
+    name: FreeBSD & Daemonarchy Certification + Cross-Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install POSIX lint & XDG validation tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            desktop-file-utils \
+            shellcheck
+
+      - name: Validate POSIX /bin/sh scripts & FreeBSD XDG desktop entry
+        run: |
+          set -euo pipefail
+          sh -n desktop/packaging/freebsd/install-freebsd.sh
+          sh -n desktop/packaging/freebsd/daemonarchy/cupo-wayland-freebsd.sh
+          sh -n desktop/scripts/certify-freebsd-daemonarchy.sh
+          shellcheck -s sh -S warning \
+            desktop/packaging/freebsd/install-freebsd.sh \
+            desktop/packaging/freebsd/daemonarchy/cupo-wayland-freebsd.sh \
+            desktop/scripts/certify-freebsd-daemonarchy.sh
+          desktop-file-validate desktop/packaging/freebsd/daemonarchy/net.fnxlabs.cupo.desktop
+
+      - name: Run FreeBSD & Daemonarchy certification suite
+        run: sh desktop/scripts/certify-freebsd-daemonarchy.sh
+
+      - name: Set up Rust toolchain with x86_64-unknown-freebsd target
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: x86_64-unknown-freebsd
+
+      - name: Cache Cargo workspace
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop -> target
+
+      - name: Cross-check cupo-core for x86_64-unknown-freebsd
+        working-directory: desktop
+        run: cargo check -p cupo-core --target x86_64-unknown-freebsd

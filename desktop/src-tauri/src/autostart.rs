@@ -1,6 +1,8 @@
 //! Cross-platform Open-at-Login management.
 //!
 //! - Linux: writes or removes `~/.config/autostart/net.fnxlabs.cupo.desktop` (`Exec=cupo --tray`)
+//! - FreeBSD / Daemonarchy: writes or removes `~/.config/autostart/net.fnxlabs.cupo.desktop`
+//!   (`Exec=/usr/local/bin/cupo --tray`) with zero `systemctl` dependency, plus Hyprland `exec-once` helper
 //! - Windows: sets or removes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Cupo`
 //! - macOS: no-op (macOS Swift Cupo manages Login Items via `SMAppService`)
 //! - Always disabled in `--demo` mode so preview sessions never mutate user startup entries.
@@ -16,11 +18,11 @@ pub fn sync_autostart(enabled: bool, is_demo: bool) -> Result<(), String> {
     sync_autostart_platform(enabled)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn sync_autostart_platform(enabled: bool) -> Result<(), String> {
-    let dir = linux_autostart_dir()
-        .ok_or_else(|| "Could not resolve XDG config directory.".to_string())?;
-    sync_linux_desktop_entry(&dir, enabled)
+    let dir =
+        xdg_autostart_dir().ok_or_else(|| "Could not resolve XDG config directory.".to_string())?;
+    sync_xdg_desktop_entry(&dir, enabled, std::env::consts::OS)
 }
 
 #[cfg(target_os = "windows")]
@@ -53,13 +55,13 @@ fn sync_autostart_platform(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "windows")))]
 fn sync_autostart_platform(_enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
-fn linux_autostart_dir() -> Option<std::path::PathBuf> {
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+fn xdg_autostart_dir() -> Option<std::path::PathBuf> {
     use std::path::PathBuf;
     if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
         let trimmed = xdg.trim();
@@ -72,13 +74,13 @@ fn linux_autostart_dir() -> Option<std::path::PathBuf> {
         .map(|base| base.join("autostart"))
 }
 
-/// Writes or removes the XDG autostart desktop entry inside `autostart_dir`.
-pub fn sync_linux_desktop_entry(autostart_dir: &Path, enabled: bool) -> Result<(), String> {
+/// Writes or removes the XDG autostart desktop entry inside `autostart_dir` for the given OS.
+pub fn sync_xdg_desktop_entry(autostart_dir: &Path, enabled: bool, os: &str) -> Result<(), String> {
     let entry_path = autostart_dir.join("net.fnxlabs.cupo.desktop");
     if enabled {
         fs::create_dir_all(autostart_dir)
             .map_err(|e| format!("Could not create autostart directory: {e}"))?;
-        let contents = render_linux_autostart_desktop();
+        let contents = render_autostart_desktop_for_os(os);
         fs::write(&entry_path, contents)
             .map_err(|e| format!("Could not write autostart entry: {e}"))?;
     } else if entry_path.exists() {
@@ -88,23 +90,51 @@ pub fn sync_linux_desktop_entry(autostart_dir: &Path, enabled: bool) -> Result<(
     Ok(())
 }
 
-pub fn render_linux_autostart_desktop() -> String {
+/// Writes or removes the Linux XDG autostart desktop entry inside `autostart_dir`.
+pub fn sync_linux_desktop_entry(autostart_dir: &Path, enabled: bool) -> Result<(), String> {
+    sync_xdg_desktop_entry(autostart_dir, enabled, "linux")
+}
+
+/// Renders an XDG autostart `.desktop` entry for Linux (`cupo --tray`) or FreeBSD (`/usr/local/bin/cupo --tray`).
+pub fn render_autostart_desktop_for_os(os: &str) -> String {
+    let exec_line = if os == "freebsd" {
+        "Exec=/usr/local/bin/cupo --tray"
+    } else {
+        "Exec=cupo --tray"
+    };
     [
         "[Desktop Entry]",
         "Type=Application",
         "Version=1.5",
         "Name=Cupo",
         "Comment=Monitor AI coding agent usage limits and reset windows",
-        "Exec=cupo --tray",
+        exec_line,
         "Icon=net.fnxlabs.cupo",
         "Terminal=false",
-        "Categories=Utility;Development;Monitor;",
+        "Categories=System;Monitor;",
         "StartupWMClass=net.fnxlabs.cupo",
         "X-GNOME-Autostart-enabled=true",
         "Hidden=false",
         "",
     ]
     .join("\n")
+}
+
+pub fn render_linux_autostart_desktop() -> String {
+    render_autostart_desktop_for_os("linux")
+}
+
+pub fn render_freebsd_autostart_desktop() -> String {
+    render_autostart_desktop_for_os("freebsd")
+}
+
+/// Returns the recommended Hyprland `exec-once` autostart directive (Daemonarchy/Omarchy compatible).
+pub fn render_hyprland_exec_once(os: &str) -> &'static str {
+    if os == "freebsd" {
+        "exec-once = /usr/local/bin/cupo --tray"
+    } else {
+        "exec-once = cupo --tray"
+    }
 }
 
 #[cfg(test)]
@@ -131,6 +161,27 @@ mod tests {
         assert!(body.contains("StartupWMClass=net.fnxlabs.cupo"));
 
         sync_linux_desktop_entry(&dir, false).unwrap();
+        assert!(!target.exists());
+    }
+
+    #[test]
+    fn freebsd_desktop_entry_uses_usr_local_bin_and_zero_systemd() {
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path().join("autostart");
+        let target = dir.join("net.fnxlabs.cupo.desktop");
+
+        sync_xdg_desktop_entry(&dir, true, "freebsd").unwrap();
+        assert!(target.is_file());
+        let body = fs::read_to_string(&target).unwrap();
+        assert!(body.contains("Exec=/usr/local/bin/cupo --tray"));
+        assert!(body.contains("Categories=System;Monitor;"));
+        assert!(!body.contains("systemctl"));
+        assert_eq!(
+            render_hyprland_exec_once("freebsd"),
+            "exec-once = /usr/local/bin/cupo --tray"
+        );
+
+        sync_xdg_desktop_entry(&dir, false, "freebsd").unwrap();
         assert!(!target.exists());
     }
 }

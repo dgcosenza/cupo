@@ -97,6 +97,17 @@ struct StatusAndBadgeTests {
         #expect(!StatusPresentation.isAttention(.ok))
     }
 
+    @Test func fullDiskAccessDetectionMatchesChromeBlockedStatuses() {
+        #expect(StatusPresentation.needsFullDiskAccess(.unavailable("macOS is blocking Cupo from Chrome’s data. Turn on Full Disk Access for Cupo in System Settings.")))
+        #expect(StatusPresentation.needsFullDiskAccess(.failed("Chrome's data cannot be opened.")))
+        #expect(!StatusPresentation.needsFullDiskAccess(.unavailable("No limits.")))
+        #expect(!StatusPresentation.needsFullDiskAccess(.ok))
+    }
+
+    @Test @MainActor func fullDiskAccessSettingsURLTargetsPrivacyAllFiles() {
+        #expect(SystemSettingsLink.fullDiskAccessPaneURL?.absoluteString == "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+    }
+
     @Test func aPlanBadgeShowsTheTrimmedName() {
         #expect(PlanBadge.label(for: " Pro ") == "Pro")
         #expect(PlanBadge.label(for: "SuperGrok") == "SuperGrok")

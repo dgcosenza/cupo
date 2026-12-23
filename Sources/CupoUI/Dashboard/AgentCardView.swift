@@ -79,6 +79,8 @@ import CupoCore
             .accessibilityAddTraits(.isButton)
             if UsageUpdateRules.offers(to: descriptor, snapshot: snapshot) {
                 AgentCardUpdateFooter(account: account, windows: windows)
+            } else if let status = snapshot?.status, StatusPresentation.needsFullDiskAccess(status) {
+                AgentCardFullDiskAccessFooter()
             }
         }
         // The content stays at the top; the grid may give the card the height of the tallest card of its row, and the
@@ -153,6 +155,32 @@ struct AgentCardUpdateFooter: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .help("Enter the current usage of this agent")
+            }
+            .padding(.horizontal, Theme.cardPadding)
+            .padding(.vertical, Theme.Spacing.s)
+        }
+    }
+}
+
+/// The footer of a card whose provider needs macOS Full Disk Access (such as Gemini reading Chrome’s cookies).
+/// Sits outside the card’s selecting button so clicking it opens System Settings directly.
+struct AgentCardFullDiskAccessFooter: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+                .padding(.horizontal, Theme.cardPadding)
+            HStack(alignment: .center, spacing: Theme.Spacing.s) {
+                Text("System Settings permission required")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Theme.Spacing.xs)
+                Button("Open Full Disk Access…") {
+                    SystemSettingsLink.openFullDiskAccess()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Open System Settings › Privacy & Security › Full Disk Access")
             }
             .padding(.horizontal, Theme.cardPadding)
             .padding(.vertical, Theme.Spacing.s)

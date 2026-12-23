@@ -64,7 +64,11 @@ public struct AgentDetailView: View {
                 }
             )
             if let status = snapshot?.status, !status.isOK {
-                StatusBanner(status: status, hint: AgentStatusHint.make(for: status, descriptor: descriptor))
+                StatusBanner(
+                    status: status,
+                    hint: AgentStatusHint.make(for: status, descriptor: descriptor),
+                    onOpenFullDiskAccess: { SystemSettingsLink.openFullDiskAccess() }
+                )
             }
             windowsSection(account: account, snapshot: snapshot, windows: windows, tintRGB: tintRGB, now: now,
                            readingDate: readingDate)

@@ -1,15 +1,16 @@
-//! Live Omarchy theme watcher (`~/.config/omarchy/current/theme/`).
+//! Live Omarchy & Daemonarchy theme watcher
+//! (`~/.config/daemonarchy/current/theme/` and `~/.config/omarchy/current/theme/`).
 //!
-//! Polls theme metadata every few seconds on Linux and emits `cupo://omarchy-theme-changed`
-//! to all open windows whenever the active Omarchy theme switches or updates.
+//! Polls theme metadata every few seconds on Linux & FreeBSD and emits
+//! `cupo://omarchy-theme-changed` to all open windows whenever the active theme switches.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use tauri::AppHandle;
 
-/// Computes a lightweight fingerprint of an Omarchy theme directory for change detection.
+/// Computes a lightweight fingerprint of an Omarchy/Daemonarchy theme directory for change detection.
 pub fn theme_dir_fingerprint(dir: &Path) -> Option<String> {
     if !dir.exists() {
         return None;
@@ -42,9 +43,22 @@ pub fn theme_dir_fingerprint(dir: &Path) -> Option<String> {
     Some(parts.join("|"))
 }
 
-/// Spawns the live Omarchy theme watcher on Linux (safe no-op on macOS/Windows).
+/// Computes a combined fingerprint across all candidate theme directories (Daemonarchy & Omarchy).
+pub fn theme_dirs_fingerprint(dirs: &[PathBuf]) -> Option<String> {
+    let parts: Vec<String> = dirs
+        .iter()
+        .filter_map(|d| theme_dir_fingerprint(d))
+        .collect();
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("||"))
+    }
+}
+
+/// Spawns the live Omarchy / Daemonarchy theme watcher on Linux & FreeBSD (safe no-op on macOS/Windows).
 pub fn spawn_omarchy_watcher(app: AppHandle) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     {
         use std::time::Duration;
         use tauri::{Emitter, Manager};
@@ -54,17 +68,18 @@ pub fn spawn_omarchy_watcher(app: AppHandle) {
         use crate::state::AppEngine;
 
         tauri::async_runtime::spawn(async move {
-            let Some(dir) = OmarchyTheme::default_theme_dir() else {
+            let dirs = OmarchyTheme::candidate_theme_dirs();
+            if dirs.is_empty() {
                 return;
-            };
-            let mut last_fp = theme_dir_fingerprint(&dir);
+            }
+            let mut last_fp = theme_dirs_fingerprint(&dirs);
             let mut interval = tokio::time::interval(Duration::from_secs(3));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             interval.tick().await;
 
             loop {
                 interval.tick().await;
-                let fp = theme_dir_fingerprint(&dir);
+                let fp = theme_dirs_fingerprint(&dirs);
                 if fp == last_fp {
                     continue;
                 }
@@ -78,7 +93,7 @@ pub fn spawn_omarchy_watcher(app: AppHandle) {
             }
         });
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
     {
         let _ = app;
     }
@@ -105,6 +120,31 @@ mod tests {
         )
         .unwrap();
         let fp2 = theme_dir_fingerprint(&dir).unwrap();
+        assert_ne!(fp1, fp2);
+    }
+
+    #[test]
+    fn multi_dir_fingerprint_tracks_daemonarchy_and_omarchy_themes() {
+        let tmp = TempDir::new().unwrap();
+        let daemonarchy = tmp.path().join("daemonarchy/current/theme");
+        let omarchy = tmp.path().join("omarchy/current/theme");
+        let dirs = vec![daemonarchy.clone(), omarchy.clone()];
+        assert!(theme_dirs_fingerprint(&dirs).is_none());
+
+        fs::create_dir_all(&daemonarchy).unwrap();
+        fs::write(
+            daemonarchy.join("colors.toml"),
+            "background = \"#16161e\"\n",
+        )
+        .unwrap();
+        let fp1 = theme_dirs_fingerprint(&dirs).unwrap();
+
+        fs::write(
+            daemonarchy.join("colors.toml"),
+            "background = \"#282828\"\naccent = \"#ab2b28\"\n",
+        )
+        .unwrap();
+        let fp2 = theme_dirs_fingerprint(&dirs).unwrap();
         assert_ne!(fp1, fp2);
     }
 }

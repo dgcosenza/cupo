@@ -1,0 +1,24 @@
+// Cupo Waybar Module — FreeBSD & Daemonarchy Native
+//
+// Merge `"custom/cupo"` into ~/.config/waybar/config.jsonc and add
+// `"custom/cupo"` to your `"modules-right"` array (for example next to
+// `"tray"` or `"network"`).
+//
+// Interactions:
+//   - Left click:   Toggle the floating Cupo Popover below Waybar
+//   - Right click:  Force an immediate quota refresh via RTMIN+12 (signal 77 on FreeBSD)
+//   - Middle click: Open the full Cupo Overview window
+{
+  "custom/cupo": {
+    "exec": "/usr/local/bin/cupo-probe --waybar",
+    "exec-if": "test -x /usr/local/bin/cupo-probe || command -v cupo-probe >/dev/null 2>&1",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 12,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "/usr/local/bin/cupo --toggle-popover",
+    "on-click-right": "sh -c 'pkill -RTMIN+12 waybar 2>/dev/null || pkill -77 waybar 2>/dev/null || true'",
+    "on-click-middle": "/usr/local/bin/cupo"
+  }
+}

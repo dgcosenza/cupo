@@ -55,4 +55,11 @@ fi
 signed_as="$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p' || true)"
 [[ "$signed_as" == "$BUNDLE_ID" ]] || fail "the code signature identifier is not $BUNDLE_ID"
 
+designated_req="$(codesign -dr - "$app" 2>&1 | sed -n 's/^# *designated => //p; s/^designated => //p' | head -n 1 || true)"
+if [[ "$designated_req" == *"certificate"* && "$designated_req" != *"cdhash"* ]]; then
+  echo "Designated requirement: stable (certificate-bound: $designated_req)"
+else
+  echo "Designated requirement: ad-hoc (${designated_req:-cdhash})"
+fi
+
 echo "Bundle check passed: $app"

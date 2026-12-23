@@ -593,6 +593,26 @@ async fn gemini_app_auto_detects_oauth_then_antigravity_and_only_falls_back_when
         .unwrap();
     assert_eq!(fallback.source, SnapshotSource::Manual);
     assert!((fallback.windows[0].used_fraction - 0.25).abs() < 1e-6);
+
+    // Case 4: FreeBSD /usr/local/share/applications desktop entry detection (non-macOS/Windows)
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        let files_bsd = Arc::new(InMemoryFileAccess::new());
+        files_bsd.add_file(
+            "/usr/local/share/applications/gemini.desktop",
+            b"[Desktop Entry]\nName=Gemini\n",
+        );
+        let env_bsd = make_env(
+            Arc::new(FakeHttpClient::new()),
+            Arc::new(FakeSecretStore::new()),
+            files_bsd,
+            Arc::new(FakeProcessRunner::new()),
+            now,
+        );
+        let det_bsd = GeminiAppProvider.detect(&env_bsd).await;
+        assert!(det_bsd.is_detected);
+        assert!(det_bsd.summary.contains("Gemini desktop entry"));
+    }
 }
 
 fn encode_base32_lower(bytes: &[u8]) -> String {

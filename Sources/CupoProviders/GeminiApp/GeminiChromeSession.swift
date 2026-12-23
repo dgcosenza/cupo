@@ -28,7 +28,7 @@ enum GeminiAppMessages {
         String(localized: "Cupo could not read Chrome’s cookie store.")
     }
     static var chromeDataBlocked: String {
-        String(localized: "macOS is blocking Cupo from Chrome’s data. Turn on (or toggle off and back on after an update) Full Disk Access for Cupo in System Settings, then refresh.")
+        String(localized: "macOS is blocking Cupo from Chrome’s data. Turn on Full Disk Access for Cupo in System Settings (if it is already on from an older build, remove it with − and add Cupo again), then refresh.")
     }
 }
 
@@ -128,22 +128,15 @@ enum GeminiChromeSession {
     /// The `Cookie` header for one database. Throws only when sqlite itself cannot be read. An empty header means
     /// this profile has no usable session.
     private static func cookieHeader(database: URL, password: String, in environment: ProviderEnvironment) async throws -> String {
-        let output: ProcessOutput
-        do {
-            output = try await environment.processes.run(
-                executable: sqlite,
-                arguments: [
-                    "-readonly", "-batch", "-noheader", "-separator", "\t",
-                    "-cmd", ".timeout 2000",
-                    databaseURI(database), query,
-                ],
-                stdin: nil,
-                timeout: timeout
+        var output = try await runSQLite(database: database, immutable: false, in: environment)
+        if output.exitCode != 0,
+           let snapshot = try? copyDatabaseSnapshot(database) {
+            defer { try? FileManager.default.removeItem(at: snapshot.directory) }
+            output = try await runSQLite(
+                database: snapshot.database,
+                immutable: !snapshot.hasWAL,
+                in: environment
             )
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw ProviderError.invalidResponse(GeminiAppMessages.cookieStoreUnreadable)
         }
         guard output.exitCode == 0 else {
             throw ProviderError.invalidResponse(GeminiAppMessages.cookieStoreUnreadable)
@@ -167,9 +160,75 @@ enum GeminiChromeSession {
         }.joined(separator: "; ")
     }
 
+    private static func runSQLite(
+        database: URL,
+        immutable: Bool,
+        in environment: ProviderEnvironment
+    ) async throws -> ProcessOutput {
+        do {
+            return try await environment.processes.run(
+                executable: sqlite,
+                arguments: [
+                    "-readonly", "-batch", "-noheader", "-separator", "\t",
+                    "-cmd", ".timeout 2000",
+                    databaseURI(database, immutable: immutable), query,
+                ],
+                stdin: nil,
+                timeout: timeout
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ProviderError.invalidResponse(GeminiAppMessages.cookieStoreUnreadable)
+        }
+    }
+
+    private struct DatabaseSnapshot {
+        let directory: URL
+        let database: URL
+        let hasWAL: Bool
+    }
+
+    /// Copies a locked SQLite cookie database (plus WAL/SHM siblings when present) into a private 0700 temp folder
+    /// so read-only queries succeed even while Chrome holds a write lock. Never writes to Chrome’s profile folder.
+    private static func copyDatabaseSnapshot(_ database: URL) throws -> DatabaseSnapshot? {
+        let fm = FileManager.default
+        guard fm.isReadableFile(atPath: database.path) else { return nil }
+        let directory = fm.temporaryDirectory.appendingPathComponent(
+            "cupo-cookies-\(UUID().uuidString)",
+            isDirectory: true
+        )
+        try fm.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        do {
+            let copied = directory.appendingPathComponent("Cookies")
+            try fm.copyItem(at: database, to: copied)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copied.path)
+            var hasWAL = false
+            for suffix in ["-wal", "-shm"] {
+                let sibling = URL(fileURLWithPath: database.path + suffix)
+                if fm.isReadableFile(atPath: sibling.path) {
+                    let dest = URL(fileURLWithPath: copied.path + suffix)
+                    try? fm.copyItem(at: sibling, to: dest)
+                    try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest.path)
+                    if suffix == "-wal" {
+                        hasWAL = true
+                    }
+                }
+            }
+            return DatabaseSnapshot(directory: directory, database: copied, hasWAL: hasWAL)
+        } catch {
+            try? fm.removeItem(at: directory)
+            throw error
+        }
+    }
+
     /// `file:` URI sqlite opens read-only. Spaces in `Profile 1` are percent-encoded.
-    private static func databaseURI(_ database: URL) -> String {
-        database.absoluteURL.absoluteString + "?mode=ro"
+    private static func databaseURI(_ database: URL, immutable: Bool = false) -> String {
+        database.absoluteURL.absoluteString + (immutable ? "?mode=ro&immutable=1" : "?mode=ro")
     }
 
     /// The columns Cupo needs. The plaintext `value` column is not selected.

@@ -1,7 +1,8 @@
 //! Floating 360x540 tray/Waybar popover and main-window focus orchestration.
 //!
-//! Window title is `"Cupo Popover"` so `desktop/packaging/linux/hyprland/cupo.conf`
-//! matches it verbatim (`title:^(Cupo Popover)$`) on Hyprland / Omarchy / CachyOS,
+//! Window title is `"Cupo Popover"` so `desktop/packaging/linux/hyprland/cupo.conf` and
+//! `desktop/packaging/freebsd/daemonarchy/hyprland-cupo.conf` match it verbatim
+//! (`title:^(Cupo Popover)$`) on Hyprland / Omarchy / CachyOS / FreeBSD Daemonarchy,
 //! while positioning cleanly near the tray above the Windows 11 taskbar on Windows.
 
 use std::sync::atomic::{AtomicU64, Ordering};

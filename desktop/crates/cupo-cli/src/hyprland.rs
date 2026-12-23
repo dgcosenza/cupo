@@ -1,4 +1,4 @@
-//! Hyprland / Omarchy / CachyOS desktop runtime readiness checker (`--hyprland-check`).
+//! Hyprland / Omarchy / CachyOS / FreeBSD Daemonarchy desktop runtime readiness checker (`--hyprland-check`).
 
 use std::fs;
 use std::path::PathBuf;
@@ -52,10 +52,10 @@ pub fn run_hyprland_check() -> HyprlandCheckReport {
 
     let gpu_vendors = detect_gpu_vendors();
     let has_nvidia = gpu_vendors.iter().any(|v| v == "NVIDIA");
-    let (webkit_rec, webkit_env) = if std::env::consts::OS != "linux" {
+    let (webkit_rec, webkit_env) = if !matches!(std::env::consts::OS, "linux" | "freebsd") {
         (
             format!(
-                "Non-Linux host ({}); WebKitGTK DMA-BUF flags apply only on Linux Wayland/Hyprland.",
+                "Non-Wayland Unix host ({}); WebKitGTK DMA-BUF flags apply on Linux & FreeBSD Wayland/Hyprland.",
                 std::env::consts::OS
             ),
             vec![],
@@ -151,7 +151,7 @@ pub fn format_hyprland_report(report: &HyprlandCheckReport, json_out: bool) -> S
     let mark = |ok: bool| if ok { "OK" } else { "NO" };
     let lines = vec![
         format!(
-            "Cupo Hyprland / Linux Desktop Readiness ({} / {})",
+            "Cupo Hyprland / Wayland Desktop Readiness ({} / {})",
             report.os, report.arch
         ),
         format!(
@@ -205,7 +205,7 @@ pub fn format_hyprland_report(report: &HyprlandCheckReport, json_out: bool) -> S
             report.waybar_config_path.as_deref().unwrap_or("not found")
         ),
         format!(
-            "  [{}] Omarchy theme ({})",
+            "  [{}] Omarchy / Daemonarchy theme ({})",
             mark(report.omarchy_theme_detected),
             report
                 .omarchy_theme_name
@@ -219,28 +219,30 @@ pub fn format_hyprland_report(report: &HyprlandCheckReport, json_out: bool) -> S
 
 fn detect_gpu_vendors() -> Vec<String> {
     let mut vendors = Vec::new();
-    let Ok(entries) = fs::read_dir("/sys/class/drm") else {
-        return vendors;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name_str = name.to_string_lossy();
-        if !name_str.starts_with("card") || name_str.contains('-') {
-            continue;
-        }
-        let vendor_path = entry.path().join("device").join("vendor");
-        if let Ok(hex) = fs::read_to_string(vendor_path) {
-            let label = match hex.trim().to_ascii_lowercase().as_str() {
-                "0x10de" => "NVIDIA",
-                "0x1002" => "AMD",
-                "0x8086" => "Intel",
-                "0x1af4" | "0x1234" => "VirtualGPU",
-                _ => continue,
-            };
-            if !vendors.iter().any(|v| v == label) {
-                vendors.push(label.to_string());
+    if let Ok(entries) = fs::read_dir("/sys/class/drm") {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            if !name_str.starts_with("card") || name_str.contains('-') {
+                continue;
+            }
+            let vendor_path = entry.path().join("device").join("vendor");
+            if let Ok(hex) = fs::read_to_string(vendor_path) {
+                let label = match hex.trim().to_ascii_lowercase().as_str() {
+                    "0x10de" => "NVIDIA",
+                    "0x1002" => "AMD",
+                    "0x8086" => "Intel",
+                    "0x1af4" | "0x1234" => "VirtualGPU",
+                    _ => continue,
+                };
+                if !vendors.iter().any(|v| v == label) {
+                    vendors.push(label.to_string());
+                }
             }
         }
+    } else if std::path::Path::new("/dev/nvidia0").exists() {
+        // FreeBSD NVIDIA kernel driver exposes /dev/nvidia0 without Linux sysfs.
+        vendors.push("NVIDIA".to_string());
     }
     vendors
 }

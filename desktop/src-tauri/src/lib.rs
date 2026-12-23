@@ -78,7 +78,7 @@ pub fn run() {
             // Spawn background refresh loop respecting `settings.refreshIntervalSeconds`.
             spawn_refresh_loop(handle.clone());
 
-            // Spawn live Omarchy theme watcher on Linux (`cupo://omarchy-theme-changed`).
+            // Spawn live Omarchy / Daemonarchy theme watcher on Linux & FreeBSD (`cupo://omarchy-theme-changed`).
             theme_watch::spawn_omarchy_watcher(handle);
 
             Ok(())
