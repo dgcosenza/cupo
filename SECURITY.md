@@ -8,7 +8,7 @@ Cupo has not published a release yet. Until version 1.0.0 is released, security 
 
 Please do not report a vulnerability in a public issue, a pull request, a discussion or a chat. Use GitHub's private vulnerability reporting:
 
-1. Open the repository at https://github.com/OWNER/REPO. [PLACEHOLDER: replace OWNER and REPO with the repository path before publication.]
+1. Open the repository at https://github.com/dgcosenza/cupo.
 2. Select the Security tab, then choose Report a vulnerability.
 3. Describe the problem, the Cupo version or commit it affects, the steps that reproduce it, and its impact.
 

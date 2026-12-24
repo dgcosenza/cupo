@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability (private report)
-    url: "https://github.com/OWNER/REPO/security/advisories/new" # PLACEHOLDER: replace OWNER and REPO with the repository path.
+    url: "https://github.com/dgcosenza/cupo/security/advisories/new"
     about: Report security problems privately. Do not open a public issue for them. See SECURITY.md.
   - name: Questions and support
-    url: "https://github.com/OWNER/REPO/blob/main/SUPPORT.md" # PLACEHOLDER: replace OWNER and REPO, and check the default branch name.
+    url: "https://github.com/dgcosenza/cupo/blob/main/SUPPORT.md"
     about: Read SUPPORT.md for how to get help and how to support the project.
+  - name: Commercial support, team licensing & sponsoring
+    url: "https://www.fnxlabs.net.ar/#services"
+    about: Engage FNX Labs for custom provider integrations, signed enterprise builds, or sponsorship.

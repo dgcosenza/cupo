@@ -29,7 +29,7 @@ Maintainers explain what acceptable behaviour means in this project, and they re
 
 ## Reporting
 
-Report unacceptable behaviour to the maintainers at [PLACEHOLDER: enforcement contact, such as a private e-mail address or a reporting form, to be set up by the owner before publication]. Reports are handled in confidence, as far as the response allows. Do not report security vulnerabilities this way; follow SECURITY.md.
+Report unacceptable behaviour to the maintainers at [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar). Reports are handled in confidence, as far as the response allows. Do not report security vulnerabilities this way; follow SECURITY.md.
 
 ## Enforcement steps
 

@@ -304,9 +304,17 @@ Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) before you change code. It cov
 
 Report a bug or ask for a service with the issue forms in `.github/ISSUE_TEMPLATE`, and leave every secret out. Report a security problem privately, as [SECURITY.md](SECURITY.md) describes. Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Support
+## Commercial Support, Team Licensing & Sponsoring
 
-Cupo is free for everyone, under the MIT License. Financial contributions are voluntary and fund continued development of the macOS app. See [SUPPORT.md](SUPPORT.md).
+Cupo follows a transparent **MIT open-core** model: **Cupo Core is 100% MIT open source**, zero-telemetry, and buildable from source across **macOS (Swift), Windows 11, Linux (Hyprland / Omarchy / CachyOS), and FreeBSD / Daemonarchy**.
+
+Teams and organizations that want turnkey delivery or dedicated engineering can engage **FNX Labs** ([fnxlabs.net.ar/#services](https://www.fnxlabs.net.ar/#services) · [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar)) for:
+
+- **Custom enterprise provider integrations** (internal LLM gateways, self-hosted inference proxies, and private billing APIs).
+- **Signed, notarized, and managed enterprise deployments** with priority builds across macOS, Windows 11, Linux, and FreeBSD.
+- **Commercial support SLAs, team licensing inquiries, and direct project sponsorship** (GitHub Sponsors is coming soon; sponsorship inquiries are handled directly via [FNX Labs](https://www.fnxlabs.net.ar/#contact) today).
+
+For full sponsorship, community contribution, and help channels, see [SUPPORT.md](SUPPORT.md) and the maintainer’s technical engineering site at [danielcosenza.com](https://danielcosenza.com/).
 
 ## License
 
