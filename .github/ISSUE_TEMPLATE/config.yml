@@ -6,6 +6,6 @@ contact_links:
   - name: Questions and support
     url: "https://github.com/dgcosenza/cupo/blob/main/SUPPORT.md"
     about: Read SUPPORT.md for how to get help and how to support the project.
-  - name: Commercial support, team licensing & sponsoring
-    url: "https://www.fnxlabs.net.ar/#services"
-    about: Engage FNX Labs for custom provider integrations, signed enterprise builds, or sponsorship.
+  - name: Sponsor or donate (PayPal / Crypto)
+    url: "https://ko-fi.com/dgcosenza"
+    about: Cupo is 100% free open source on every platform. Optional donations via Ko-fi (PayPal / Card) or Crypto BEP20 fund ongoing maintenance.

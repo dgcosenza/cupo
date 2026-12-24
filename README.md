@@ -304,23 +304,17 @@ Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) before you change code. It cov
 
 Report a bug or ask for a service with the issue forms in `.github/ISSUE_TEMPLATE`, and leave every secret out. Report a security problem privately, as [SECURITY.md](SECURITY.md) describes. Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Commercial Support, Team Licensing & Sponsoring
+## Sponsoring & Donations
 
-Cupo follows a transparent **MIT open-core** model: **Cupo Core is 100% MIT open source**, zero-telemetry, and buildable from source across **macOS (Swift), Windows 11, Linux (Hyprland / Omarchy / CachyOS), and FreeBSD / Daemonarchy**. Maintained by **Daniel G. Cosenza** (IT Professional • SysAdmin • SRE • DevSecOps • Containers • Geek • Retro Gamer) at [FNX Labs](https://www.fnxlabs.net.ar/).
+Cupo is **100% free and open source (MIT)** across **every platform**: **macOS (Swift), Windows 11, Linux (Hyprland / Omarchy / CachyOS), and FreeBSD / Daemonarchy**. There are **no paid editions, no commercial software sales, and no license fees** on any platform.
 
-Support ongoing development directly:
+Maintained by **Daniel G. Cosenza** (IT Professional • SysAdmin • SRE • DevSecOps • Containers • Geek • Retro Gamer) at [FNX Labs](https://www.fnxlabs.net.ar/). If Cupo is useful to you, optional donations and sponsorships help fund ongoing maintenance, provider adapters, and multi-platform packaging:
 
-- **Ko-fi (PayPal / Card):** [ko-fi.com/dgcosenza](https://ko-fi.com/dgcosenza) (one-time tips or monthly support)
+- **Ko-fi (PayPal / Card):** [ko-fi.com/dgcosenza](https://ko-fi.com/dgcosenza) (one-time donation or monthly sponsorship)
 - **Crypto (BNB Smart Chain - BEP20 only):** `USDC, USDT, BTC (BTCB), ADA` to `0x4B8b80F6718B3Fdf7a20B3F7884701877093EC51` (BNB Smart Chain (BEP20) only. Need a native BTC or native ADA address? Request via [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar).)
-- **Support overview:** [fnxlabs.net.ar/#support](https://www.fnxlabs.net.ar/#support)
+- **Donation & sponsorship overview:** [fnxlabs.net.ar/#support](https://www.fnxlabs.net.ar/#support)
 
-Teams and organizations that want turnkey delivery or dedicated engineering can engage **FNX Labs** (**100% async by email, no calls**, [fnxlabs.net.ar/#services](https://www.fnxlabs.net.ar/#services) · [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar)) for:
-
-- **Custom enterprise provider integrations** (internal LLM gateways, self-hosted inference proxies, and private billing APIs).
-- **Signed, notarized, and managed enterprise deployments** with priority builds across macOS, Windows 11, Linux, and FreeBSD.
-- **Commercial support SLAs, team licensing inquiries, and direct project sponsorship** via [FNX Labs Support](https://www.fnxlabs.net.ar/#support) or [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar).
-
-For full sponsorship, community contribution, and help channels, see [SUPPORT.md](SUPPORT.md) and the maintainer’s technical engineering site at [danielcosenza.com](https://danielcosenza.com/).
+For full donation, community contribution, and help channels, see [SUPPORT.md](SUPPORT.md) and the maintainer's technical engineering site at [danielcosenza.com](https://danielcosenza.com/).
 
 ## License
 
