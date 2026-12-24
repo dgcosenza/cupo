@@ -64,7 +64,18 @@ enum GrokBotFixtures {
         files.setFile(URL(fileURLWithPath: "\(support)/sand-client-persistence/\(fileName)"), contents, modified: modified)
     }
 
-    /// Stores the cache entry of `key` under the name Grok Bot gives it.
+    /// Stores raw `data` as the file `fileName` in the cache folder under `support`.
+    static func storeRawFile(
+        _ files: InMemoryFileAccess,
+        named fileName: String,
+        data: Data,
+        modified: Date = Date(timeIntervalSince1970: 1_791_733_722),
+        support: String = defaultSupport
+    ) {
+        files.setFile(URL(fileURLWithPath: "\(support)/sand-client-persistence/\(fileName)"), data: data, modified: modified)
+    }
+
+    /// Stores the cache entry of `key` under the legacy `<base32>.blob` name Grok Bot gives it.
     static func storeCache(
         _ files: InMemoryFileAccess,
         key: String = userKey,
@@ -73,6 +84,37 @@ enum GrokBotFixtures {
         support: String = defaultSupport
     ) {
         storeFile(files, named: blobFileName(forKey: key), contents: contents, modified: modified, support: support)
+    }
+
+    /// Encodes a keyed `.kblob` document (`"<json-key>"<lineEnding><payload>`).
+    static func kblobContents(
+        key: String = userKey,
+        payload: String = weeklyUsage,
+        lineEnding: String = "\n"
+    ) -> String {
+        let escaped = key
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return "\"\(escaped)\"\(lineEnding)\(payload)"
+    }
+
+    /// Stores a keyed `.kblob` cache entry under `fileName` in the cache folder under `support`.
+    static func storeKblob(
+        _ files: InMemoryFileAccess,
+        named fileName: String = "fixture_hash_01.kblob",
+        key: String = userKey,
+        contents: String = weeklyUsage,
+        lineEnding: String = "\n",
+        modified: Date = Date(timeIntervalSince1970: 1_791_733_722),
+        support: String = defaultSupport
+    ) {
+        storeFile(
+            files,
+            named: fileName,
+            contents: kblobContents(key: key, payload: contents, lineEnding: lineEnding),
+            modified: modified,
+            support: support
+        )
     }
 
     /// Runs `operation` and returns the error it throws, or `nil` when it returns a reading.

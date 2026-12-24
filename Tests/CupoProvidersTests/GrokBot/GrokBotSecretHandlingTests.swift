@@ -51,4 +51,41 @@ import CupoTestSupport
         #expect(!String(describing: reading).contains(GrokBotFixtures.fakeToken))
         #expect(reading.planName == "SuperGrok")
     }
+
+    /// Secrets inside a `.kblob` header or payload never leak into thrown errors or readings.
+    @Test func kblobErrorsAndReadingsNeverLeakTokensKeysOrPaths() async throws {
+        let poisonedKey = "sand.client.slice.account.grok%7C\(GrokBotFixtures.fakeToken).weekly-usage.cache"
+        let poisonedPayloads = [
+            #"{"schemaVersion":3,"value":{"kind":"absent","accessToken":"FAKE-GROKBOT-SESSION-TOKEN"}}"#,
+            #"{"schemaVersion":3,"value":{"kind":"present","accessToken":"FAKE-GROKBOT-SESSION-TOKEN""#,
+            GrokBotFixtures.document(usage: #"{"nextResetMs":1792025372304,"accessToken":"FAKE-GROKBOT-SESSION-TOKEN"}"#),
+        ]
+        for payload in poisonedPayloads {
+            let parts = TestEnvironment.make()
+            GrokBotFixtures.storeKblob(parts.files, named: "secret_test.kblob", key: poisonedKey, contents: payload)
+            let error = await GrokBotFixtures.thrownError {
+                try await GrokBotProvider().fetchUsage(for: GrokBotFixtures.account(), in: parts.environment)
+            }
+            #expect(error != nil)
+            for text in GrokBotFixtures.texts(of: error) {
+                #expect(!text.contains(GrokBotFixtures.fakeToken))
+                #expect(!text.contains("secret_test.kblob"))
+                #expect(!text.contains("/Users/tester"))
+            }
+        }
+
+        let validParts = TestEnvironment.make()
+        GrokBotFixtures.storeKblob(
+            validParts.files,
+            named: "secret_valid.kblob",
+            key: poisonedKey,
+            contents: GrokBotFixtures.document(
+                usage: #"{"percentUsed":18,"nextResetMs":1792025372304,"grokPlanLabel":"Grok Bot Plan","accessToken":"FAKE-GROKBOT-SESSION-TOKEN"}"#
+            )
+        )
+        let reading = try await GrokBotProvider().fetchUsage(for: GrokBotFixtures.account(), in: validParts.environment)
+        #expect(!String(describing: reading).contains(GrokBotFixtures.fakeToken))
+        #expect(reading.planName == "Grok Bot Plan")
+        #expect(reading.windows.first?.usedFraction == 0.18)
+    }
 }

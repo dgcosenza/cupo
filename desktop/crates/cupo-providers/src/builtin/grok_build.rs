@@ -396,6 +396,22 @@ pub fn decode_base32(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Storage format of a cache entry inside Grok Bot's `sand-client-persistence` folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GrokBotCacheFormat {
+    /// Legacy `<base32>.blob` containing raw JSON bytes.
+    Blob,
+    /// Keyed `<hash>.kblob` (Grok Bot 1.15.0+) containing a JSON string key on line 1, `\n`, and JSON payload bytes.
+    Kblob,
+}
+
+/// Located Grok Bot cache entry paired with the format needed to extract its JSON payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GrokBotCacheEntry {
+    pub path: PathBuf,
+    pub format: GrokBotCacheFormat,
+}
+
 /// Grok Bot local cache reader matching macOS `GrokBotProvider` / `GrokBotCacheFiles` /
 /// `GrokBotUsageMapper` (zero network traffic).
 pub struct GrokBotProvider;
@@ -403,7 +419,10 @@ pub struct GrokBotProvider;
 impl GrokBotProvider {
     const PERSISTENCE_DIR: &'static str = "sand-client-persistence";
     const BLOB_SUFFIX: &'static str = ".blob";
+    const KBLOB_SUFFIX: &'static str = ".kblob";
     const WEEKLY_KEY_SUFFIX: &'static str = ".weekly-usage.cache";
+    /// Upper bound read from the head of a `.kblob` file when sniffing line 1, avoiding full reads of 100KB+ transcripts.
+    pub const MAX_KBLOB_HEADER_BYTES: usize = 4096;
     const LATEST_PLAUSIBLE_SECS: f64 = 253_402_300_799.0;
 
     fn candidate_support_dirs(env: &ProviderEnv) -> Vec<PathBuf> {
@@ -457,44 +476,86 @@ impl GrokBotProvider {
         String::from_utf8(bytes).ok()
     }
 
-    /// Locates the newest `.weekly-usage.cache` blob inside `<dir>/sand-client-persistence`.
-    /// Ties on modification date are broken deterministically by ascending key name.
-    fn newest_weekly_usage_blob(
+    /// Decodes the JSON-encoded UTF-8 string key on line 1 of a `.kblob` file (before the first
+    /// `\n`, tolerating `\r\n`), or `None` if the header has no newline, is invalid UTF-8, or is
+    /// not a valid JSON string.
+    pub fn key_from_kblob_header(bytes: &[u8]) -> Option<String> {
+        let newline = bytes.iter().position(|&b| b == b'\n')?;
+        let header = bytes[..newline]
+            .strip_suffix(b"\r")
+            .unwrap_or(&bytes[..newline]);
+        serde_json::from_slice::<String>(header).ok()
+    }
+
+    /// Returns the raw JSON payload bytes following the first `\n` of a `.kblob` file.
+    pub fn kblob_payload(bytes: &[u8]) -> Option<&[u8]> {
+        let newline = bytes.iter().position(|&b| b == b'\n')?;
+        Some(&bytes[newline + 1..])
+    }
+
+    /// Locates the newest `.weekly-usage.cache` entry across both legacy `<base32>.blob` and
+    /// keyed `<hash>.kblob` files inside `<dir>/sand-client-persistence`.
+    /// Ties on modification date are broken deterministically by ascending key, then filename.
+    fn newest_weekly_usage_entry(
         persistence_dir: &Path,
         env: &ProviderEnv,
-    ) -> Result<Option<PathBuf>, ProviderError> {
+    ) -> Result<Option<GrokBotCacheEntry>, ProviderError> {
         let entries = env.files.list_dir(persistence_dir).map_err(|_| {
             ProviderError::InvalidResponse("Could not read Grok Bot local cache folder.".into())
         })?;
-        let mut best: Option<(PathBuf, String, DateTime<Utc>)> = None;
-        let epoch = DateTime::<Utc>::from_timestamp(0, 0).unwrap_or_else(Utc::now);
+        let mut best: Option<(GrokBotCacheEntry, String, String, DateTime<Utc>)> = None;
 
         for path in entries {
             let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
-            let Some(key) = Self::key_from_filename(fname) else {
+            let (format, key) = if fname.ends_with(Self::BLOB_SUFFIX) {
+                let Some(k) = Self::key_from_filename(fname) else {
+                    continue;
+                };
+                (GrokBotCacheFormat::Blob, k)
+            } else if fname.ends_with(Self::KBLOB_SUFFIX) {
+                let Ok(header) = env.files.read_range(&path, 0, Self::MAX_KBLOB_HEADER_BYTES)
+                else {
+                    continue;
+                };
+                let Some(k) = Self::key_from_kblob_header(&header) else {
+                    continue;
+                };
+                (GrokBotCacheFormat::Kblob, k)
+            } else {
                 continue;
             };
             if !key.ends_with(Self::WEEKLY_KEY_SUFFIX) {
                 continue;
             }
-            let modified = env.files.modified_time(&path).unwrap_or(epoch);
+            let modified = env
+                .files
+                .modified_time(&path)
+                .unwrap_or(DateTime::<Utc>::MIN_UTC);
             let take = match &best {
                 None => true,
-                Some((_, best_key, best_mod)) => {
+                Some((_, best_key, best_fname, best_mod)) => {
                     if modified != *best_mod {
                         modified > *best_mod
-                    } else {
+                    } else if key != *best_key {
                         key < *best_key
+                    } else {
+                        fname < best_fname.as_str()
                     }
                 }
             };
             if take {
-                best = Some((path, key, modified));
+                let fname_owned = fname.to_string();
+                best = Some((
+                    GrokBotCacheEntry { path, format },
+                    key,
+                    fname_owned,
+                    modified,
+                ));
             }
         }
-        Ok(best.map(|(p, _, _)| p))
+        Ok(best.map(|(entry, _, _, _)| entry))
     }
 
     fn parse_plausible_instant(val: Option<&Value>) -> Option<DateTime<Utc>> {
@@ -609,13 +670,22 @@ impl UsageProvider for GrokBotProvider {
         })?;
 
         // 1. Real Grok Bot format: `<support_dir>/sand-client-persistence/<base32>.blob`
+        //    or `<hash>.kblob` (Grok Bot 1.15.0+ keyed blob format)
         let persistence = dir.join(Self::PERSISTENCE_DIR);
         if env.files.exists(&persistence) {
-            if let Some(blob_path) = Self::newest_weekly_usage_blob(&persistence, env)? {
-                let bytes = env.files.read_bytes(&blob_path).map_err(|_| {
+            if let Some(entry) = Self::newest_weekly_usage_entry(&persistence, env)? {
+                let bytes = env.files.read_bytes(&entry.path).map_err(|_| {
                     ProviderError::InvalidResponse("Could not read Grok Bot usage cache.".into())
                 })?;
-                return Self::map_blob_body(&bytes);
+                let payload = match entry.format {
+                    GrokBotCacheFormat::Blob => bytes.as_slice(),
+                    GrokBotCacheFormat::Kblob => Self::kblob_payload(&bytes).ok_or_else(|| {
+                        ProviderError::InvalidResponse(
+                            "Could not parse Grok Bot usage cache.".into(),
+                        )
+                    })?,
+                };
+                return Self::map_blob_body(payload);
             }
         }
 

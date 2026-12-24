@@ -976,3 +976,362 @@ async fn muse_code_cli_sessions_and_manual_fallback_layers() {
     let decoded: AgentAccount = serde_json::from_str(&encoded).unwrap();
     assert_eq!(decoded.provider, ProviderKind::MuseCode);
 }
+
+#[tokio::test]
+async fn grok_bot_supports_kblob_coexistence_crlf_malformed_guards_and_bounded_reads() {
+    use chrono::DateTime;
+    use cupo_providers::env::FileAccess;
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    let now = Utc.with_ymd_and_hms(2026, 12, 23, 18, 0, 0).unwrap();
+    let user_key = "sand.client.slice.account.grok%7Cuser_test123.weekly-usage.cache";
+    let other_key = "sand.client.slice.account.grok%7Cuser_other456.weekly-usage.cache";
+
+    // 1. Header & payload parser unit checks (LF, CRLF, JSON escapes, malformed/invalid UTF-8).
+    assert_eq!(
+        GrokBotProvider::key_from_kblob_header(format!("\"{user_key}\"\n{{}}").as_bytes())
+            .as_deref(),
+        Some(user_key)
+    );
+    assert_eq!(
+        GrokBotProvider::key_from_kblob_header(format!("\"{user_key}\"\r\n{{}}").as_bytes())
+            .as_deref(),
+        Some(user_key)
+    );
+    assert_eq!(
+        GrokBotProvider::key_from_kblob_header(
+            br#""sand.client.slice.account.grok%7Cuser_test123\u002eweekly-usage.cache"
+{}"#
+        )
+        .as_deref(),
+        Some(user_key)
+    );
+    for invalid in [
+        b"".as_slice(),
+        b"\"acct.weekly-usage.cache\"",
+        b"unquoted.weekly-usage.cache\n{}",
+        b"{\"key\":\"acct.weekly-usage.cache\"}\n{}",
+        b"123\n{}",
+        b"null\n{}",
+        b"\"unterminated\n{}",
+        b"\"a\" \"b\"\n{}",
+        b"\"\xC3\x28.weekly-usage.cache\"\n{}",
+    ] {
+        assert_eq!(GrokBotProvider::key_from_kblob_header(invalid), None);
+    }
+    assert_eq!(
+        GrokBotProvider::kblob_payload(b"\"k\"\n{\"a\":1}\n{\"b\":2}"),
+        Some(b"{\"a\":1}\n{\"b\":2}".as_slice())
+    );
+    assert_eq!(
+        GrokBotProvider::kblob_payload(b"\"k\"\r\n{\"a\":1}"),
+        Some(b"{\"a\":1}".as_slice())
+    );
+    assert_eq!(
+        GrokBotProvider::kblob_payload(b"\"k\"\n"),
+        Some(b"".as_slice())
+    );
+    assert_eq!(GrokBotProvider::kblob_payload(b"\"k\""), None);
+
+    let kblob_doc = |key: &str, line_ending: &str, body: &str| -> Vec<u8> {
+        format!("\"{key}\"{line_ending}{body}").into_bytes()
+    };
+
+    // 2. Grok Bot 1.15.0+ `.kblob` (schemaVersion 3) beats older legacy `.blob`, and handles CRLF.
+    let support = "/home/tester/grok-bot-kblob";
+    let persistence = format!("{support}/sand-client-persistence");
+    let legacy_blob = format!(
+        "{persistence}/{}.blob",
+        encode_base32_lower(user_key.as_bytes())
+    );
+    let mut bot_acc = AgentAccount::new("Grok Bot", ProviderKind::GrokBot);
+    bot_acc
+        .settings
+        .insert(ProviderSettingKey::SUPPORT_PATH.into(), support.into());
+
+    let files = Arc::new(InMemoryFileAccess::new());
+    files.insert_with_mtime(
+        &legacy_blob,
+        br#"{"schemaVersion":2,"value":{"kind":"present","reading":{"readAtMs":1797950000000,"usage":{"percentUsed":80,"nextResetMs":1798589999944,"grokPlanLabel":"Legacy Plan"}}}}"#.to_vec(),
+        now - chrono::Duration::hours(2),
+    );
+    files.insert_with_mtime(
+        format!("{persistence}/fixture_v3_hash.kblob"),
+        kblob_doc(
+            user_key,
+            "\r\n",
+            r#"{"schemaVersion":3,"value":{"kind":"present","reading":{"readAtMs":1798045490375,"usage":{"percentUsed":3.3369447453954497,"nextResetMs":1798589999944,"grokPlanLabel":"Grok Bot Plan"}}}}"#,
+        ),
+        now - chrono::Duration::minutes(5),
+    );
+    let env = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    let reading = GrokBotProvider.fetch_usage(&bot_acc, &env).await.unwrap();
+    assert_eq!(reading.source, SnapshotSource::LocalCache);
+    assert_eq!(reading.plan_name.as_deref(), Some("Grok Bot Plan"));
+    assert!((reading.windows[0].used_fraction - 0.033369447453954497).abs() < 1e-9);
+    assert!(reading.data_as_of.is_some());
+
+    // 3. Coexistence reversed: newer `.blob` beats older `.kblob`.
+    let files_rev = Arc::new(InMemoryFileAccess::new());
+    files_rev.insert_with_mtime(
+        format!("{persistence}/older_v3.kblob"),
+        kblob_doc(
+            user_key,
+            "\n",
+            r#"{"schemaVersion":3,"value":{"kind":"present","reading":{"usage":{"percentUsed":10,"nextResetMs":1798589999944}}}}"#,
+        ),
+        now - chrono::Duration::hours(4),
+    );
+    files_rev.insert_with_mtime(
+        &legacy_blob,
+        br#"{"schemaVersion":2,"value":{"kind":"present","reading":{"usage":{"percentUsed":62,"nextResetMs":1798589999944}}}}"#.to_vec(),
+        now - chrono::Duration::minutes(1),
+    );
+    let env_rev = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files_rev,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    let reading_rev = GrokBotProvider
+        .fetch_usage(&bot_acc, &env_rev)
+        .await
+        .unwrap();
+    assert!((reading_rev.windows[0].used_fraction - 0.62).abs() < 1e-6);
+
+    // 4. Deterministic tie-breaker: equal mtime -> key first, then filename when keys are equal.
+    let files_tie_key = Arc::new(InMemoryFileAccess::new());
+    files_tie_key.insert_with_mtime(
+        &legacy_blob,
+        br#"{"value":{"kind":"present","reading":{"usage":{"percentUsed":44,"nextResetMs":1798589999944}}}}"#.to_vec(),
+        now,
+    );
+    files_tie_key.insert_with_mtime(
+        format!("{persistence}/zzz_hash.kblob"),
+        kblob_doc(
+            other_key,
+            "\n",
+            r#"{"value":{"kind":"present","reading":{"usage":{"percentUsed":33,"nextResetMs":1798589999944}}}}"#,
+        ),
+        now,
+    );
+    let env_tie_key = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files_tie_key,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    let tie_key_reading = GrokBotProvider
+        .fetch_usage(&bot_acc, &env_tie_key)
+        .await
+        .unwrap();
+    assert!((tie_key_reading.windows[0].used_fraction - 0.33).abs() < 1e-6);
+
+    let files_tie_name = Arc::new(InMemoryFileAccess::new());
+    files_tie_name.insert_with_mtime(
+        &legacy_blob,
+        br#"{"value":{"kind":"present","reading":{"usage":{"percentUsed":55,"nextResetMs":1798589999944}}}}"#.to_vec(),
+        now,
+    );
+    files_tie_name.insert_with_mtime(
+        format!("{persistence}/0000_first.kblob"),
+        kblob_doc(
+            user_key,
+            "\n",
+            r#"{"value":{"kind":"present","reading":{"usage":{"percentUsed":77,"nextResetMs":1798589999944}}}}"#,
+        ),
+        now,
+    );
+    let env_tie_name = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files_tie_name,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    let tie_name_reading = GrokBotProvider
+        .fetch_usage(&bot_acc, &env_tie_name)
+        .await
+        .unwrap();
+    assert!((tie_name_reading.windows[0].used_fraction - 0.77).abs() < 1e-6);
+
+    // 5. Large 160KB transcript `.kblob` + malformed siblings are ignored safely, and only bounded
+    //    header reads (`<= MAX_KBLOB_HEADER_BYTES`) touch non-usage `.kblob` files.
+    struct TrackingFileAccess {
+        inner: InMemoryFileAccess,
+        full_reads: Mutex<Vec<String>>,
+        range_reads: Mutex<BTreeMap<String, usize>>,
+    }
+    impl FileAccess for TrackingFileAccess {
+        fn exists(&self, path: &Path) -> bool {
+            self.inner.exists(path)
+        }
+        fn read_bytes(&self, path: &Path) -> Result<Vec<u8>, std::io::Error> {
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                self.full_reads.lock().unwrap().push(name.to_string());
+            }
+            self.inner.read_bytes(path)
+        }
+        fn file_size(&self, path: &Path) -> Option<u64> {
+            self.inner.file_size(path)
+        }
+        fn read_range(
+            &self,
+            path: &Path,
+            offset: u64,
+            max_len: usize,
+        ) -> Result<Vec<u8>, std::io::Error> {
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                self.range_reads
+                    .lock()
+                    .unwrap()
+                    .insert(name.to_string(), max_len);
+            }
+            self.inner.read_range(path, offset, max_len)
+        }
+        fn list_dir(&self, path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
+            self.inner.list_dir(path)
+        }
+        fn modified_time(&self, path: &Path) -> Option<DateTime<Utc>> {
+            self.inner.modified_time(path)
+        }
+        fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
+            self.inner.canonicalize(path)
+        }
+    }
+
+    let inner = InMemoryFileAccess::new();
+    let huge_body = format!("{{\"transcript\":\"{}\"}}", "x".repeat(160_000));
+    inner.insert_with_mtime(
+        format!("{persistence}/huge_transcript.kblob"),
+        kblob_doc(
+            "sand.client.slice.account.grok%7Cuser_test123.conversation.cache",
+            "\n",
+            &huge_body,
+        ),
+        now,
+    );
+    inner.insert_with_mtime(format!("{persistence}/empty.kblob"), Vec::new(), now);
+    inner.insert_with_mtime(
+        format!("{persistence}/no_newline.kblob"),
+        format!("\"{user_key}\"").into_bytes(),
+        now,
+    );
+    inner.insert_with_mtime(
+        format!("{persistence}/invalid_utf8.kblob"),
+        b"\"\xC3\x28.weekly-usage.cache\"\n{}".to_vec(),
+        now,
+    );
+    inner.insert_with_mtime(
+        format!("{persistence}/malformed_header.kblob"),
+        b"not-json.weekly-usage.cache\n{}".to_vec(),
+        now,
+    );
+    inner.insert_with_mtime(
+        format!("{persistence}/oversized_line.kblob"),
+        format!(
+            "\"{}\"",
+            "a".repeat(GrokBotProvider::MAX_KBLOB_HEADER_BYTES + 256)
+        )
+        .into_bytes(),
+        now,
+    );
+    inner.insert_with_mtime(
+        format!("{persistence}/valid_usage.kblob"),
+        kblob_doc(
+            user_key,
+            "\n",
+            r#"{"schemaVersion":3,"value":{"kind":"present","reading":{"usage":{"percentUsed":29,"nextResetMs":1798589999944,"grokPlanLabel":"Grok Bot Plan","accessToken":"FAKE-GROKBOT-SECRET"}}}}"#,
+        ),
+        now - chrono::Duration::minutes(10),
+    );
+
+    let tracked = Arc::new(TrackingFileAccess {
+        inner,
+        full_reads: Mutex::new(Vec::new()),
+        range_reads: Mutex::new(BTreeMap::new()),
+    });
+    let mut env_tracked = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        Arc::new(InMemoryFileAccess::new()),
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    env_tracked.files = tracked.clone();
+    let guarded = GrokBotProvider
+        .fetch_usage(&bot_acc, &env_tracked)
+        .await
+        .unwrap();
+    assert!((guarded.windows[0].used_fraction - 0.29).abs() < 1e-6);
+    assert!(!format!("{guarded:?}").contains("FAKE-GROKBOT-SECRET"));
+    let full_reads = tracked.full_reads.lock().unwrap().clone();
+    assert_eq!(full_reads, vec!["valid_usage.kblob".to_string()]);
+    assert_eq!(
+        tracked
+            .range_reads
+            .lock()
+            .unwrap()
+            .get("huge_transcript.kblob"),
+        Some(&GrokBotProvider::MAX_KBLOB_HEADER_BYTES)
+    );
+
+    // 6. Absent kind & malformed payload in a valid-key `.kblob` return clean errors without leaking secrets.
+    let secret_key = "sand.client.slice.account.grok%7CFAKE-GROKBOT-SECRET.weekly-usage.cache";
+    let files_absent = Arc::new(InMemoryFileAccess::new());
+    files_absent.insert_with_mtime(
+        format!("{persistence}/absent.kblob"),
+        kblob_doc(
+            secret_key,
+            "\n",
+            r#"{"schemaVersion":3,"value":{"kind":"absent","accessToken":"FAKE-GROKBOT-SECRET"}}"#,
+        ),
+        now,
+    );
+    let env_absent = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files_absent,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    let err_absent = GrokBotProvider
+        .fetch_usage(&bot_acc, &env_absent)
+        .await
+        .unwrap_err();
+    assert!(matches!(err_absent, ProviderError::Unavailable(_)));
+    assert!(!format!("{err_absent:?}").contains("FAKE-GROKBOT-SECRET"));
+
+    let files_bad = Arc::new(InMemoryFileAccess::new());
+    files_bad.insert_with_mtime(
+        format!("{persistence}/broken_body.kblob"),
+        kblob_doc(
+            secret_key,
+            "\n",
+            r#"{"schemaVersion":3,"value":{"kind":"present","accessToken":"FAKE-GROKBOT-SECRET""#,
+        ),
+        now,
+    );
+    let env_bad = make_env(
+        Arc::new(FakeHttpClient::new()),
+        Arc::new(FakeSecretStore::new()),
+        files_bad,
+        Arc::new(FakeProcessRunner::new()),
+        now,
+    );
+    let err_bad = GrokBotProvider
+        .fetch_usage(&bot_acc, &env_bad)
+        .await
+        .unwrap_err();
+    assert!(matches!(err_bad, ProviderError::InvalidResponse(_)));
+    assert!(!format!("{err_bad:?}").contains("FAKE-GROKBOT-SECRET"));
+}

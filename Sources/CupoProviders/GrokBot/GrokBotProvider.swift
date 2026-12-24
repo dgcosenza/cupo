@@ -25,9 +25,9 @@ public struct GrokBotProvider: UsageProvider {
         guard environment.files.fileExists(at: folder) else {
             throw ProviderError.notInstalled(GrokBotMessages.notInstalled)
         }
-        let newest: URL?
+        let newest: GrokBotCacheFiles.Entry?
         do {
-            newest = try GrokBotCacheFiles.newestWeeklyUsageFile(in: folder, files: environment.files)
+            newest = try GrokBotCacheFiles.newestWeeklyUsageEntry(in: folder, files: environment.files)
         } catch {
             throw ProviderError.invalidResponse(GrokBotMessages.unreadable)
         }
@@ -36,10 +36,20 @@ public struct GrokBotProvider: UsageProvider {
         }
         let data: Data
         do {
-            data = try environment.files.contents(of: newest)
+            data = try environment.files.contents(of: newest.url)
         } catch {
             throw ProviderError.invalidResponse(GrokBotMessages.unreadable)
         }
-        return try GrokBotUsageMapper.reading(from: data)
+        let payload: Data
+        switch newest.format {
+        case .blob:
+            payload = data
+        case .kblob:
+            guard let stripped = GrokBotCacheFiles.kblobPayload(from: data) else {
+                throw ProviderError.invalidResponse(GrokBotMessages.unreadable)
+            }
+            payload = stripped
+        }
+        return try GrokBotUsageMapper.reading(from: payload)
     }
 }
