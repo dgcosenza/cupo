@@ -60,7 +60,7 @@ For Claude Code and Codex, Cupo also reads the session logs on this Mac, for tok
 
 ### Provider definitions
 
-`providers/definitions/` holds 30 definitions of further services that publish a usage, quota or balance source. Each has conformance cases under `providers/conformance/`, is written from the vendor’s documentation, and is marked `experimental`. Nine of these definitions — Synthetic, DeepInfra, StepFun, Resemble AI, Vercel AI Gateway, Z.AI, Hyperbolic, xAI prepaid credit and Novita AI balance — are read by the app as experimental declarative providers through a production schema-1 `DeclarativeProvider`. Each reads an API key from the macOS keychain, makes the definition’s HTTPS request(s) through `ProviderEnvironment`, and is discovered only when its keychain item exists. The remaining definitions have conformance cases, but no app provider reads them yet. See [providers/SCHEMA.md](providers/SCHEMA.md) for the format.
+`providers/definitions/` holds 30 definitions of further services that publish a usage, quota or balance source. Each has conformance cases under `providers/conformance/`, is written from the vendor’s documentation, and is marked `experimental`. Nine of these definitions (Synthetic, DeepInfra, StepFun, Resemble AI, Vercel AI Gateway, Z.AI, Hyperbolic, xAI prepaid credit and Novita AI balance) are read by the app as experimental declarative providers through a production schema-1 `DeclarativeProvider`. Each reads an API key from the macOS keychain, makes the definition’s HTTPS request(s) through `ProviderEnvironment`, and is discovered only when its keychain item exists. The remaining definitions have conformance cases, but no app provider reads them yet. See [providers/SCHEMA.md](providers/SCHEMA.md) for the format.
 
 ## Tracked by hand
 
@@ -306,13 +306,19 @@ Report a bug or ask for a service with the issue forms in `.github/ISSUE_TEMPLAT
 
 ## Commercial Support, Team Licensing & Sponsoring
 
-Cupo follows a transparent **MIT open-core** model: **Cupo Core is 100% MIT open source**, zero-telemetry, and buildable from source across **macOS (Swift), Windows 11, Linux (Hyprland / Omarchy / CachyOS), and FreeBSD / Daemonarchy**.
+Cupo follows a transparent **MIT open-core** model: **Cupo Core is 100% MIT open source**, zero-telemetry, and buildable from source across **macOS (Swift), Windows 11, Linux (Hyprland / Omarchy / CachyOS), and FreeBSD / Daemonarchy**. Maintained by **Daniel G. Cosenza** (IT Professional • SysAdmin • SRE • DevSecOps • Containers • Geek • Retro Gamer) at [FNX Labs](https://www.fnxlabs.net.ar/).
 
-Teams and organizations that want turnkey delivery or dedicated engineering can engage **FNX Labs** ([fnxlabs.net.ar/#services](https://www.fnxlabs.net.ar/#services) · [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar)) for:
+Support ongoing development directly:
+
+- **Ko-fi (PayPal / Card):** [ko-fi.com/dgcosenza](https://ko-fi.com/dgcosenza) (one-time tips or monthly support)
+- **Crypto (BNB Smart Chain - BEP20 only):** `USDC, USDT, BTC (BTCB), ADA` to `0x4B8b80F6718B3Fdf7a20B3F7884701877093EC51` (BNB Smart Chain (BEP20) only. Need a native BTC or native ADA address? Request via [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar).)
+- **Support overview:** [fnxlabs.net.ar/#support](https://www.fnxlabs.net.ar/#support)
+
+Teams and organizations that want turnkey delivery or dedicated engineering can engage **FNX Labs** (**100% async by email, no calls**, [fnxlabs.net.ar/#services](https://www.fnxlabs.net.ar/#services) · [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar)) for:
 
 - **Custom enterprise provider integrations** (internal LLM gateways, self-hosted inference proxies, and private billing APIs).
 - **Signed, notarized, and managed enterprise deployments** with priority builds across macOS, Windows 11, Linux, and FreeBSD.
-- **Commercial support SLAs, team licensing inquiries, and direct project sponsorship** (GitHub Sponsors is coming soon; sponsorship inquiries are handled directly via [FNX Labs](https://www.fnxlabs.net.ar/#contact) today).
+- **Commercial support SLAs, team licensing inquiries, and direct project sponsorship** via [FNX Labs Support](https://www.fnxlabs.net.ar/#support) or [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar).
 
 For full sponsorship, community contribution, and help channels, see [SUPPORT.md](SUPPORT.md) and the maintainer’s technical engineering site at [danielcosenza.com](https://danielcosenza.com/).
 
