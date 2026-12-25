@@ -1,4 +1,4 @@
-# Cupo for Omarchy — 30-Second Setup
+# Cupo for Omarchy: 30-Second Setup
 
 This pack wires Cupo natively into **Omarchy** (Hyprland + Waybar + dynamic theme sync + `SUPER + K` keybinding cheatsheet).
 

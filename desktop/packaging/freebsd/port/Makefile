@@ -1,12 +1,12 @@
 # FreeBSD Port for Cupo (sysutils/cupo)
-# Native AI agent quota, rate-limit, and token monitor — first-class FreeBSD & Daemonarchy support.
+# Native AI agent quota, rate-limit, and token monitor with first-class FreeBSD & Daemonarchy support.
 
 PORTNAME=	cupo
 DISTVERSIONPREFIX=	v
 DISTVERSION=	1.0.0
 CATEGORIES=	sysutils
 
-MAINTAINER=	ports@fnxlabs.net
+MAINTAINER=	support@fnxlabs.net.ar
 COMMENT=	Native AI agent quota, rate-limit, and token monitor
 WWW=		https://github.com/dgcosenza/cupo
 
