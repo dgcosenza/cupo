@@ -55,11 +55,11 @@ Disable the `GUI` option (`make -C desktop/packaging/freebsd/port OPTIONS_UNSET=
 
 Drop-in configs live in [desktop/packaging/freebsd/daemonarchy/](../desktop/packaging/freebsd/daemonarchy/):
 
-- **`hyprland-cupo.conf`** — `exec-once = /usr/local/bin/cupo --tray`, floating/pinned `360×540` popover rules (`move 100%-376 48`, `rounding 12`, hairline border & blur), and `SUPER + SHIFT + U` / `SUPER + ALT + U` keybindings (plus Hyprland v0.53+ `windowrule { ... }` syntax notes).
-- **`waybar-cupo.jsonc`** — `"custom/cupo"` module executing `/usr/local/bin/cupo-probe --waybar` every 60s with left-click popover toggle, right-click instant refresh, and middle-click Overview launch.
-- **`waybar-cupo.css`** — Dynamic theme stylesheet compatible with `@import "../daemonarchy/current/theme/waybar.css";` and `@import "../omarchy/current/theme/waybar.css";`.
-- **`net.fnxlabs.cupo.desktop`** — XDG Desktop Entry pointing to `/usr/local/bin/cupo` (`Categories=System;Monitor;`).
-- **`cupo-wayland-freebsd.sh`** — POSIX `/bin/sh` Wayland launcher setting `GDK_BACKEND=wayland` and `WEBKIT_DISABLE_DMABUF_RENDERER=1` on Hyprland/NVIDIA (override with `CUPO_WEBKIT_DMABUF=1`).
+- **`hyprland-cupo.conf`:** `exec-once = /usr/local/bin/cupo --tray`, floating/pinned `360×540` popover rules (`move 100%-376 48`, `rounding 12`, hairline border & blur), and `SUPER + SHIFT + U` / `SUPER + ALT + U` keybindings (plus Hyprland v0.53+ named `windowrule { /* rules */ }` syntax notes).
+- **`waybar-cupo.jsonc`:** `"custom/cupo"` module executing `/usr/local/bin/cupo-probe --waybar` every 60s with left-click popover toggle, right-click instant refresh, and middle-click Overview launch.
+- **`waybar-cupo.css`:** Dynamic theme stylesheet compatible with `@import "../daemonarchy/current/theme/waybar.css";` and `@import "../omarchy/current/theme/waybar.css";`.
+- **`net.fnxlabs.cupo.desktop`:** XDG Desktop Entry pointing to `/usr/local/bin/cupo` (`Categories=System;Monitor;`).
+- **`cupo-wayland-freebsd.sh`:** POSIX `/bin/sh` Wayland launcher setting `GDK_BACKEND=wayland` and `WEBKIT_DISABLE_DMABUF_RENDERER=1` on Hyprland/NVIDIA (override with `CUPO_WEBKIT_DMABUF=1`).
 
 ---
 

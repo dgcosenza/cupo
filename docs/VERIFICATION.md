@@ -7,7 +7,7 @@ checks by a maintainer on their own Mac, with their own sign-ins.
 A reader is listed as checked only when its live answer was read and its windows matched what the
 vendor reported at that moment. Anything else is described as what it is.
 
-## 13 October 2026 — macOS 27, Apple silicon, build 202610130849
+## 13 October 2026: macOS 27, Apple silicon, build 202610130849
 
 Checked with `cupo-probe` (which runs the app's providers) and with the installed app.
 
@@ -37,7 +37,7 @@ Also checked on the same days:
   object from Cupo's own modules (`leaks`).
 - **Interface.** The in-app self-test passed all ten steps on the same build.
 
-## 20 October 2026 — macOS 27, Apple silicon, build 202610202308
+## 20 October 2026: macOS 27, Apple silicon, build 202610202308
 
 Automated and interface checks of the source tree and the installed app. No new live-provider
 readings were taken; the provider entries above still stand.

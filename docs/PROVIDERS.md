@@ -48,10 +48,10 @@ This is the reference for each provider: where its data lives, the exact request
 - A session counts as expired when it expires within the next 60 seconds. A session whose expiry is not known is treated as valid, and the service decides.
 - Paths: a provider’s default location is replaced by the account’s setting when one is set (see the table below). A leading `~` is expanded with `environment.expandingTilde`.
 - Parse with `JSONValue` and `FlexibleDateParser`. Unknown fields are ignored, and a missing optional field never fails the reading.
-- Percentages from providers are `0...100`; divide by 100. A fraction that the provider reports as "remaining" is converted with `1 - remaining`.
+- Percentages from providers are `[0, 100]`; divide by 100. A fraction that the provider reports as "remaining" is converted with `1 - remaining`.
 - `detect(in:)` is offline and cheap. It checks that a file, a folder or a keychain item exists. It never performs a request, and it never launches a tool. The exceptions are the keychain checks of providers that read a sign-in or an API key from the macOS keychain, which run `/usr/bin/security` without printing the secret.
 - Child processes are started in a process group of their own, at the working directory `/`. A timeout or a cancellation signals that group, so a helper that the tool started is stopped with it. Every child runs confined, as section "How Cupo runs other tools" describes.
-- Each provider’s settings are read with `account.setting(ProviderSettingKey.…)`. A blank setting counts as not set.
+- Each provider’s settings are read with `account.setting(ProviderSettingKey.<key>)`. A blank setting counts as not set.
 
   | Provider | Settings (`ProviderSettingKey`) | Used for |
   | --- | --- | --- |
@@ -74,7 +74,7 @@ This is the reference for each provider: where its data lives, the exact request
   | Hyperbolic credit balance | `keychainService` | the macOS keychain generic-password service name holding the Hyperbolic API key (default `Cupo Hyperbolic API key`) |
   | xAI prepaid credit | `keychainService`, `teamID` | the macOS keychain generic-password service name holding the xAI management API key (default `Cupo xAI management API key`), and the xAI team ID used in the prepaid-balance request |
   | Novita AI balance | `keychainService` | the macOS keychain generic-password service name holding the Novita AI API key (default `Cupo Novita AI API key`) |
-  | Gemini app, Custom | none | — |
+  | Gemini app, Custom | none | none |
 
 - Standard window identities, used wherever a window is one of these. Every provider uses this one definition:
 
@@ -137,7 +137,7 @@ The procedure runs at most once per `fetchUsage` call. It runs before the reques
 - A member that is `null`, missing, or has no numeric `utilization` produces no window. Every other top-level key is ignored. The service returns many experiment keys with code names, and none of them is shown.
 - When `resets_at` is `null` and `utilization` is 0, the window carries the "Starts with your next request" note.
 - The two model windows are mapped only when the named fields are read, which is when `limits` yields no window (see below).
-- The `limits` array is read first. When it yields windows, they are the windows, in its order (`[{kind, group, percent, resets_at, scope, …}]`):
+- The `limits` array is read first. When it yields windows, they are the windows, in its order (`[{kind, group, percent, resets_at, scope}]`):
   - `kind == "session"` → the 5-hour window (id `five_hour`).
   - `kind == "weekly_all"` → the weekly window (id `weekly`).
   - Any other entry with `group == "weekly"` → id `weekly_<scope or kind>`, `.weekly`, title `Weekly · <scope or kind, in title case>`, duration 604 800.
@@ -145,13 +145,13 @@ The procedure runs at most once per `fetchUsage` call. It runs before the reques
 - Only when `limits` yields no window are the named fields read: `five_hour` and `seven_day` give the standard windows, and `seven_day_opus` and `seven_day_sonnet` give the model windows after them.
 - No window at all → `.unavailable("This Claude account reports no usage limits.")`.
 
-**Reading**: `source: .liveAPI`. `planName` comes from `subscriptionType`: `pro` → `Pro`, `max` → `Max 5×` when `rateLimitTier` contains `5x`, `Max 20×` when it contains `20x`, and `Max` otherwise; `team` → `Team`, `enterprise` → `Enterprise`, `free` → `Free`, and any other value with its first letter capitalized. When no `subscriptionType` is present the plan is `nil`. `accountLabel` is `nil`. Facts: when `extra_usage.is_enabled` is `true`, one fact `("Extra usage", …)`, whose value is `"<n>% of the monthly limit used"` when `extra_usage.utilization` is a non-negative number, and `"Enabled"` otherwise.
+**Reading**: `source: .liveAPI`. `planName` comes from `subscriptionType`: `pro` → `Pro`, `max` → `Max 5×` when `rateLimitTier` contains `5x`, `Max 20×` when it contains `20x`, and `Max` otherwise; `team` → `Team`, `enterprise` → `Enterprise`, `free` → `Free`, and any other value with its first letter capitalized. When no `subscriptionType` is present the plan is `nil`. `accountLabel` is `nil`. Facts: when `extra_usage.is_enabled` is `true`, one fact `("Extra usage", <value>)`, whose value is `"<n>% of the monthly limit used"` when `extra_usage.utilization` is a non-negative number, and `"Enabled"` otherwise.
 
 When `seven_day_breakdown.rows` has a product with a share above zero, one more fact, `Weekly usage by product`, lists those products in the order given, for example `Claude Code 60% · Chats 40%`. A share above zero that rounds to zero reads `<1%`. Products at zero are left out, and the fact is absent when no product used the week.
 
 **Window note** (shown with the data-source note on the agent’s detail): the 5-hour window starts with the first request after the previous window has ended and resets five hours later; the weekly limit resets at a fixed time each week. The sign-in is kept alive by the renewal procedure above, which runs only when the session has expired.
 
-**detect**: found when the keychain item `Claude Code-credentials` exists, or when `~/.claude/.credentials.json` exists. Found by keychain → `Signed in — credentials found in the keychain.`; found by file → `Signed in — credentials found in ~/.claude.`; otherwise `Claude Code is not signed in on this Mac.`. A keychain error counts as not found. The keychain check asks whether the item exists and does not read its value: `/usr/bin/security find-generic-password -s <service>` without `-w`, where exit status 0 means that the item exists and 44 that it does not.
+**detect**: found when the keychain item `Claude Code-credentials` exists, or when `~/.claude/.credentials.json` exists. Found by keychain → `Signed in: credentials found in the keychain.`; found by file → `Signed in: credentials found in ~/.claude.`; otherwise `Claude Code is not signed in on this Mac.`. A keychain error counts as not found. The keychain check asks whether the item exists and does not read its value: `/usr/bin/security find-generic-password -s <service>` without `-w`, where exit status 0 means that the item exists and 44 that it does not.
 
 ---
 
@@ -204,7 +204,7 @@ A window with nothing used (`used_percent` at most 0) whose reset lies within 60
 
 **Window note** (shown with the data-source note on the agent’s detail): the 5-hour window starts with the first request after the previous one has ended, and resets five hours later. The weekly limit runs for seven days from its own start.
 
-**detect**: found when `~/.codex/auth.json` exists (the default home, whatever `homePath` says). It reads no content and starts no process. Found → `Signed in — credentials found in ~/.codex.`; otherwise `Codex is not signed in on this Mac.`.
+**detect**: found when `~/.codex/auth.json` exists (the default home, whatever `homePath` says). It reads no content and starts no process. Found → `Signed in: credentials found in ~/.codex.`; otherwise `Codex is not signed in on this Mac.`.
 
 ---
 
@@ -262,7 +262,7 @@ Google offers no way for another app to read the usage of the Gemini app’s cha
 - The CLI’s public OAuth client is read from the CLI’s own files at run time, because Cupo does not contain it. The executable is `account.setting(cliPath)` with `~` expanded, or `processes.locate("gemini")`. Its symbolic links are resolved with `files.resolvingSymlinks(in:)`, and the folder of the resolved file is searched first. Its direct children whose names end in `.js` are read in name order, and the first that contains both `OAUTH_CLIENT_ID = "<value>"` and `OAUTH_CLIENT_SECRET = "<value>"` supplies the client. If none does, `<that folder>/../node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js` is searched.
 - The files can be about 20 MB. The reader searches the raw bytes for each marker and takes the text up to the next double quote, which must lie within 512 bytes. It never decodes a whole file as text or runs a regular expression over it.
 - When no executable, no client or no `refresh_token` is found → `.needsAuthentication("Gemini CLI’s session has expired. Run `gemini` once to renew it.")`.
-- `POST https://oauth2.googleapis.com/token`, with `Content-Type: application/x-www-form-urlencoded`, `Accept: application/json` and the body `grant_type=refresh_token&client_id=…&client_secret=…&refresh_token=…`, each value percent-encoded.
+- `POST https://oauth2.googleapis.com/token`, with `Content-Type: application/x-www-form-urlencoded`, `Accept: application/json` and the body `grant_type=refresh_token&client_id=<id>&client_secret=<secret>&refresh_token=<token>`, each value percent-encoded.
   - 200 → `access_token` from the response (`fixtures/gemini-token-refresh.json`). A 200 without a non-blank `access_token` → `.invalidResponse("Gemini CLI sent a response Cupo could not read.")`.
   - **400 or 403** → `.needsAuthentication("Gemini CLI’s Google sign-in has expired. Run `gemini` and sign in again.")`. Google answers 403 when it refuses the sign-in, which means the same as a rejected refresh token. For this endpoint a 403 is not a missing license.
   - **401** → the same `.needsAuthentication` sentence, through the status rules of the Code Assist requests.
@@ -281,7 +281,7 @@ A 401 on either request renews the access token and repeats that request, when t
 **Mapping**: `buckets[]`, each `{modelId, remainingFraction?, resetTime?, remainingAmount?, tokenType?}`.
 
 - A bucket without a `modelId` is skipped. A bucket with a `resetTime` but no `remainingFraction` is fully used, because the service omits zero values. A bucket with neither is skipped.
-- The remaining fraction is clamped to `0...1`. Buckets with the same remaining fraction, rounded to four decimals, and the same `resetTime` share a limit and become **one** window, in order of first appearance:
+- The remaining fraction is clamped to `[0, 1]`. Buckets with the same remaining fraction, rounded to four decimals, and the same `resetTime` share a limit and become **one** window, in order of first appearance:
   - `id` = `model:<alphabetically first modelId of the group>`. When two windows would have the same id, the later one gets `#2`, `#3` and so on.
   - `title` = the prettified model names joined with `, ` when there are one or two, otherwise `<first name> + <n> more`. Prettify splits `gemini-2.5-pro` at its hyphens, capitalizes the alphabetic words and keeps the numbers, giving `Gemini 2.5 Pro`.
   - `kind` = `.daily` with duration 86 400 when `resetTime` is at most 26 hours after `now`; otherwise `.custom` with no duration.
@@ -289,7 +289,7 @@ A 401 on either request renews the access token and repeats that request, when t
 
 No window → `.unavailable("Gemini CLI reported no quota for this account.")`. `planName = paidTier.name` when present, otherwise `currentTier.name`. `accountLabel` is the `active` string of `<home>/google_accounts.json` when that file exists. `source: .liveAPI`.
 
-**detect**: found when `<home>/oauth_creds.json` exists. Found → `Signed in with a Google account — credentials found in ~/.gemini.`; otherwise `Gemini CLI is not signed in with a Google account on this Mac.`.
+**detect**: found when `<home>/oauth_creds.json` exists. Found → `Signed in with a Google account: credentials found in ~/.gemini.`; otherwise `Gemini CLI is not signed in with a Google account on this Mac.`.
 
 ---
 
@@ -328,7 +328,7 @@ One window: `usedFraction = creditUsagePercent / 100` and `resetsAt = end`. Its 
 
 `planName`: `<home>/settings_cache.json` holds a `payload` member that is a **string** containing JSON. The reader parses that string and takes `settings.subscription_tier_display` (`fixtures/grok-settings-cache.json`). Any failure, or a blank name, gives `nil`. `source: .liveAPI`.
 
-**detect**: found when `<home>/auth.json` exists in the default home. The file is not read. Found → `Signed in — credentials found in ~/.grok.`; otherwise `Grok Build is not signed in on this Mac.`.
+**detect**: found when `<home>/auth.json` exists in the default home. The file is not read. Found → `Signed in: credentials found in ~/.grok.`; otherwise `Grok Build is not signed in on this Mac.`.
 
 ---
 
@@ -435,7 +435,7 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 
 
-## OpenRouter (`OpenRouterProvider`) — experimental
+## OpenRouter (`OpenRouterProvider`, experimental)
 
 **Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `Cupo OpenRouter API key`), falling back to the OpenCode key sources. A missing key → `.notInstalled("OpenRouter needs an API key. Save one in the keychain to use this agent.")`.
 
@@ -445,7 +445,7 @@ The sign-in is the one of the GitHub CLI (`gh`). Cupo asks `gh` for the token of
 
 The credits request is best-effort: a failure, a non-200 status or an unreadable body yields no "Balance" fact and does not fail the reading.
 
-**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. A missing, non-finite, zero or negative `limit` means no window. `usedFraction` is `1 - limit_remaining / limit`, clamped to `0...1`; when `limit_remaining` is missing, `usage / limit` is used instead, and `0` when neither is present. `remaining > limit` and negative `remaining` are clamped through `usedFraction`. Its kind is daily, weekly or monthly from `limit_reset` (`daily`, `weekly`, `monthly`); any other value or a missing value defaults to monthly. Its note is "<remaining> of <limit> USD left" when `limit_remaining` is present, clamped to the limit and never below zero. `resetsAt` is `nil`.
+**Windows.** The key’s spending limit becomes one window with id `key-limit` when `limit` is above zero. A missing, non-finite, zero or negative `limit` means no window. `usedFraction` is `1 - limit_remaining / limit`, clamped to `[0, 1]`; when `limit_remaining` is missing, `usage / limit` is used instead, and `0` when neither is present. `remaining > limit` and negative `remaining` are clamped through `usedFraction`. Its kind is daily, weekly or monthly from `limit_reset` (`daily`, `weekly`, `monthly`); any other value or a missing value defaults to monthly. Its note is "<remaining> of <limit> USD left" when `limit_remaining` is present, clamped to the limit and never below zero. `resetsAt` is `nil`.
 
 **Facts**, in this order: "Used this month (UTC)" from `usage_monthly`; "Used in total" from `usage`; "Limit reset" from `limit_reset`, with its first letter capitalized; "Balance" from the credits endpoint, as the credit left in dollars.
 
@@ -453,7 +453,7 @@ The credits request is best-effort: a failure, a non-200 status or an unreadable
 
 Both providers are experimental: their endpoints are undocumented and the mappings have not been confirmed against a real account.
 
-## DeepSeek (`DeepSeekProvider`) — experimental
+## DeepSeek (`DeepSeekProvider`, experimental)
 
 **Key.** Read from the macOS keychain under the account’s `keychainService` setting (default `Cupo DeepSeek API key`). A missing key → `.notInstalled("DeepSeek needs an API key. Save one in the keychain to use this agent.")`.
 
@@ -467,7 +467,7 @@ Both providers are experimental: their endpoints are undocumented and the mappin
 
 **detect**: found when a key exists in the keychain.
 
-## Moonshot AI (`MoonshotProvider`) — experimental
+## Moonshot AI (`MoonshotProvider`, experimental)
 
 **Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
 
@@ -490,7 +490,7 @@ Both providers are experimental: their endpoints are undocumented and the mappin
 
 ---
 
-## SiliconFlow (`SiliconFlowProvider`) — experimental
+## SiliconFlow (`SiliconFlowProvider`, experimental)
 
 **Status**: experimental. The endpoint and the mapping may change until confirmed against a real account.
 
@@ -521,7 +521,7 @@ These providers are read from embedded schema-1 definitions in `providers/defini
 
 **Requests.** Each definition names its HTTPS request(s), headers and body. Requests run through `environment.http` with the normal Cupo user agent. Redirects are refused. A definition that names a setting uses the account setting value; xAI prepaid credit requires `teamID`.
 
-**Status mapping.** 200 with an accepted status → parse and map the response. 401 or 403 → `.needsAuthentication("Check the API key.")`. 429 → `.rateLimited(retryAfter: response.retryAfter(relativeTo: now))`. 500–599 → `.network("The provider could not be reached.")`. Any other status → `.unavailable("The provider has no usage available for this account.")`. A body that cannot be parsed, or that is missing a value the definition names, → `.invalidResponse(...)`.
+**Status mapping.** 200 with an accepted status → parse and map the response. 401 or 403 → `.needsAuthentication("Check the API key.")`. 429 → `.rateLimited(retryAfter: response.retryAfter(relativeTo: now))`. 500–599 → `.network("The provider could not be reached.")`. Any other status → `.unavailable("The provider has no usage available for this account.")`. A body that cannot be parsed, or that is missing a value the definition names, → `.invalidResponse(<reason>)`.
 
 **Shipped providers.** These are the schema-1 definitions whose Swift evaluator already passes the checked-in conformance cases:
 
@@ -564,8 +564,8 @@ A new hand-maintained agent starts with two windows, "5-hour window" and "Weekly
 `Sources/cupo-probe/main.swift` is a diagnostic tool that the maintainers run to check the providers against the real machine, and to count the tokens in the session logs. Its logic is in `Sources/CupoProviders/Diagnostics/`.
 
 ```
-cupo-probe [--json] [--show-account] [<provider kind> …]
-cupo-probe --tokens [--json] [<provider kind> …]
+cupo-probe [--json] [--show-account] [<provider kind>]
+cupo-probe --tokens [--json] [<provider kind>]
 cupo-probe --scan [--json]
 ```
 
@@ -574,13 +574,13 @@ cupo-probe --scan [--json]
 - With no kinds, every registered provider except the hand-maintained one (`manual`) is checked, one after another. A hand-maintained kind is checked when it is named.
 - For each provider it runs `detect` and then `fetchUsage` for a default account (`AccountFactory.makeAccount(kind:existing:now:)`), in `ProviderEnvironment.live()`.
 - It prints one block per provider: `<name> (<kind>)`, the detection line (`Detected: yes.` or `no.` and the summary), the account label when asked (`Account:`), then either `Error:` with the case name and `Message:` with the sentence, or the plan, the source, `Data as of:` when the reading has one, one line per window and the facts (`Facts: none` when there are none).
-- A window line reads the title (with its group in brackets), then `used` and `left` percentages when the window has a current reading or `reading <state>` when it has not, then `resets <ISO 8601 UTC> (<countdown>)` or `reset unknown`, the token figures when the reading has them (`tokens used`, and `… tokens left` with `(exact)` for a budget or `≈ … tokens left` for an estimate), and the note.
+- A window line reads the title (with its group in brackets), then `used` and `left` percentages when the window has a current reading or `reading <state>` when it has not, then `resets <ISO 8601 UTC> (<countdown>)` or `reset unknown`, the token figures when the reading has them (`tokens used`, and `<n> tokens left` with `(exact)` for a budget or `≈ <n> tokens left` for an estimate), and the note.
 - `--json` prints one JSON array with one object per provider, with the keys `kind`, `name`, `detected`, `detection`, `error` (`{case, message}` or `null`), `plan`, `source`, `dataAsOf`, `windows` and `facts` (`{label, value}`), and `accountLabel` only with `--show-account`. Each window object has the keys `id`, `kind`, `title`, `group`, `usedFraction`, `remainingFraction` (`null` without a current reading), `resetsAt`, `duration`, `isDisabled`, `reading`, `tokensUsed`, `estimatedTokensLeft`, `tokensLeftIsExact` and `note`. Absent values are `null`.
 
 **Counting tokens** (`--tokens`):
 
 - With no kinds, it counts the logs of every kind that has a token reader: `claudeCode` and `codex`. A kind without a reader is reported as having no readable logs.
-- For each kind it counts the tokens of the last 5 hours, the last 24 hours and the last 7 days, with a token ledger over an in-memory storage: the probe never writes to Cupo’s data folder. Each call reads a bounded amount of log data, so a large backlog takes several calls, and each call prints one progress line to standard error (`<name>: call <n> is complete.`, `… left a backlog; counting again.`, or `… found no readable log files.`). The count stops after 60 calls.
+- For each kind it counts the tokens of the last 5 hours, the last 24 hours and the last 7 days, with a token ledger over an in-memory storage: the probe never writes to Cupo’s data folder. Each call reads a bounded amount of log data, so a large backlog takes several calls, and each call prints one progress line to standard error (`<name>: call <n> is complete.`, `<name>: left a backlog; counting again.`, or `<name>: found no readable log files.`). The count stops after 60 calls.
 - The status of each kind is `complete`, `noReadableLogs` (no log can be read) or `incomplete` (the logs still hold unread data after 60 calls). An incomplete count prints `The count did not finish: the logs still hold unread data after 60 calls. No figures are shown.` and no figures.
 - The text report prints, per kind, `<name> (<kind>)`, `Log files considered: <n>`, `Calls: <n>, time: <seconds> s`, and then for a complete count, per interval (`Last 5 hours`, `Last 24 hours`, `Last 7 days`), five rows: `Input`, `Output`, `Cache read`, `Cache write` and `Total`, each as the exact count and in the app’s form, such as `Total: 1200 (1.2k)`. A count without readable logs prints `No readable log files.`.
 - The JSON report is one array with one object per kind, with the keys `kind`, `name`, `status` (`complete`, `noReadableLogs` or `incomplete`), `logFiles`, `calls`, `seconds` and `intervals`. `intervals` is empty unless the count completed; each entry has `interval` (`last5Hours`, `last24Hours` or `last7Days`), `input`, `output`, `cacheRead`, `cacheWrite` and `total`.
@@ -627,7 +627,7 @@ The ledger is saved at most every ten minutes while it changes, when a backlog c
 
 Cupo starts the command-line tools of the agents it reads: `agy`, `claude`, `codex`, `gh`, `grok`, and the system tools `/usr/bin/security` (the keychain) and `/usr/bin/sqlite3` (OpenCode’s database). For a Codex profile in another folder it starts `/usr/bin/env` as well. macOS holds the app that starts a tool responsible for everything the tool touches. A tool that tidies its own files in the user’s folders would therefore make macOS ask the user for access on Cupo’s behalf. Each child process is confined so that this cannot happen.
 
-**The profile.** Every command runs as `/usr/bin/sandbox-exec -p <profile> <executable> <arguments…>`. The profile allows everything, then denies, for each protected folder that is left, the reading of its data and every change inside it:
+**The profile.** Every command runs as `/usr/bin/sandbox-exec -p <profile> <executable> <arguments>`. The profile allows everything, then denies, for each protected folder that is left, the reading of its data and every change inside it:
 
 ```
 (version 1)(allow default)(deny file-read-data (subpath "<folder>") (with no-report))(deny file-write* (subpath "<folder>") (with no-report))

@@ -19,12 +19,12 @@ The development machine has the Swift Command Line Tools and no Xcode. That rule
 
 - **Build with `Scripts/build.sh` and test with `Scripts/test.sh`.** Never call `swift build` or `swift test` directly: the wrappers select the macOS 26 SDK and pass the Swift Testing plugin path, without which nothing compiles. `Scripts/test.sh --filter <Name>` runs a subset. `Scripts/build.sh release` builds the release binaries.
 - **Do not use** `xcodebuild`, `#Preview`, `@Previewable`, `@Entry`, SwiftData (`@Model`, `@Query`), `Bundle.module`, asset catalogs (`.xcassets`), string catalogs (`.xcstrings`), Interface Builder files or XCTest. Their compiler plugins and build tools are not installed.
-- **Tests use Swift Testing**: `import Testing`, `@Suite struct …`, `@Test func …`, `#expect(…)`, `#require(…)`. A test file imports `@testable import CupoCore` and the other target under test. Fixtures are embedded as Swift raw string literals (`#"""` … `"""#`) copied from `docs/fixtures/`.
-- **Swift Testing rejects `try` and `await` inside `#expect(…)` and `#require(…)`.** Evaluate the expression into a local first, then assert on the local, or use `#expect(throws: SomeError.self) { try f() }`.
+- **Tests use Swift Testing**: `import Testing`, `@Suite struct <Name>`, `@Test func <name>()`, `#expect(<expr>)`, `#require(<expr>)`. A test file imports `@testable import CupoCore` and the other target under test. Fixtures are embedded as Swift raw string literals (`#"""` and `"""#`) copied from `docs/fixtures/`.
+- **Swift Testing rejects `try` and `await` inside `#expect(<expr>)` and `#require(<expr>)`.** Evaluate the expression into a local first, then assert on the local, or use `#expect(throws: SomeError.self) { try f() }`.
 - **The deployment target is macOS 26** and the language mode is Swift 5. `@Observable`, `@State`, `@Binding`, `@Environment`, `@Bindable` and `@AppStorage` are available.
 - **Check that an API exists before you rely on it.** The SDK interfaces are plain text. Run `source Scripts/env.sh` to get `$SDKROOT`, then search the interface, for example `grep -n "func glassEffect" "$SDKROOT/System/Library/Frameworks/SwiftUICore.framework/Modules/SwiftUICore.swiftmodule/arm64e-apple-macos.swiftinterface"`. SwiftUI’s API is split between `SwiftUI.framework` and `SwiftUICore.framework`.
 - **A build takes one to three minutes.** Do not run two builds at once. Keep `CUPO_JOBS` at its default of 2 on a machine with 8 GB of memory.
-- A linker warning about a missing search path in `…/CommandLineTools/Developer/Library/Frameworks` appears on every build. It is harmless.
+- A linker warning about a missing search path in `<path>/CommandLineTools/Developer/Library/Frameworks` appears on every build. It is harmless.
 - **Never use `pkill`, `killall` or any other broad kill** on `Cupo`, `swift-build`, `swift-test` or similar. Other programs on the same machine may be running them. Stop only a process whose PID you started yourself. `Scripts/dev/snapshot.sh` and `Scripts/dev/selftest.sh` start and stop their own app instance.
 
 ## 2. Engineering rules
@@ -45,7 +45,7 @@ Cupo handles other tools’ sign-in tokens. A mistake here signs the user out of
 - Provider responses change without notice. Parse them with the tolerant `JSONValue` helper, never with a rigid `Codable` struct that fails on an unknown or missing field. A missing optional field degrades the reading; it does not fail it.
 - Never force-unwrap or force-try anything derived from external data. A constant URL literal is the only acceptable force unwrap.
 - Every failure a provider can hit maps to exactly one `ProviderError` case, as `docs/PROVIDERS.md` lists. `fetchUsage` throws nothing else except `CancellationError`.
-- Every percentage is converted to a fraction and clamped to `0...1`. `QuotaWindow` does the clamping.
+- Every percentage is converted to a fraction and clamped to `[0, 1]`. `QuotaWindow` does the clamping.
 - Dates are parsed with `FlexibleDateParser`. Providers send ISO 8601 text with and without fractional seconds, with `Z` or a numeric offset, and Unix seconds or milliseconds.
 
 ### Concurrency
@@ -59,7 +59,7 @@ Cupo handles other tools’ sign-in tokens. A mistake here signs the user out of
 - Everything in the repository is English: identifiers, comments, documentation and user-facing strings. The app ships in English only, and its strings stay localizable (see `docs/ARCHITECTURE.md`, "User-facing strings").
 - Every public type and function has a one-line `///` comment that states its behaviour, not its implementation.
 - Comments explain why something non-obvious is done. They do not narrate the code.
-- Use `os.Logger(subsystem: "net.fnxlabs.cupo", category: …)`, never `print`, in library targets. The categories are `persistence`, `notifications`, `process` and `token-ledger`. Never pass a logger dynamic data that could contain a secret, a profile, a path under the home folder or a line of a log.
+- Use `os.Logger(subsystem: "net.fnxlabs.cupo", category: <category>)`, never `print`, in library targets. The categories are `persistence`, `notifications`, `process` and `token-ledger`. Never pass a logger dynamic data that could contain a secret, a profile, a path under the home folder or a line of a log.
 - Keep files under roughly 400 lines. Split a file by responsibility.
 - Add no package dependencies. Use only Apple frameworks.
 - Leave no unfinished-work markers, placeholder implementation, commented-out code or unused declaration behind.

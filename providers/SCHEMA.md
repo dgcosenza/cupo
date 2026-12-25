@@ -1,4 +1,4 @@
-# Provider definitions — the format (schema 1)
+# Provider definitions: the format (schema 1)
 
 Most AI services that publish a usage, quota or balance endpoint are read the same way: one or two
 HTTPS requests with an API key, then a few fields of a JSON answer. Cupo describes each of them in
@@ -16,8 +16,8 @@ definition: the service is written as code, or the format is extended here first
 
 Every definition says how far it can be trusted, and Cupo shows that wherever it shows the service.
 
-- `verified` — read successfully against a real account by a maintainer or contributor.
-- `experimental` — written from the vendor's public documentation, with conformance cases, but not
+- `verified`: read successfully against a real account by a maintainer or contributor.
+- `experimental`: written from the vendor's public documentation, with conformance cases, but not
   yet confirmed against a real account.
 
 A service with no machine-readable source is not a definition; it is a hand-tracked template.
@@ -92,12 +92,12 @@ three), and at least one entry in `windows` or `facts`. Optional: `usagePageURL`
   port. A vendor with regional hosts gets one definition per host.
   A self-hosted gateway is the one exception: a definition with `"selfHosted": true` declares a
   required setting `baseURL` and its URLs start with `{{setting:baseURL}}`. The interpreter accepts
-  only `https://…`, or `http://` for `localhost`, `127.0.0.1` and `[::1]`, and strips a trailing slash.
+  only `https://<host>`, or `http://` for `localhost`, `127.0.0.1` and `[::1]`, and strips a trailing slash.
 - **The secret** appears only in header values, as part of a template (`"Bearer {{secret}}"`,
   `"Token {{secret}}"`, or alone). It never appears in a URL or a body, and is sent only to the host
   of that request.
 - `okStatuses` defaults to `[200]`.
-- `capture`: `[{ "name", "path" }]` — values of this answer that a later request uses as
+- `capture`: `[{ "name", "path" }]`: values of this answer that a later request uses as
   `{{capture:name}}`. A capture that is missing makes the reading an invalid response.
 
 ### Templates
@@ -123,7 +123,7 @@ Wherever a number or a text is read from an answer, the source is an object:
 
 - `from` names the request; it defaults to the first one.
 - `path`: dotted keys; `[n]` an array index; `[key=value]` the first array element whose field
-  `key` has that value (a literal, or `{{setting:…}}`); `[*]` every element, allowed only together
+  `key` has that value (a literal, or `{{setting:<name>}}`); `[*]` every element, allowed only together
   with `"aggregate": "sum"` (the numeric values found are added; none found means missing).
 - JSON `null`, a missing key, an index out of range and a wrong type all mean **missing**. What
   missing does is decided by the field that uses the source.
@@ -134,26 +134,26 @@ Wherever a number or a text is read from an answer, the source is an object:
 
 ### Windows
 
-`{ "id", "title", "group"?, "kind"?, "kindFrom"?, "periodSeconds"?, …numbers…, "resetsAt"?, "note"? }`
+`{ "id", "title", "group"?, "kind"?, "kindFrom"?, "periodSeconds"?, <numbers>, "resetsAt"?, "note"? }`
 
 - **Numbers.** One of these combinations gives the used fraction: `used` + `limit`; `remaining` +
   `limit`; `percentUsed` or `percentRemaining` (0 to 100); `fractionUsed` or `fractionRemaining`
   (0 to 1). When the needed sources are missing, or `limit` is not above zero, the window is left
-  out. The used fraction is clamped to 0…1; `{{remaining}}` is never below zero.
+  out. The used fraction is clamped to `[0, 1]`; `{{remaining}}` is never below zero.
 - **Kind.** `fiveHour`, `daily`, `weekly` or `monthly`, optional. `kindFrom` reads it from the
   answer: `{ "path": "data.limit_reset", "map": { "daily": "daily", "weekly": "weekly", "monthly": "monthly" } }`;
   a value that is missing or not in the map leaves the window without a kind.
 - **Reset.** `{ "path", "format" }` with `format` one of `rfc3339`, `epochSeconds`,
   `epochMilliseconds`; or `{ "rule": "nextMidnightUTC" }` or `{ "rule": "startOfNextMonthUTC" }`;
   or absent. A reset that is missing, unparseable or not after the current time is no reset.
-- **Duration**, in this order: `periodSeconds` when given; else by kind — `fiveHour` 18000, `daily`
+- **Duration**, in this order: `periodSeconds` when given; else by kind (`fiveHour` 18000, `daily`
   86400, `weekly` 604800, `monthly` the calendar month (UTC) that ends at the reset when there is
   one and 2592000 otherwise; no kind, no duration.
 - `note` is optional text; a note whose placeholders cannot be filled is left out.
 
 ### Facts
 
-`{ "label", "value", "style", "currency"?, "minus"? }` — `value` and `minus` are sources; `minus`
+`{ "label", "value", "style", "currency"?, "minus"? }`: `value` and `minus` are sources; `minus`
 is subtracted from `value`. A fact whose `value` is missing is left out. Rendering is the same in
 every language and locale:
 

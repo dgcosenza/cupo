@@ -4,10 +4,12 @@ Cupo is **100% free and open source under the MIT License** across **every platf
 
 Maintained by **Daniel G. Cosenza** (IT Professional • SysAdmin • SRE • DevSecOps • Containers • Geek • Retro Gamer) at [FNX Labs](https://www.fnxlabs.net.ar/). Voluntary sponsorships and donations help fund ongoing maintenance, provider adapter updates, and cross-platform packaging. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
-## Sponsoring & Donations (PayPal & Crypto)
+## Sponsoring & Donations (Ko-fi, Patreon, PayPal.Me & Crypto)
 
-- **Ko-fi (PayPal / Card):** [ko-fi.com/dgcosenza](https://ko-fi.com/dgcosenza) (one-time donation or monthly sponsorship)
-- **Crypto (BNB Smart Chain - BEP20 only):** `USDC, USDT, BTC (BTCB), ADA` to `0x4B8b80F6718B3Fdf7a20B3F7884701877093EC51`
+- **Ko-fi:** [ko-fi.com/dgcosenza](https://ko-fi.com/dgcosenza) (one-time donation or monthly sponsorship via PayPal or card)
+- **Patreon:** [patreon.com/c/dgcosenza](https://www.patreon.com/c/dgcosenza) (monthly membership and ongoing project support)
+- **PayPal.Me:** [paypal.me/dgcosenza](https://www.paypal.me/dgcosenza) (direct voluntary donation via PayPal)
+- **Crypto (BNB Smart Chain BEP20 ONLY - USDC, USDT, BTC (BTCB), ADA):** `0x4B8b80F6718B3Fdf7a20B3F7884701877093EC51`
   - **Network warning:** BNB Smart Chain (BEP20) only. Need a native BTC or native ADA address? Request via [support@fnxlabs.net.ar](mailto:support@fnxlabs.net.ar).
 - **Donation & sponsorship overview:** [fnxlabs.net.ar/#support](https://www.fnxlabs.net.ar/#support)
 - **Maintainer site:** [danielcosenza.com](https://danielcosenza.com/)

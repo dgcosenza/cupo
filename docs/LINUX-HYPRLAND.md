@@ -1,6 +1,6 @@
-# Cupo on Linux — Certified for Hyprland, Omarchy & CachyOS
+# Cupo on Linux: Certified for Hyprland, Omarchy & CachyOS
 
-Cupo brings full feature, visual, and privacy parity with macOS Cupo to Linux desktops, with **first-class certification for Hyprland** — specifically tuned and verified for **Omarchy** and **CachyOS** (as well as vanilla Arch Linux).
+Cupo brings full feature, visual, and privacy parity with macOS Cupo to Linux desktops, with **first-class certification for Hyprland**, specifically tuned and verified for **Omarchy** and **CachyOS** (as well as vanilla Arch Linux).
 
 ---
 
@@ -34,7 +34,7 @@ On **CachyOS**, the `PKGBUILD` preserves your `/etc/makepkg.conf` `x86-64-v3` / 
 
 ### Wire Up Hyprland, Omarchy & Waybar (Idempotent & Atomic)
 
-Run the Hyprland certification installer — it auto-detects **Omarchy** (`~/.local/share/omarchy` / `~/.config/omarchy`) and **CachyOS** (`/etc/os-release`), backs up any existing config file before editing, and never clobbers your custom rules:
+Run the Hyprland certification installer. It auto-detects **Omarchy** (`~/.local/share/omarchy` / `~/.config/omarchy`) and **CachyOS** (`/etc/os-release`), backs up any existing config file before editing, and never clobbers your custom rules:
 
 ```bash
 # Auto-detect Omarchy, CachyOS, or generic Hyprland
@@ -105,11 +105,11 @@ In `~/.config/waybar/style.css`, keep Omarchy's active theme `@import` first, fo
 
 `cupo.css` inherits `@foreground` for base text and hover contrast while preserving Cupo's semantic severity states:
 
-- `.cupo-normal` (`#34d399` emerald — `< 60%` used)
-- `.cupo-elevated` (`#60a5fa` sky — `60%–79%` used)
-- `.cupo-warning` (`#fbbf24` amber + soft tint — `80%–94%` used)
-- `.cupo-critical` (`#f9623e` orange-red + soft tint — `>= 95%` used)
-- `.cupo-offline` (`#94a3b8` muted — offline, stale, or needs sign-in)
+- `.cupo-normal` (`#34d399` emerald, `< 60%` used)
+- `.cupo-elevated` (`#60a5fa` sky, `60%–79%` used)
+- `.cupo-warning` (`#fbbf24` amber + soft tint, `80%–94%` used)
+- `.cupo-critical` (`#f9623e` orange-red + soft tint, `>= 95%` used)
+- `.cupo-offline` (`#94a3b8` muted, offline, stale, or needs sign-in)
 
 ### Keybind Cheatsheet (`SUPER + K`) & Silent Autostart
 
@@ -117,7 +117,7 @@ In `~/.config/waybar/style.css`, keep Omarchy's active theme `@import` first, fo
 - **`~/.config/hypr/autostart.conf`** sources `hypr-autostart.conf` (`exec-once = cupo --tray`), starting Cupo quietly in the tray/Waybar without stealing focus on login.
 
 > [!NOTE]
-> Use **either** Hyprland `exec-once = cupo --tray` **or** `systemctl --user enable --now cupo.service` — not both at once. Cupo holds a lockfile (`cupo.lock`) in its data directory to prevent concurrent instances from competing over state.
+> Use **either** Hyprland `exec-once = cupo --tray` **or** `systemctl --user enable --now cupo.service`, not both at once. Cupo holds a lockfile (`cupo.lock`) in its data directory to prevent concurrent instances from competing over state.
 
 ---
 
@@ -128,7 +128,7 @@ In `~/.config/waybar/style.css`, keep Omarchy's active theme `@import` first, fo
 - **Main window** (`class:^(net\.fnxlabs\.cupo)$`): minimum size `920×620`, subtle `popin 92%` animation, tiles cleanly alongside your editor/terminal (with commented centered-float rules if preferred).
 - **Floating popover** (`class:^(net\.fnxlabs\.cupo-popover)$` and fallback `title:^(Cupo Popover)$`): `float`, `pin`, `stayfocused`, `size 360 540`, anchored cleanly top-right below Waybar (`move 100%-376 48`), `rounding 12`, `noborder`, `nodim` (`dimaround` off so your active workspace stays readable), and `animation popin 85%`.
 
-For **CachyOS / Arch rolling users running Hyprland v0.53+**, `cupo.conf` also includes the exact drop-in named `windowrule { ... }` block syntax right inside the file.
+For **CachyOS / Arch rolling users running Hyprland v0.53+**, `cupo.conf` also includes the exact drop-in named `windowrule { /* rules */ }` block syntax right inside the file.
 
 ---
 
@@ -136,7 +136,7 @@ For **CachyOS / Arch rolling users running Hyprland v0.53+**, `cupo.conf` also i
 
 `/usr/bin/cupo` is a smart Wayland launcher ([cupo-wayland.sh](../desktop/packaging/linux/launcher/cupo-wayland.sh)) that invokes `/usr/lib/cupo/cupo-bin` with zero-flicker defaults:
 
-1. Detects `HYPRLAND_INSTANCE_SIGNATURE`, `WAYLAND_DISPLAY`, or `XDG_SESSION_TYPE=wayland` and exports `GDK_BACKEND=wayland` (native crisp HiDPI rendering — never blurry XWayland).
+1. Detects `HYPRLAND_INSTANCE_SIGNATURE`, `WAYLAND_DISPLAY`, or `XDG_SESSION_TYPE=wayland` and exports `GDK_BACKEND=wayland` (native crisp HiDPI rendering, never blurry XWayland).
 2. Detects NVIDIA GPUs (`/proc/driver/nvidia/version`, `/sys/module/nvidia_drm`, `/dev/nvidia0`) and Hyprland/Wayland sessions, setting `WEBKIT_DISABLE_DMABUF_RENDERER=1` by default to prevent known WebKitGTK 2.42+ blank, white, or flickering window bugs across **NVIDIA, AMD, and Intel** on Hyprland.
 3. Preserves `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, and `CUPO_DATA_DIR`, forwarding all CLI flags (`--demo`, `--popover`, `--toggle-popover`, `--tray`, `--data-dir`) verbatim.
 
@@ -172,7 +172,7 @@ secret-tool search service cupo 2>&1 || true
 ### Storing an API Key for Cupo
 
 ```bash
-# Example: OpenRouter API key (interactive prompt — never puts key in shell history!)
+# Example: OpenRouter API key (interactive prompt; never puts key in shell history!)
 secret-tool store --label="Cupo OpenRouter API Key" service cupo-openrouter account default
 
 # Example: DeepSeek API key

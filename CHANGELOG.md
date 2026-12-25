@@ -8,7 +8,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 
 ### Added
 
-- Discovery that asks before it adds anything. On first launch the welcome sheet lists the agents found on this Mac, in two groups, "Read automatically" and "Tracked by hand", and the user chooses which ones to track. After an update, "New Agents Found" asks once about the agents that were not offered before. "Scan for Agents…" in the File menu, and "Scan This Mac" in Add Agent, list the agents that have no account yet.
+- Discovery that asks before it adds anything. On first launch the welcome sheet lists the agents found on this Mac, in two groups, "Read automatically" and "Tracked by hand", and the user chooses which ones to track. After an update, "New Agents Found" asks once about the agents that were not offered before. "Scan for Agents" in the File menu, and "Scan This Mac" in Add Agent, list the agents that have no account yet.
 - GitHub Copilot, read automatically through the GitHub CLI (`gh`): the monthly allowances for premium requests, chat messages and completions that the plan limits.
 - OpenRouter, read automatically from an API key in the macOS keychain: the key’s spending limit as a window and the account’s credit as a fact.
 - DeepSeek, read automatically from an API key in the macOS keychain: the account balance as facts.
@@ -27,9 +27,9 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - A search field in the sidebar that filters agents by name, provider or vendor without regard to case or accents, and Next Agent (⌥⌘↓) and Previous Agent (⌥⌘↑) commands that visit only the agents the search shows.
 - Sort Agents by Name in the View menu puts the agent list in the order of your language, keeping the relative order of agents with the same name.
 - An Appearance choice in Settings › General: System, Light or Dark, applied to every window as soon as it is chosen and restored at launch.
-- Reset All Settings… in Settings › General returns every preference to its default after a confirmation. Agents, usage history and sign-ins are kept, and so are onboarding and the record of the agents already offered.
-- Export Backup… and Import Backup… in Settings › Privacy & Data. The backup is one readable, versioned JSON document with the agents and settings; it holds no sign-in token and no usage history. Restoring asks for confirmation and clears the current usage readings.
-- Export Usage History… in Settings › Privacy & Data writes every stored sample as a CSV file with the agent, provider, window, used percentage, sample time and reset time.
+- Reset All Settings in Settings › General returns every preference to its default after a confirmation. Agents, usage history and sign-ins are kept, and so are onboarding and the record of the agents already offered.
+- Export Backup and Import Backup in Settings › Privacy & Data. The backup is one readable, versioned JSON document with the agents and settings; it holds no sign-in token and no usage history. Restoring asks for confirmation and clears the current usage readings.
+- Export Usage History in Settings › Privacy & Data writes every stored sample as a CSV file with the agent, provider, window, used percentage, sample time and reset time.
 - Copy Diagnostics, in an agent’s context menu and in the Agent menu, copies a plain-text report of the provider, status, windows and reset times. It never includes a sign-in token, an account label or a note.
 - A macOS sandbox for each command-line tool that Cupo starts. It refuses to read or change the personal folders named in the README.
 - Demo mode, with synthetic agents only. It reads no provider file, runs no tool, makes no request and sends no notification.
@@ -49,7 +49,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - A window’s ring or bar draws the share left in the remaining display mode, in green, so its arc follows the percentage: 100% left fills the ring, and 20% left fills a fifth of it. At 0% left the ring is empty and red. The used display mode and the severity colours are unchanged.
 - Antigravity’s grouped windows are drawn as the same gauges as every other agent, under their group headings, instead of a list of bars.
 - The “Need attention” tile opens a sheet that names each account and window behind the count, with a plain-word reason such as “Needs sign-in”, “Could not update” or “91% used”. Choosing a row selects that agent and closes the sheet. `SummaryTilesLayout` gives the three Overview tiles the same width and the height of the tallest, so the three cards line up. Each row is keyed by the agent’s identifier, so two agents with the same name are both listed.
-- OpenCode: the OpenRouter windows — free requests and budget — appear only when OpenCode used one of OpenRouter’s models today. A saved key alone no longer adds them.
+- OpenCode: the OpenRouter windows (free requests and budget) appear only when OpenCode used one of OpenRouter’s models today. A saved key alone no longer adds them.
 - Reset times are rounded to the nearest minute. Every clock time and every countdown is computed from the rounded instant, so they agree.
 - The token figure of a window is the count of fresh input, output and cache-write tokens. Cache reads are shown only in the breakdown of the window detail.
 - A window whose reset is unknown shows no countdown and no clock time. A hand-maintained window that nobody has set a reset for has no reset time until the user sets one.
@@ -58,7 +58,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - Token counts take the largest count of each request, so a request that a log splits across reads is counted once. The ledger is saved at most every ten minutes, when a backlog completes, and when the app quits.
 - The refresh scheduler sleeps with a tolerance, so macOS can coalesce its timer, and it does not run while no agent is enabled. Provider reads wait in a first-in, first-out queue behind three read slots.
 - The app adds no agent by itself. Every agent that discovery finds is offered first.
-- Grok Build shows xAI’s official Grok mark — the G of the Grok icon, crossed by its long slash — drawn as a vector from the artwork grok.com publishes, in place of a generic symbol.
+- Grok Build shows xAI’s official Grok mark (the G of the Grok icon, crossed by its long slash) drawn as a vector from the artwork grok.com publishes, in place of a generic symbol.
 - The Overview arranges the agent cards in a grid of even rows: every card of a row is as tall as the tallest card of that row, so the rows line up. The Antigravity card is the one exception: it is twice as tall as the others, so it spans two rows, and the cards beside it fill its height.
 - Performance: the history chart reuses one date formatter per axis pattern, clock format and time zone instead of building a new one per label, and the declarative interpreters reuse one number formatter instead of building a new one per value. Background refreshes and the launch load hold no strong reference to the model in the task that they keep.
 - The source is checked against complete Swift concurrency diagnostics. The core and provider targets are clean, and the remaining interface warnings are recorded in `docs/CONCURRENCY.md` as the plan for a future Swift 6 language mode. Detection of DeepSeek and OpenRouter drops an unreachable keychain error path.
@@ -84,7 +84,7 @@ This unreleased section describes the source tree as it is now. The macOS app ne
 - A history file that is compacted lazily reports its load notices when it is read, not only during launch. Appending to an existing history file restores its owner-only mode, and a quarantined copy with the wrong mode is repaired before it is reused.
 - A quit saves the final state before a late refresh answer can write a snapshot, and cancels the refreshes and catch-up counts it knows about.
 - Very long hand-entered periods keep their schedule without date arithmetic overflowing, and an unusable anchor starts a fresh period instead of producing an invalid reset.
-- The editor shows “—” for a window with no current reading instead of 0%, the demo never asks for notification permission, and the File and Agent commands open the main window before acting.
+- The editor shows a dash for a window with no current reading instead of 0%, the demo never asks for notification permission, and the File and Agent commands open the main window before acting.
 - Warning levels can be edited at their current value, the Reset All Settings confirmation names what is kept, and the sidebar explains that reordering waits until the search is cleared.
 - The three Overview summary tiles share a width and the height of the tallest, and “Need attention” is a real button when it has a count.
-- Hardened the OpenRouter and DeepSeek providers: usage fractions are clamped to 0...1, missing or invalid limits produce no window, and no request header or error message carries the API key.
+- Hardened the OpenRouter and DeepSeek providers: usage fractions are clamped to `[0, 1]`, missing or invalid limits produce no window, and no request header or error message carries the API key.

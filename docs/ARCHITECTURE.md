@@ -6,7 +6,7 @@ This is the reference for the structure of Cupo as it is built: its targets, the
 
 | Target | Kind | Depends on | Contents |
 | --- | --- | --- | --- |
-| `CupoCore` | library | — | Contract types and protocols, infrastructure, persistence, the refresh engine, the token ledger and presentation logic. It does not import SwiftUI. |
+| `CupoCore` | library | none | Contract types and protocols, infrastructure, persistence, the refresh engine, the token ledger and presentation logic. It does not import SwiftUI. |
 | `CupoProviders` | library | `CupoCore` | One `UsageProvider` per agent, the hand-maintained provider, the registry of live providers, the token-log readers and the diagnostics behind `cupo-probe`. |
 | `CupoUI` | library | `CupoCore` | SwiftUI views, the design system, the motion tokens, the launch options and the app services. It never imports `CupoProviders`. |
 | `Cupo` | executable (product `Cupo`) | `CupoCore`, `CupoProviders`, `CupoUI` | The entry point, the scenes, the model factory and the demo environment. |
@@ -62,14 +62,14 @@ Source folders:
 - `WindowKind` orders windows by `sortRank` (five-hour, daily, weekly, monthly, custom). `nominalDuration` gives the standard length of each kind, and `custom` has none.
 - `ReadingState` says what is known about a window’s usage right now: `current` (the reading belongs to the window’s current period), `missing` (no usage has been read or entered yet) or `outdated` (the last reading belongs to an earlier period). For `missing` and `outdated`, `usedFraction` is 0 and means unknown, never "nothing used".
 - `QuotaWindow` is one usage window: `id` (stable within the account), `kind`, `title`, an optional `group`, `usedFraction`, `resetsAt`, `duration`, `isDisabled`, the token figures `tokensUsed` (the fresh count), `tokenBreakdown` (the four counts), `estimatedTokensLeft` and `tokensLeftIsExact`, `reading` (default `current`) and `note`.
-  - `usedFraction` is the share **used**, clamped to `0...1`, including when the value is decoded from a file. A provider that reports the share left converts it with `1 - remaining`.
+  - `usedFraction` is the share **used**, clamped to `[0, 1]`, including when the value is decoded from a file. A provider that reports the share left converts it with `1 - remaining`.
   - `resetsAt == nil` means either that the reset time is unknown or that the window has not started. The provider sets `note` to say which.
   - `hasCurrentReading` is `reading == .current`. Everything that ranks, summarizes, forecasts, colours by severity, records history, counts tokens or notifies ignores a window that is not current, as it ignores a disabled one (`WindowRanking.reportsUsage`, which is "not disabled and current").
   - `projected(at:)` turns a window whose reset time has passed into an empty window with no reset time. A window with a current reading becomes `outdated` with the note "Reset since the last reading"; a window that had no current reading keeps its state and note and only loses its reset time. The UI always displays projected windows.
   - `startsAt` is `resetsAt - duration` when both are known.
   - `tokensLeftIsExact` is `true` only for the remainder of a token budget that the user set. The interface then shows the figure without "≈".
 - `UsageFact` is a labelled extra value shown on the agent’s detail, such as the number of limit resets available.
-- `ManualWindow` is one hand-entered window of a hand-maintained agent (the custom agent and the templates). It recurs every `periodSeconds` from `anchor`, which may be in the past or the future. When `followsCalendarMonth` is set, it recurs on the day and at the time of its anchor, in UTC, in every calendar month instead. The period is at least 60 seconds, and a non-finite value becomes 60. `usedPercent` is clamped to `0...100`. `usedUpdatedAt` says when the percentage was entered; it is `ManualWindow.neverEntered` until the user enters a value. `scheduleIsPlaceholder` marks a reset schedule that nobody has set: `knownNextReset(after:)` is then `nil`, and the window has no reset time to show.
+- `ManualWindow` is one hand-entered window of a hand-maintained agent (the custom agent and the templates). It recurs every `periodSeconds` from `anchor`, which may be in the past or the future. When `followsCalendarMonth` is set, it recurs on the day and at the time of its anchor, in UTC, in every calendar month instead. The period is at least 60 seconds, and a non-finite value becomes 60. `usedPercent` is clamped to `[0, 100]`. `usedUpdatedAt` says when the percentage was entered; it is `ManualWindow.neverEntered` until the user enters a value. `scheduleIsPlaceholder` marks a reset schedule that nobody has set: `knownNextReset(after:)` is then `nil`, and the window has no reset time to show.
   - `nextReset(after:)` and `periodStart(at:)` give the schedule. `reading(at:)` returns `missing` until a value is entered, `current` while the value belongs to the current period, and `outdated` once a reset has passed since it was entered. `currentUsedPercent(at:)` is the percentage that counts at a time, and zero otherwise.
 - `AgentTemplate` (`AgentTemplates.swift`) describes a well-known tool that Cupo recognizes on this Mac and tracks by hand: its identifier, its vendor, the application bundles, command-line tools and home folders that reveal it, its `TemplateWindow`s, its plan note and its usage page. `AgentTemplateCatalog.all` lists the eight templates. An account made from a template is a `manual` account whose `templateID` setting names the template; `AccountFactory.makeAccount(template:existing:now:)` builds it, with every window's schedule marked as a placeholder.
 - `AgentAccount` is an agent the user tracks: `id`, `name`, `provider`, optional `symbolName` and `tintHex` overrides, `isEnabled`, `notes`, the provider-specific `settings`, `manualWindows`, `createdAt` and `sortIndex`.
@@ -153,7 +153,7 @@ Every live implementation is behind one of these protocols, so every provider ru
 ### Key semantics of the contract
 
 - Providers, the engine and the interface agree on one meaning of a window: a share used, a reset time that may be unknown, a reading state, and a note that says why.
-- Every percentage in the contract is a fraction in `0...1`, except the hand-maintained windows, which store a percentage in `0...100` and convert it when they are read.
+- Every percentage in the contract is a fraction in `[0, 1]`, except the hand-maintained windows, which store a percentage in `[0, 100]` and convert it when they are read.
 - Dates are stored as seconds since 1970, so a round trip is exact.
 
 ## 3. Infrastructure
@@ -218,7 +218,7 @@ Every child process runs under `sandbox-exec`, with a profile that refuses to re
 
 - `HelperConfinement.standard(home:)` lists the protected folders under the home folder, in both their literal and their physical spelling where a link makes them differ.
 - `profile(forExecutable:arguments:home:)` leaves out each protected folder that a needed path lies in. The needed paths are the executable, the absolute and `NAME=/absolute/path` arguments, and the destination of each symbolic link that is a direct child of home. A link whose own path is a protected folder, or lies inside one, exempts nothing.
-- `command(executable:arguments:home:)` returns the launcher command `/usr/bin/sandbox-exec -p <profile> <executable> <arguments…>`. It returns the command unchanged when the executable is not an executable file, when the launcher is missing (which is logged once), or when no folder is left to protect.
+- `command(executable:arguments:home:)` returns the launcher command `/usr/bin/sandbox-exec -p <profile> <executable> <arguments>`. It returns the command unchanged when the executable is not an executable file, when the launcher is missing (which is logged once), or when no folder is left to protect.
 - `HelperPaths` does the path arithmetic. Containment compares whole path components, ignoring case. Physical spellings come from `realpath(3)`, not from `URL.resolvingSymlinksInPath()`, which would strip `/private` from `/var`.
 - `ChildProcess` receives the confinement as a parameter, keeps the original tool’s name for every message, and starts the command it is given.
 
@@ -378,7 +378,7 @@ The rules that use them:
 - Loading reads the settings, the accounts, the snapshots and the ledger. Snapshots of accounts that no longer exist are dropped. A storage failure is reported, and the app continues with defaults or empty data.
 - **Discovery on first launch.** When no accounts file exists, nothing is added. After loading, `discoverAfterLoading(isFirstLaunch:)` runs `discoverAgents(.firstLaunch)` and fills `pendingDiscovery` with the result, which the welcome sheet shows. The result may be empty; the sheet then says so.
 - **Discovery later.** A launch of a user who finished onboarding fills `pendingDiscovery` with `discoverAgents(.newSinceLastOffer)`: the provider kinds and templates that were never offered, that are detected on this Mac and that have no account. When that list is empty, everything is recorded as offered and nothing is asked. An install that predates the offer records is seeded, so that every kind except `geminiApp`, `openCode` and `gitHubCopilot` counts as offered, and the templates it can see are offered once.
-- **Answers.** `addDiscoveredAgents(_:)` adds one account per agent, providers first and then templates, in catalog order, starts their first refreshes, records everything as offered, and completes onboarding for a first-launch answer. `dismissPendingDiscovery()` records everything as offered and adds nothing. `discoverAgents(.everything)` serves "Scan for Agents…" and never changes `pendingDiscovery`. In demo mode discovery asks the providers, which answer with synthetic data, but it never looks at the templates; `setDemoDiscovery(_:scope:)` fills the question in demo mode only.
+- **Answers.** `addDiscoveredAgents(_:)` adds one account per agent, providers first and then templates, in catalog order, starts their first refreshes, records everything as offered, and completes onboarding for a first-launch answer. `dismissPendingDiscovery()` records everything as offered and adds nothing. `discoverAgents(.everything)` serves "Scan for Agents" and never changes `pendingDiscovery`. In demo mode discovery asks the providers, which answer with synthetic data, but it never looks at the templates; `setDemoDiscovery(_:scope:)` fills the question in demo mode only.
 - The scheduler runs `startDueRefreshes()` at once, then sleeps for the tick interval (15 seconds by default), with a tolerance of a third of it, so that macOS can coalesce its timer with others. It repeats until it is stopped. While no account is enabled, no scheduling task is alive and no timer is armed; the scheduler starts again when an account is added or enabled.
 - `handleWake()` runs one `tick()`. The app calls it when the Mac wakes.
 - `prepareForTermination()` is awaited by the quit path for at most two seconds. It marks the model as terminating, so that no refresh or catch-up count starts or goes on, cancels the background and edit refreshes it knows about, waits for them, stops the scheduler and the catch-up counts, flushes the token ledger and saves the state that was not saved yet. A provider answer that arrives after the final save is discarded instead of writing a snapshot or history sample.
@@ -436,7 +436,7 @@ Some agents keep session logs on this Mac that record the tokens of each request
 
 `Sources/CupoCore/Presentation/` holds the pure rules that the interface uses. Every helper is a function of its inputs, so it is tested without the interface.
 
-- **`Severity`** orders the usage of a window: under 60% is `normal`, under 80% is `elevated`, under 90% is `warning`, under 99.5% is `critical`, and everything above is `exhausted`. Values outside `0...1` are clamped first. A window that does not count has no severity.
+- **`Severity`** orders the usage of a window: under 60% is `normal`, under 80% is `elevated`, under 90% is `warning`, under 99.5% is `critical`, and everything above is `exhausted`. Values outside `[0, 1]` are clamped first. A window that does not count has no severity.
 - **`PercentFormatter`** formats a fraction as a whole percentage. It shows "0%" and "100%" only at the exact ends, and "<1%" and ">99%" where rounding would otherwise show them. `headline(for:mode:)` returns the value and caption of a window in the display mode: "78%" with "left", or "22%" with "used". A window that does not count (disabled, or without a current reading) returns an em dash with no caption.
 - **`CountdownFormatter`** rounds the remaining time up to whole seconds. In the compact style, zero reads "now", under a minute reads "42s", under an hour reads "12m 05s", under a day reads "4h 05m" and longer reads "6d 16h". The spoken style reads the same spans in words, with the singular forms correct. `refreshInterval` gives the time until the displayed text next changes. Below one hour the text changes every second, so the interval is one second.
 - **`ResetDescriber`** writes a reset time. `absolute` gives "Today 17:49" for the same day, "Tomorrow 09:00" for the next day, a weekday name within the next six days, and otherwise the day and an abbreviated month, such as "18 Oct 04:59". The day and month names are English. The clock time follows the hour cycle of the locale it is given. `line` gives the status of a window: "Not applicable right now" when it is disabled, "Resets in 4h 05m" when the reset is ahead, "Resets now" when it has passed, "Starts with your next request" when it has not started and has no usage, and "Reset time unknown" otherwise.
@@ -455,7 +455,7 @@ Some agents keep session logs on this Mac that record the tokens of each request
 - **`DemoData`** and its catalogue define thirteen synthetic agents: the built-in kinds except GitHub Copilot, the custom agent, the Cursor template, and three extra accounts that cover the paused, the unreachable and the long-name states. Their readings are deterministic for a given time and cover every state the interface shows, including a window that has not been entered. `DemoData.history` gives the samples and `DemoData.snapshots` the starting snapshots.
 - **`ResetInstant.rounded(_:)`** rounds a reset instant to the nearest minute, and a half minute rounds up. Every clock time and every countdown of a reset is computed from the rounded instant, so that the two always agree.
 - **`DateFormatterCache`** reuses the configured date formatters, keyed by calendar and time zone, locale and pattern, under a lock, so that the interface does not create a formatter on every redraw.
-- **`FractionMath`** clamps values to `0...1`, and treats a value that is not finite as zero.
+- **`FractionMath`** clamps values to `[0, 1]`, and treats a value that is not finite as zero.
 
 ## 9. Providers
 
@@ -467,7 +467,7 @@ Every provider follows the same pattern:
 - Its `detect` checks that a file, a folder or a keychain item exists, without a request and without running a tool.
 - Its `fetchUsage` reads the credential, requests the usage, maps the response to windows and returns a `ProviderReading`. Each failure becomes exactly one `ProviderError`.
 - Parsing and mapping are pure functions in their own files, so they are tested without the fetch flow.
-- Every setting override is read through `account.setting(...)`, and every path through `environment.expandingTilde`.
+- Every setting override is read through `account.setting(for:)`, and every path through `environment.expandingTilde`.
 - The standard windows (5-hour, weekly, daily and monthly) have one identity each, defined once in `StandardWindow` in `CupoCore` and used by every provider.
 
 The providers are:
@@ -557,7 +557,7 @@ The app’s menu commands are defined by `CupoCommands`. `AppDelegate` keeps the
 | `--show update:<kind>` | Opens the Update Usage sheet of the first account of that kind, when the kind is tracked by hand; otherwise nothing. |
 | `--show new-agents` | Shows the New Agents Found sheet. In demo mode it offers GitHub Copilot and Windsurf. |
 | `--show welcome` | Shows the welcome sheet. |
-| `--show scan` | Shows the Agents on This Mac sheet of "Scan for Agents…", which lists the agents on this Mac that have no account yet. |
+| `--show scan` | Shows the Agents on This Mac sheet of "Scan for Agents", which lists the agents on this Mac that have no account yet. |
 | `--show settings` or `--show settings:<tab>` | Opens Settings in a plain window. The tab is `general`, `menubar`, `notifications`, `privacy` or `about`. |
 | `--show menubar` | Opens the menu bar popover’s contents in a plain window. |
 | `--show gallery` | Opens the component gallery in a plain window. |
@@ -585,7 +585,7 @@ The kinds in `--show agent:<kind>`, `edit:<kind>` and `update:<kind>` are `claud
 
 ### Commands and shortcuts
 
-The menu commands and their shortcuts are: Add Agent (⌘N), Scan for Agents… (File menu, no shortcut), Overview (⌘1), Refresh All (⌘R), Refresh Selected (⇧⌘R), Edit (⌘E), Update Usage (⌘U, for a hand-maintained agent), Duplicate (⌘D) and Delete (⌘⌫). The agent commands need an agent in the focused window, and Refresh Selected needs that agent to be enabled. The editor’s Save is ⌘↩, and its Back to the gallery is ⌘[.
+The menu commands and their shortcuts are: Add Agent (⌘N), Scan for Agents (File menu, no shortcut), Overview (⌘1), Refresh All (⌘R), Refresh Selected (⇧⌘R), Edit (⌘E), Update Usage (⌘U, for a hand-maintained agent), Duplicate (⌘D) and Delete (⌘⌫). The agent commands need an agent in the focused window, and Refresh Selected needs that agent to be enabled. The editor’s Save is ⌘↩, and its Back to the gallery is ⌘[.
 
 ## 11. Testing
 
