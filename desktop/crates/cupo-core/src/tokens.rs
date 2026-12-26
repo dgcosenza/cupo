@@ -454,30 +454,40 @@ impl<S: AppStorage> TokenLedger<S> {
             return TokenCountResult::Ready(Vec::new());
         };
         let mut inner = self.inner.lock().expect("token ledger mutex");
-        let mut ledger = self.load_document_locked(&mut inner);
-        let before = ledger.clone();
+        self.ensure_loaded_locked(&mut inner);
 
         let mut budget = self.limits.read_budget;
         let mut keys = HashSet::new();
         let mut backlog = false;
         let mut readable = 0usize;
+        let mut did_change = false;
 
-        for path in reader.log_files(account, &self.home_dir, earliest) {
-            let key = path.to_string_lossy().to_string();
-            if !keys.insert(key.clone()) {
-                continue;
-            }
-            match self.advance_file(&path, &key, reader, now, &mut budget, &mut ledger) {
-                FileProgress::Unreadable => {}
-                FileProgress::Complete => readable += 1,
-                FileProgress::Pending => {
-                    readable += 1;
-                    backlog = true;
+        if let Some(ledger) = inner.loaded.as_mut() {
+            for path in reader.log_files(account, &self.home_dir, earliest) {
+                let key = path.to_string_lossy().to_string();
+                if !keys.insert(key.clone()) {
+                    continue;
+                }
+                match self.advance_file(
+                    &path,
+                    &key,
+                    reader,
+                    now,
+                    &mut budget,
+                    ledger,
+                    &mut did_change,
+                ) {
+                    FileProgress::Unreadable => {}
+                    FileProgress::Complete => readable += 1,
+                    FileProgress::Pending => {
+                        readable += 1;
+                        backlog = true;
+                    }
                 }
             }
         }
 
-        if ledger != before {
+        if did_change {
             inner.has_unsaved_changes = true;
         }
         let completes_backlog = inner.backlogged_accounts.contains(&account.id) && !backlog;
@@ -492,9 +502,11 @@ impl<S: AppStorage> TokenLedger<S> {
             !(0..Self::SAVE_INTERVAL_SECS).contains(&elapsed)
         });
         if completes_backlog || (inner.has_unsaved_changes && save_due) {
-            self.save_locked(&mut ledger, &mut inner, now);
+            if let Some(mut ledger) = inner.loaded.take() {
+                self.save_locked(&mut ledger, &mut inner, now);
+                inner.loaded = Some(ledger);
+            }
         }
-        inner.loaded = Some(ledger.clone());
 
         if backlog {
             return TokenCountResult::Backlog;
@@ -502,9 +514,12 @@ impl<S: AppStorage> TokenLedger<S> {
         if readable == 0 {
             return TokenCountResult::Unavailable;
         }
+        let Some(ledger) = inner.loaded.as_ref() else {
+            return TokenCountResult::Unavailable;
+        };
         let totals = intervals
             .iter()
-            .map(|&(start, end)| Self::sum_interval(start, end, &keys, &ledger))
+            .map(|&(start, end)| Self::sum_interval(start, end, &keys, ledger))
             .collect();
         TokenCountResult::Ready(totals)
     }
@@ -520,9 +535,9 @@ impl<S: AppStorage> TokenLedger<S> {
         }
     }
 
-    fn load_document_locked(&self, inner: &mut LedgerInner) -> TokenLedgerDocument {
-        if let Some(doc) = &inner.loaded {
-            return doc.clone();
+    fn ensure_loaded_locked(&self, inner: &mut LedgerInner) {
+        if inner.loaded.is_some() {
+            return;
         }
         let mut loaded = TokenLedgerDocument::default();
         match self.storage.load_token_ledger() {
@@ -536,8 +551,7 @@ impl<S: AppStorage> TokenLedger<S> {
                 inner.may_persist = false;
             }
         }
-        inner.loaded = Some(loaded.clone());
-        loaded
+        inner.loaded = Some(loaded);
     }
 
     fn save_locked(
@@ -563,6 +577,7 @@ impl<S: AppStorage> TokenLedger<S> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn advance_file(
         &self,
         path: &Path,
@@ -571,6 +586,7 @@ impl<S: AppStorage> TokenLedger<S> {
         now: DateTime<Utc>,
         budget: &mut usize,
         ledger: &mut TokenLedgerDocument,
+        did_change: &mut bool,
     ) -> FileProgress {
         let Ok(meta) = fs::metadata(path) else {
             return FileProgress::Unreadable;
@@ -682,7 +698,10 @@ impl<S: AppStorage> TokenLedger<S> {
             .into_iter()
             .map(|(minute, tally)| TokenLedgerBucket { minute, tally })
             .collect();
-        ledger.files.insert(key.to_string(), file_state);
+        if ledger.files.get(key) != Some(&file_state) {
+            ledger.files.insert(key.to_string(), file_state);
+            *did_change = true;
+        }
         progress
     }
 

@@ -2,6 +2,11 @@ import Foundation
 import CryptoKit
 import CommonCrypto
 import os
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 import CupoCore
 
 /// Counts only. The log never includes a cookie, a key or a path.
@@ -129,14 +134,25 @@ enum GeminiChromeSession {
     /// this profile has no usable session.
     private static func cookieHeader(database: URL, password: String, in environment: ProviderEnvironment) async throws -> String {
         var output = try await runSQLite(database: database, immutable: false, in: environment)
-        if output.exitCode != 0,
-           let snapshot = try? copyDatabaseSnapshot(database) {
-            defer { try? FileManager.default.removeItem(at: snapshot.directory) }
-            output = try await runSQLite(
-                database: snapshot.database,
-                immutable: !snapshot.hasWAL,
-                in: environment
-            )
+        if output.exitCode != 0 {
+            // Chrome may checkpoint WAL while copying; retry snapshot copy up to twice with a brief backoff.
+            for attempt in 0..<2 {
+                if attempt > 0 {
+                    try await Task.sleep(for: .milliseconds(150))
+                }
+                guard let snapshot = try? copyDatabaseSnapshot(database) else {
+                    break
+                }
+                defer { try? FileManager.default.removeItem(at: snapshot.directory) }
+                output = try await runSQLite(
+                    database: snapshot.database,
+                    immutable: !snapshot.hasWAL,
+                    in: environment
+                )
+                if output.exitCode == 0 {
+                    break
+                }
+            }
         }
         guard output.exitCode == 0 else {
             throw ProviderError.invalidResponse(GeminiAppMessages.cookieStoreUnreadable)
@@ -148,7 +164,7 @@ enum GeminiChromeSession {
             let host = String(fields[0])
             let name = String(fields[1])
             guard let value = ChromeCookieCrypto.open(blob: blob, password: password, host: host),
-                  cookieNameIsSafe(name), !value.contains(";"), !value.contains("\n") else {
+                  cookieNameIsSafe(name), !value.contains(";"), !value.contains("\n"), !value.contains("\r") else {
                 continue
             }
             let rank = host.contains("gemini") ? 0 : 1
@@ -183,15 +199,16 @@ enum GeminiChromeSession {
         }
     }
 
-    private struct DatabaseSnapshot {
+    struct DatabaseSnapshot {
         let directory: URL
         let database: URL
         let hasWAL: Bool
     }
 
-    /// Copies a locked SQLite cookie database (plus WAL/SHM siblings when present) into a private 0700 temp folder
-    /// so read-only queries succeed even while Chrome holds a write lock. Never writes to Chrome’s profile folder.
-    private static func copyDatabaseSnapshot(_ database: URL) throws -> DatabaseSnapshot? {
+    /// Copies a locked SQLite cookie database (plus WAL/SHM siblings when present) into a fresh private 0700 temp folder
+    /// using `O_CREAT | O_EXCL | O_NOFOLLOW` with mode `0600` from byte zero so read-only queries succeed without exposing
+    /// cookie bytes or following symlinks. Never writes to Chrome’s profile folder.
+    static func copyDatabaseSnapshot(_ database: URL) throws -> DatabaseSnapshot? {
         let fm = FileManager.default
         guard fm.isReadableFile(atPath: database.path) else { return nil }
         let directory = fm.temporaryDirectory.appendingPathComponent(
@@ -200,21 +217,18 @@ enum GeminiChromeSession {
         )
         try fm.createDirectory(
             at: directory,
-            withIntermediateDirectories: true,
+            withIntermediateDirectories: false,
             attributes: [.posixPermissions: 0o700]
         )
         do {
             let copied = directory.appendingPathComponent("Cookies")
-            try fm.copyItem(at: database, to: copied)
-            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copied.path)
+            try copyFilePrivately(from: database, to: copied)
             var hasWAL = false
             for suffix in ["-wal", "-shm"] {
                 let sibling = URL(fileURLWithPath: database.path + suffix)
                 if fm.isReadableFile(atPath: sibling.path) {
                     let dest = URL(fileURLWithPath: copied.path + suffix)
-                    try? fm.copyItem(at: sibling, to: dest)
-                    try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest.path)
-                    if suffix == "-wal" {
+                    if (try? copyFilePrivately(from: sibling, to: dest)) != nil, suffix == "-wal" {
                         hasWAL = true
                     }
                 }
@@ -223,6 +237,66 @@ enum GeminiChromeSession {
         } catch {
             try? fm.removeItem(at: directory)
             throw error
+        }
+    }
+
+    /// Streams bytes from `source` into a brand-new `0600` regular file at `destination` (`O_CREAT | O_EXCL | O_NOFOLLOW`).
+    private static func copyFilePrivately(from source: URL, to destination: URL) throws {
+        let srcFD = source.path.withCString { cPath in
+            open(cPath, O_RDONLY)
+        }
+        guard srcFD >= 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EACCES)
+        }
+        defer { close(srcFD) }
+
+        let dstFD = destination.path.withCString { cPath in
+            open(cPath, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, mode_t(0o600))
+        }
+        guard dstFD >= 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EACCES)
+        }
+        defer { close(dstFD) }
+
+        var buffer = [UInt8](repeating: 0, count: 65_536)
+        while true {
+            let bytesRead: Int = buffer.withUnsafeMutableBytes { raw in
+                guard let base = raw.baseAddress else { return 0 }
+                #if canImport(Darwin)
+                return Darwin.read(srcFD, base, raw.count)
+                #elseif canImport(Glibc)
+                return Glibc.read(srcFD, base, raw.count)
+                #endif
+            }
+            if bytesRead < 0 {
+                if errno == EINTR { continue }
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            if bytesRead == 0 {
+                break
+            }
+            var offset = 0
+            while offset < bytesRead {
+                let bytesWritten: Int = buffer.withUnsafeBytes { raw in
+                    guard let base = raw.baseAddress else { return 0 }
+                    #if canImport(Darwin)
+                    return Darwin.write(dstFD, base.advanced(by: offset), bytesRead - offset)
+                    #elseif canImport(Glibc)
+                    return Glibc.write(dstFD, base.advanced(by: offset), bytesRead - offset)
+                    #endif
+                }
+                if bytesWritten < 0 {
+                    if errno == EINTR { continue }
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+                if bytesWritten == 0 {
+                    throw POSIXError(.EIO)
+                }
+                offset += bytesWritten
+            }
+        }
+        guard fchmod(dstFD, mode_t(0o600)) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EPERM)
         }
     }
 

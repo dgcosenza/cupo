@@ -31,3 +31,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "proce
 url = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 zeroize = { version = "1", features = ["derive"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

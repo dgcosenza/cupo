@@ -142,8 +142,8 @@ import CupoTestSupport
 
         let runs = rig.runs.runs
         #expect(runs.count == 2)
-        #expect(runs.first?.arguments[3] == Self.referenceStatement)
-        #expect(runs.last?.arguments[3] == Self.legacyStatement)
+        #expect(runs.first?.arguments[5] == Self.referenceStatement)
+        #expect(runs.last?.arguments[5] == Self.legacyStatement)
     }
 
     @Test func sqliteRunsReadOnlyWithThePathAsItsOwnArgumentAndWithoutStdin() async throws {
@@ -156,7 +156,7 @@ import CupoTestSupport
         #expect(runs.count == 1)
         let run = try #require(runs.first)
         #expect(run.executable == URL(fileURLWithPath: "/usr/bin/sqlite3"))
-        #expect(run.arguments == ["-readonly", "-json", "/Users/tester/.local/share/opencode/opencode.db", Self.referenceStatement])
+        #expect(run.arguments == ["-readonly", "-json", "-cmd", ".timeout 2000", "/Users/tester/.local/share/opencode/opencode.db", Self.referenceStatement])
         #expect(run.stdin == nil)
         #expect(run.timeout == 20)
     }
@@ -175,9 +175,9 @@ import CupoTestSupport
         _ = try await rig.reading(for: account)
 
         let run = try #require(rig.runs.runs.first)
-        #expect(run.arguments[2] == path)
-        #expect(run.arguments[3] == Self.referenceStatement)
-        #expect(!run.arguments[3].contains("DROP"))
+        #expect(run.arguments[4] == path)
+        #expect(run.arguments[5] == Self.referenceStatement)
+        #expect(!run.arguments[5].contains("DROP"))
     }
 
     @Test func theFixtureMessagesHoldTheFieldsThatTheStatementsRead() throws {

@@ -165,6 +165,7 @@ pub struct AppEngine {
     storage: Arc<dyn AppStorage>,
     registry: ProviderRegistry,
     token_logs: TokenLogRegistry,
+    token_ledger: TokenLedger<FileAppStorage>,
     env: ProviderEnv,
     state: Mutex<RuntimeState>,
     refresh_notify: Notify,
@@ -205,12 +206,15 @@ impl AppEngine {
                 settings.appearance = cupo_core::settings::AppAppearance::Omarchy;
             }
             let storage: Arc<dyn AppStorage> = Arc::new(InMemoryAppStorage::new());
+            let token_ledger =
+                TokenLedger::new(FileAppStorage::new(data_dir.clone()), env.home_dir.clone());
             return Self {
                 is_demo: true,
                 data_dir,
                 storage,
                 registry,
                 token_logs,
+                token_ledger,
                 env,
                 state: Mutex::new(RuntimeState {
                     accounts: demo.accounts,
@@ -277,12 +281,15 @@ impl AppEngine {
             Some(SecretRedactor::redact(&warnings.join(" ")))
         };
 
+        let token_ledger =
+            TokenLedger::new(FileAppStorage::new(data_dir.clone()), env.home_dir.clone());
         Self {
             is_demo: false,
             data_dir,
             storage: file_storage,
             registry,
             token_logs,
+            token_ledger,
             env,
             state: Mutex::new(RuntimeState {
                 accounts,
@@ -310,6 +317,9 @@ impl AppEngine {
 
     pub fn mark_quitting(&self) {
         self.quitting.store(true, Ordering::SeqCst);
+        if !self.is_demo {
+            self.token_ledger.flush(Utc::now());
+        }
     }
 
     pub fn is_quitting(&self) -> bool {
@@ -1042,9 +1052,15 @@ impl AppEngine {
             return Ok(cur);
         }
 
-        let res = self.ai_rewire_action(AiRewireActionRequest::Rebuild).await;
-        self.ai_rewire_running.store(false, Ordering::SeqCst);
-        res
+        struct RunningFlagGuard<'a>(&'a AtomicBool);
+        impl Drop for RunningFlagGuard<'_> {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::SeqCst);
+            }
+        }
+        let _guard = RunningFlagGuard(&self.ai_rewire_running);
+
+        self.ai_rewire_action(AiRewireActionRequest::Rebuild).await
     }
 
     pub async fn ai_rewire_action(
@@ -1227,13 +1243,9 @@ impl AppEngine {
         }
         let intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> =
             target_indices.iter().map(|&(_, s, e)| (s, e)).collect();
-        let ledger = TokenLedger::new(
-            FileAppStorage::new(self.data_dir.clone()),
-            self.env.home_dir.clone(),
-        );
         // Perform up to 4 quick incremental passes so UI refresh stays snappy.
         for _ in 0..4 {
-            match ledger.count(account, reader, &intervals, now) {
+            match self.token_ledger.count(account, reader, &intervals, now) {
                 TokenCountResult::Ready(tallies) => {
                     for ((idx, _, _), tally) in target_indices.iter().zip(tallies) {
                         let fresh = tally.fresh();

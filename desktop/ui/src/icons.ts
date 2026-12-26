@@ -126,10 +126,19 @@ export function renderSymbolGlyphSvg(symbolName: string, color = 'currentColor',
   }
 }
 
+const SAFE_HEX_COLOR_RE = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/;
+
+function sanitizeTintHex(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return SAFE_HEX_COLOR_RE.test(trimmed) ? trimmed : null;
+}
+
 function renderGradientTile(size: number, tintHex: string, innerSvg: string): string {
+  const safeTint = sanitizeTintHex(tintHex) ?? '#8E8E93';
   const id = nextUid('tile');
-  const top = mixHex(tintHex, '#FFFFFF', 0.1);
-  const bottom = mixHex(tintHex, '#000000', 0.1);
+  const top = mixHex(safeTint, '#FFFFFF', 0.1);
+  const bottom = mixHex(safeTint, '#000000', 0.1);
   const r = (size * 0.225).toFixed(2);
   return `<svg class="provider-icon-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
     <defs>
@@ -149,6 +158,8 @@ function renderBrandIcon(
   size: number,
   tintOverride?: string | null
 ): string | null {
+  const safeTintOverride = sanitizeTintHex(tintOverride);
+  tintOverride = safeTintOverride;
   switch (brandKey) {
     case 'claudeCode': {
       // Iconic orange-coral Claude sunburst tile
@@ -444,10 +455,11 @@ export function renderProviderIcon(opts: {
   tintOverride?: string | null;
   size: number;
 }): string {
-  const { kind, templateId, symbolOverride, tintOverride, size } = opts;
+  const { kind, templateId, symbolOverride, size } = opts;
+  const safeTintOverride = sanitizeTintHex(opts.tintOverride);
   const template = getAgentTemplate(templateId);
   const desc = getProviderDescriptor(kind);
-  const tint = tintOverride || template?.tintHex || desc.tintHex;
+  const tint = safeTintOverride || template?.tintHex || desc.tintHex;
 
   // 1. User picked an explicit symbol override
   if (symbolOverride && symbolOverride.trim()) {
@@ -463,7 +475,7 @@ export function renderProviderIcon(opts: {
 
   // 2. Custom brand SVG tile
   const brandKey = template?.id ?? kind;
-  const brand = renderBrandIcon(brandKey, size, tintOverride);
+  const brand = renderBrandIcon(brandKey, size, safeTintOverride);
   if (brand) return brand;
 
   // 3. Fallback tinted gradient tile with provider's fallbackSymbol

@@ -10,29 +10,59 @@ struct OverviewGridLayout: Layout {
     /// The number of rows each card takes, in card order: 2 for the Antigravity card, 1 for every other card.
     var spans: [Int] = []
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// Cached grid measurement shared between `sizeThatFits` and `placeSubviews` within one layout pass,
+    /// avoiding measuring every card twice on each countdown tick.
+    struct Cache {
+        var width: CGFloat = -1
+        var columnWidth: CGFloat = 0
+        var subviewCount: Int = 0
+        var grid: OverviewLayout.Grid?
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache()
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.grid = nil
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let available = proposal.width ?? 0
         guard available.isFinite, available > 0 else {
             // Without a width there is nothing to divide; one stack measures the cards until the width arrives.
             let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: OverviewLayout.minimumCardWidth, height: nil)).height }
+            cache.grid = nil
             return CGSize(width: 0, height: OverviewLayout.grid(heights: heights, spans: spans, columns: 1).height)
         }
         let columns = max(1, OverviewLayout.columnCount(available: available))
-        let columnWidth = columnWidth(available: available, columns: columns)
-        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height }
-        return CGSize(width: available, height: OverviewLayout.grid(heights: heights, spans: spans, columns: columns).height)
+        let colWidth = columnWidth(available: available, columns: columns)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: colWidth, height: nil)).height }
+        let grid = OverviewLayout.grid(heights: heights, spans: spans, columns: columns)
+        cache = Cache(width: available, columnWidth: colWidth, subviewCount: subviews.count, grid: grid)
+        return CGSize(width: available, height: grid.height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let columns = max(1, OverviewLayout.columnCount(available: bounds.width))
-        let columnWidth = columnWidth(available: bounds.width, columns: columns)
-        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height }
-        let grid = OverviewLayout.grid(heights: heights, spans: spans, columns: columns)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let colWidth: CGFloat
+        let grid: OverviewLayout.Grid
+        if let cachedGrid = cache.grid,
+           cache.subviewCount == subviews.count,
+           abs(cache.width - bounds.width) < 0.5 {
+            colWidth = cache.columnWidth
+            grid = cachedGrid
+        } else {
+            let columns = max(1, OverviewLayout.columnCount(available: bounds.width))
+            colWidth = columnWidth(available: bounds.width, columns: columns)
+            let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: colWidth, height: nil)).height }
+            grid = OverviewLayout.grid(heights: heights, spans: spans, columns: columns)
+            cache = Cache(width: bounds.width, columnWidth: colWidth, subviewCount: subviews.count, grid: grid)
+        }
         for (index, subview) in subviews.enumerated() {
             let placement = grid.placements[index]
             subview.place(
-                at: CGPoint(x: bounds.minX + CGFloat(placement.column) * (columnWidth + gutter), y: bounds.minY + placement.y),
-                proposal: ProposedViewSize(width: columnWidth, height: placement.height)
+                at: CGPoint(x: bounds.minX + CGFloat(placement.column) * (colWidth + gutter), y: bounds.minY + placement.y),
+                proposal: ProposedViewSize(width: colWidth, height: placement.height)
             )
         }
     }

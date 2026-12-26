@@ -9,11 +9,11 @@ struct OverviewView: View {
     @Environment(\.cupoMotion) private var motion
     /// The width the scroll view offers the column, measured once it has been laid out.
     @State private var viewportWidth: CGFloat = 0
-    /// The origin of the 30-second timeline, fixed for the life of the view so redraws never restart it.
-    @State private var origin = Date()
+    /// Fixed epoch so the Overview coalesces its 30-second refresh with the sidebar and menu bar timelines.
+    private static let timelineEpoch = Date(timeIntervalSinceReferenceDate: 0)
 
     var body: some View {
-        TimelineView(.periodic(from: origin, by: 30)) { context in
+        TimelineView(.periodic(from: Self.timelineEpoch, by: 30)) { context in
             overview(now: context.date)
         }
     }

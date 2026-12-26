@@ -258,7 +258,9 @@ enum MuseCodeAPI {
         // Idle window handling: authenticated (or valid tier) with subs_usage omitted/null/empty returns a clean 0% 5h window.
         if windows.isEmpty {
             let isAuthenticated = authStatus == "authenticated" || authStatus == "ok" || authStatus == "active"
-            let hasValidIdentity = isAuthenticated || rawTier != nil || root["subs_usage"].isNull && root.objectValue?.keys.contains("subs_usage") == true
+            let hasSubsUsageKey = root.objectValue?.keys.contains("subs_usage") == true
+            let hasIdleSubsUsage = hasSubsUsageKey && (root["subs_usage"].isNull || root["subs_usage"].objectValue?.isEmpty == true)
+            let hasValidIdentity = isAuthenticated || rawTier != nil || hasIdleSubsUsage
             guard hasValidIdentity else {
                 throw ProviderError.invalidResponse(MuseCodeMessages.unreadableResponse)
             }
@@ -336,12 +338,18 @@ enum MuseCodeAPI {
         }
         guard let usedFraction else { return nil }
 
-        let duration = subs["weekly_window_seconds"].doubleValue ?? defaultWeeklySeconds
+        let rawDuration = subs["weekly_window_seconds"].doubleValue
+        let duration: TimeInterval
+        if let rawDuration, rawDuration.isFinite, rawDuration > 0 {
+            duration = rawDuration
+        } else {
+            duration = defaultWeeklySeconds
+        }
         let resetsAt: Date?
         if let direct = FlexibleDateParser.date(from: firstNonNull(subs["weekly_reset_at"], subs["weekly_resets_at"], subs["weeklyResetAt"])) {
             resetsAt = direct
         } else if let seconds = subs["weekly_reset_in_seconds"].doubleValue ?? subs["weeklyResetInSeconds"].doubleValue,
-                  seconds.isFinite, seconds >= 0 {
+                  seconds.isFinite, seconds >= 0, seconds <= Self.maxResetSeconds {
             resetsAt = now.addingTimeInterval(seconds)
         } else {
             resetsAt = nil
@@ -353,7 +361,7 @@ enum MuseCodeAPI {
             title: StandardWindow.weekly.title,
             usedFraction: usedFraction,
             resetsAt: resetsAt,
-            duration: duration > 0 ? duration : defaultWeeklySeconds
+            duration: duration
         )
     }
 
@@ -376,6 +384,9 @@ enum MuseCodeAPI {
         return nil
     }
 
+    /// Upper bound on relative reset offsets (10 years) so absurd payloads never produce distant-future dates.
+    private static let maxResetSeconds: TimeInterval = 10 * 365 * 86_400
+
     private static func extractResetDate(from value: JSONValue, now: Date) -> Date? {
         let dateField = firstNonNull(
             value["reset_at"],
@@ -389,7 +400,7 @@ enum MuseCodeAPI {
         if let seconds = value["reset_in_seconds"].doubleValue
             ?? value["resetInSeconds"].doubleValue
             ?? value["resets_in_seconds"].doubleValue,
-           seconds.isFinite, seconds >= 0 {
+           seconds.isFinite, seconds >= 0, seconds <= Self.maxResetSeconds {
             return now.addingTimeInterval(seconds)
         }
         return nil

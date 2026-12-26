@@ -283,12 +283,7 @@ impl FileAppStorage {
         if let Some(parent) = path.parent() {
             Self::ensure_dir_secure(parent)?;
         }
-        let mut file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(path)
+        let mut file = open_secure_read_write(path)
             .map_err(|e| PersistenceError::Unwritable(file_label(path), e.to_string()))?;
         set_file_permissions_0600(path)
             .map_err(|e| PersistenceError::Unwritable(file_label(path), e.to_string()))?;
@@ -542,13 +537,7 @@ impl AppStorage for FileAppStorage {
         if Self::ensure_dir_secure(&self.directory).is_err() {
             return true;
         }
-        let Ok(file) = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(self.lock_path())
-        else {
+        let Ok(file) = open_secure_read_write(&self.lock_path()) else {
             return true;
         };
         let _ = set_file_permissions_0600(&self.lock_path());
@@ -894,6 +883,28 @@ fn create_secure_file(path: &Path) -> std::io::Result<File> {
 #[cfg(not(unix))]
 fn create_secure_file(path: &Path) -> std::io::Result<File> {
     OpenOptions::new().create_new(true).write(true).open(path)
+}
+
+#[cfg(unix)]
+fn open_secure_read_write(path: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .mode(0o600)
+        .open(path)
+}
+
+#[cfg(not(unix))]
+fn open_secure_read_write(path: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)
 }
 
 #[cfg(unix)]

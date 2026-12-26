@@ -16,8 +16,11 @@ import CupoCore
         lhs.account == rhs.account && lhs.snapshot == rhs.snapshot
     }
 
+    /// Shared epoch so every sidebar row coalesces its 30-second refresh into one runloop wakeup.
+    private static let timelineEpoch = Date(timeIntervalSinceReferenceDate: 0)
+
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(.periodic(from: Self.timelineEpoch, by: 30)) { context in
             content(now: context.date)
         }
     }

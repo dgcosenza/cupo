@@ -112,9 +112,8 @@ import CupoCore
         let locale = model.settings.displayLocale
         let speechWindows = zip(windows, presentations).map { pair -> AgentCardSpeech.Window in
             let (window, presentation) = pair
-            let shown = window.projected(at: now)
-            // The spoken clock time is the rounded reset, the same instant the visible clock time and countdown are written from.
-            let clockTime = shown.isDisabled ? nil : shown.resetsAt.map { ClockTimeText.make(ResetInstant.rounded($0), locale: locale) }
+            // `windows` is already projected at `now`; the spoken clock time uses the rounded reset instant.
+            let clockTime = window.isDisabled ? nil : window.resetsAt.map { ClockTimeText.make(ResetInstant.rounded($0), locale: locale) }
             return AgentCardSpeech.Window(label: presentation.accessibilityLabel, clockTime: clockTime)
         }
         return AgentCardSpeech.make(

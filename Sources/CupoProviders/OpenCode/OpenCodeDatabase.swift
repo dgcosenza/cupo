@@ -31,7 +31,7 @@ enum OpenCodeDatabase {
         do {
             return try await environment.processes.run(
                 executable: sqlite,
-                arguments: ["-readonly", "-json", database.path, sql],
+                arguments: ["-readonly", "-json", "-cmd", ".timeout 2000", database.path, sql],
                 stdin: nil,
                 timeout: timeout
             )

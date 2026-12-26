@@ -139,6 +139,7 @@ extension AppModel {
 
         for (id, points) in loaded.points where historyCache[id] == nil {
             historyCache[id] = points
+            historyByWindowCache[id] = nil
         }
         if !loaded.failed.isEmpty {
             unreadableHistory.formUnion(loaded.failed)

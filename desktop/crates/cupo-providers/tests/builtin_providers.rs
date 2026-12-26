@@ -975,6 +975,31 @@ async fn muse_code_cli_sessions_and_manual_fallback_layers() {
     assert!(encoded.contains("\"museCode\""));
     let decoded: AgentAccount = serde_json::from_str(&encoded).unwrap();
     assert_eq!(decoded.provider, ProviderKind::MuseCode);
+
+    // Regression: absurdly large finite reset_in_seconds and CLI durations must never panic chrono.
+    let huge_json: serde_json::Value = serde_json::json!({
+        "auth_status": "authenticated",
+        "subs_usage": {
+            "used_percent": 20.0,
+            "reset_in_seconds": 1e18,
+            "weekly_used_percent": 15.0,
+            "weekly_reset_in_seconds": 1e18
+        }
+    });
+    let safe_reading =
+        MuseCodeProvider::parse_cli_output(&huge_json.to_string(), None, now).unwrap();
+    assert_eq!(safe_reading.windows.len(), 2);
+    assert!(safe_reading.windows[0].resets_at.is_none());
+    assert!(safe_reading.windows[1].resets_at.is_none());
+
+    let huge_cli = MuseCodeProvider::parse_cli_output(
+        "5-hour: 20% used · resets in 99999999999999d",
+        None,
+        now,
+    )
+    .unwrap();
+    assert_eq!(huge_cli.windows.len(), 1);
+    assert!(huge_cli.windows[0].resets_at.is_none());
 }
 
 #[tokio::test]

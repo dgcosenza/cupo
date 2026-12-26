@@ -102,6 +102,8 @@ public final class AppModel {
     /// The token of the attempt that owns each account’s in-flight mark.
     @ObservationIgnored var attemptTokens: [UUID: UUID] = [:]
     @ObservationIgnored var historyCache: [UUID: [HistoryPoint]] = [:]
+    /// Per-account history pre-partitioned by `windowID` and sorted oldest-first, invalidated whenever `historyCache[id]` changes.
+    @ObservationIgnored var historyByWindowCache: [UUID: [String: [HistoryPoint]]] = [:]
     /// Samples that a failed write left out of storage, kept so that the next append writes them too.
     @ObservationIgnored var pendingHistoryAppends: [UUID: [HistoryPoint]] = [:]
     @ObservationIgnored var unreadableHistory: Set<UUID> = []
@@ -185,9 +187,7 @@ public final class AppModel {
     /// The usage samples of one window of the account, oldest first. Empty for an unknown account.
     public func history(for id: UUID, windowID: String) -> [HistoryPoint] {
         guard account(id: id) != nil else { return [] }
-        return cachedHistory(for: id)
-            .filter { $0.windowID == windowID }
-            .sorted { $0.timestamp < $1.timestamp }
+        return cachedHistoryByWindow(for: id)[windowID] ?? []
     }
 
     // MARK: Writers for the observed state

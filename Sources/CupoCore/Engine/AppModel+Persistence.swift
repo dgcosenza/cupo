@@ -76,6 +76,7 @@ extension AppModel {
         do {
             let points = try storage.loadHistory(accountID: id)
             historyCache[id] = points
+            historyByWindowCache[id] = nil
             // A history file can be compacted lazily, so its own load notices may arrive after the initial load.
             reportLoadNotices()
             return points
@@ -83,10 +84,28 @@ extension AppModel {
             // Samples are kept in memory only for this session, so the unread file is never overwritten.
             unreadableHistory.insert(id)
             historyCache[id] = []
+            historyByWindowCache[id] = nil
             reportStorageError(String(localized: "Cupo could not read the usage history of an agent. New history is kept for this session only."), for: .history(id))
             reportLoadNotices()
             return []
         }
+    }
+
+    /// Cached per-window sorted history arrays for `id`, built once from `cachedHistory(for:)` until invalidated.
+    func cachedHistoryByWindow(for id: UUID) -> [String: [HistoryPoint]] {
+        if let indexed = historyByWindowCache[id] {
+            return indexed
+        }
+        let points = cachedHistory(for: id)
+        var grouped: [String: [HistoryPoint]] = [:]
+        for point in points {
+            grouped[point.windowID, default: []].append(point)
+        }
+        for key in grouped.keys {
+            grouped[key]?.sort { $0.timestamp < $1.timestamp }
+        }
+        historyByWindowCache[id] = grouped
+        return grouped
     }
 
     /// Appends new samples to the in-memory history, then to storage. The in-memory copy follows the same retention
@@ -102,6 +121,7 @@ extension AppModel {
             retention: FileAppStorage.historyRetention,
             cap: FileAppStorage.maxHistoryPointsPerAccount
         )
+        historyByWindowCache[id] = nil
         pendingHistoryAppends[id] = HistoryMerge.merged(
             stored: pendingHistoryAppends[id] ?? [],
             appending: points,
@@ -123,6 +143,7 @@ extension AppModel {
     /// Removes the stored and in-memory history of one account.
     func deleteStoredHistory(for id: UUID) {
         historyCache[id] = nil
+        historyByWindowCache[id] = nil
         pendingHistoryAppends[id] = nil
         unreadableHistory.remove(id)
         guard !isDataFolderInUse else { return }

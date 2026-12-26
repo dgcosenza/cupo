@@ -5,14 +5,14 @@ import CupoCore
 /// The menu bar popover: a header, one block per enabled agent, and a footer. The account list scrolls once it would
 /// rise above the popover’s maximum height, and the header and the footer stay where they are.
 public struct MenuBarContentView: View {
-    /// The origin of the 30-second timeline, fixed for the life of the popover so that redrawing it never restarts it.
-    @State private var origin = Date()
+    /// Fixed epoch so the popover coalesces its 30-second refresh with the window timelines.
+    private static let timelineEpoch = Date(timeIntervalSinceReferenceDate: 0)
 
     public init() {}
 
     public var body: some View {
         // The popover reads the clock every 30 seconds, so a window whose reset has passed shows as fresh.
-        TimelineView(.periodic(from: origin, by: 30)) { context in
+        TimelineView(.periodic(from: Self.timelineEpoch, by: 30)) { context in
             MenuBarPopover(now: context.date)
         }
     }

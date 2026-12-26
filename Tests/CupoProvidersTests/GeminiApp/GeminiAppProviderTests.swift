@@ -270,6 +270,44 @@ import CupoTestSupport
         #expect(sqliteCalls[1].arguments.contains(where: { $0.contains("immutable=1") }))
     }
 
+    @Test func databaseSnapshotUsesPrivate0700DirAnd0600FilesAndDropsCRCookies() async throws {
+        let fm = FileManager.default
+        let tempHome = fm.temporaryDirectory.appendingPathComponent("cupo-gemini-perm-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tempHome) }
+        try fm.createDirectory(at: tempHome, withIntermediateDirectories: true)
+        let dbURL = tempHome.appendingPathComponent("Cookies")
+        let walURL = URL(fileURLWithPath: dbURL.path + "-wal")
+        try Data("sqlite-body".utf8).write(to: dbURL)
+        try Data("wal-body".utf8).write(to: walURL)
+
+        let snapshot = try #require(try GeminiChromeSession.copyDatabaseSnapshot(dbURL))
+        defer { try? fm.removeItem(at: snapshot.directory) }
+        #expect(snapshot.hasWAL)
+
+        let dirPerms = try fm.attributesOfItem(atPath: snapshot.directory.path)[.posixPermissions] as? Int
+        let dbPerms = try fm.attributesOfItem(atPath: snapshot.database.path)[.posixPermissions] as? Int
+        let walPerms = try fm.attributesOfItem(atPath: snapshot.database.path + "-wal")[.posixPermissions] as? Int
+        #expect(dirPerms == 0o700)
+        #expect(dbPerms == 0o600)
+        #expect(walPerms == 0o600)
+
+        // Cookie values containing CR (\r) must be rejected to prevent header injection.
+        let parts = TestEnvironment.make()
+        let badBlob = try #require(ChromeCookieCrypto.seal(plaintext: "abc\rX-Evil: 1", password: password, host: ".google.com"))
+        let goodBlob = try #require(ChromeCookieCrypto.seal(plaintext: cookieValue, password: password, host: ".google.com"))
+        let badHex = badBlob.map { String(format: "%02X", $0) }.joined()
+        let goodHex = goodBlob.map { String(format: "%02X", $0) }.joined()
+        parts.files.setFile(TestEnvironment.home.appendingPathComponent("Library/Application Support/Google/Chrome/Default/Cookies"), "db")
+        parts.keychain.setItem(service: GeminiChromeSession.keychainService, account: GeminiChromeSession.keychainAccount, secret: password)
+        let stdout = Data(".google.com\tBAD\t\(badHex)\n.google.com\tSAPISID\t\(goodHex)\n".utf8)
+        parts.processes.onRun(tool: "sqlite3") { _, _ in ProcessOutput(exitCode: 0, stdout: stdout) }
+        parts.http.on(urlContaining: "executeQuery", status: 200, json: usageBody())
+
+        _ = try await provider.fetchUsage(for: AgentAccount(name: "Gemini", provider: .geminiApp), in: parts.environment)
+        let request = try #require(parts.http.requests.first)
+        #expect(request.headers["Cookie"] == "SAPISID=\(cookieValue)")
+    }
+
     @Test func sealingACookieRoundTripsWithoutKeepingThePasswordInTheText() throws {
         let blob = try #require(ChromeCookieCrypto.seal(plaintext: cookieValue, password: password, host: ".google.com"))
         let opened = ChromeCookieCrypto.open(blob: blob, password: password, host: ".google.com")

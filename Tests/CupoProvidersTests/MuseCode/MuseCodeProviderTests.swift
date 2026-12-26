@@ -417,4 +417,20 @@ struct MuseCodeProviderTests {
         #expect(decoded == account)
         #expect(decoded.provider == .museCode)
     }
+
+    @Test("Empty subs_usage object maps to idle 0% window and absurd reset_in_seconds is bounded safely")
+    func emptySubsUsageAndBoundedResetOffsets() throws {
+        let idlePayload = try JSONValue.parse(#"{"subs_usage":{}}"#)
+        let idleReading = try MuseCodeAPI.mapReading(from: idlePayload, configuredPlan: nil, now: now, source: .liveAPI)
+        #expect(idleReading.windows.count == 1)
+        #expect(idleReading.windows[0].id == StandardWindow.fiveHour.id)
+        #expect(idleReading.windows[0].usedFraction == 0)
+
+        let hugePayload = try JSONValue.parse(#"{"auth_status":"authenticated","subs_usage":{"used_percent":40,"reset_in_seconds":1e18,"weekly_used_percent":10,"weekly_reset_in_seconds":1e18,"weekly_window_seconds":0}}"#)
+        let reading = try MuseCodeAPI.mapReading(from: hugePayload, configuredPlan: nil, now: now, source: .liveAPI)
+        #expect(reading.windows.count == 2)
+        #expect(reading.windows[0].resetsAt == nil)
+        #expect(reading.windows[1].resetsAt == nil)
+        #expect(reading.windows[1].duration == MuseCodeAPI.defaultWeeklySeconds)
+    }
 }

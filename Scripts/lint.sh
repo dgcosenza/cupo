@@ -16,7 +16,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/env.sh"
-cd "$CUPO_ROOT"
+cd "$CUPO_ROOT" || exit 1
 
 status=0
 

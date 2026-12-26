@@ -10,14 +10,36 @@ enum ClockTimeText {
         formatter(locale: locale, calendar: calendar).string(from: date)
     }
 
+    private struct FormatterKey: Hashable {
+        let localeIdentifier: String
+        let hourCycleCode: UInt8
+        let calendarIdentifier: Calendar.Identifier
+        let timeZoneIdentifier: String
+    }
+
+    private static func hourCycleCode(_ cycle: Locale.HourCycle) -> UInt8 {
+        switch cycle {
+        case .zeroToEleven: return 1
+        case .oneToTwelve: return 2
+        case .zeroToTwentyThree: return 3
+        case .oneToTwentyFour: return 4
+        @unknown default: return 0
+        }
+    }
+
     /// The formatters made so far. Creating one costs far more than using it, and the Overview writes every card’s clock
     /// time on each of its redraws, so each combination of locale, hour cycle and calendar is made once. The type is
     /// main-actor isolated, so its cache is read and written on the main actor only.
-    private static var formatters: [String: DateFormatter] = [:]
+    private static var formatters: [FormatterKey: DateFormatter] = [:]
 
     /// The formatter for `locale` and `calendar`, made on first use. Call only from the main actor.
     private static func formatter(locale: Locale, calendar: Calendar) -> DateFormatter {
-        let key = "\(locale.identifier)|\(String(describing: locale.hourCycle))|\(calendar.identifier)|\(calendar.timeZone.identifier)"
+        let key = FormatterKey(
+            localeIdentifier: locale.identifier,
+            hourCycleCode: hourCycleCode(locale.hourCycle),
+            calendarIdentifier: calendar.identifier,
+            timeZoneIdentifier: calendar.timeZone.identifier
+        )
         if let cached = formatters[key] {
             return cached
         }

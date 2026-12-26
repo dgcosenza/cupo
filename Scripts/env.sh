@@ -26,6 +26,7 @@ if [[ "$CUPO_DEVELOPER_DIR" == *CommandLineTools* ]]; then
   fi
   CUPO_TESTING_PLUGINS="$CUPO_DEVELOPER_DIR/usr/lib/swift/host/plugins/testing"
   if [[ -d "$CUPO_TESTING_PLUGINS" ]]; then
+    # shellcheck disable=SC2034 # Exported via sourcing for Scripts/test.sh
     CUPO_SWIFT_TEST_FLAGS=(-Xswiftc -plugin-path -Xswiftc "$CUPO_TESTING_PLUGINS")
   fi
 fi

@@ -320,4 +320,13 @@ describe('Views & Popover rendering parity', () => {
     store.state.snapshots[museId].source = 'liveAPI';
     expect(renderDetailHtml(store.state, museId)).not.toContain('Update Usage…');
   });
+
+  it('sanitizes untrusted account tintHex to block SVG attribute injection XSS', async () => {
+    const store = await makeSeededStore();
+    const codex = store.state.accounts.find((a) => a.provider === 'codex')!;
+    codex.tintHex = '"/><img src=x onerror=alert(1)><rect fill="';
+    const html = renderOverviewHtml(store.state);
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('onerror=');
+  });
 });

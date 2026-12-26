@@ -125,7 +125,7 @@ import CupoTestSupport
         let account = OpenCodeRig.account(settings: [ProviderSettingKey.databasePath: "~/custom/opencode.db"])
         _ = try await rig.reading(for: account)
         let run = try #require(rig.runs.runs.first)
-        #expect(run.arguments[2] == "/Users/tester/custom/opencode.db")
+        #expect(run.arguments[4] == "/Users/tester/custom/opencode.db")
     }
 
     @Test func aDatabasePathSettingThatNamesNoFileIsNotInstalledEvenWhenTheDefaultExists() async {

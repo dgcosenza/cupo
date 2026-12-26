@@ -736,8 +736,7 @@ impl MuseCodeProvider {
                 obj.get("weekly_reset_in_seconds")
                     .or_else(|| obj.get("weeklyResetInSeconds"))
                     .and_then(json_f64)
-                    .filter(|&s| s.is_finite() && s >= 0.0)
-                    .map(|s| now + chrono::Duration::milliseconds((s * 1000.0).round() as i64))
+                    .and_then(|s| Self::safe_future_date(now, s))
             });
 
         let mut w = QuotaWindow::new(
@@ -802,8 +801,19 @@ impl MuseCodeProvider {
             .or_else(|| obj.get("resetInSeconds"))
             .or_else(|| obj.get("resets_in_seconds"))
             .and_then(json_f64)
-            .filter(|&s| s.is_finite() && s >= 0.0)
-            .map(|s| now + chrono::Duration::milliseconds((s * 1000.0).round() as i64))
+            .and_then(|s| Self::safe_future_date(now, s))
+    }
+
+    /// Maximum relative reset offset accepted (10 years), preventing chrono arithmetic panics on absurd payloads.
+    const MAX_RESET_SECS: f64 = 10.0 * 365.0 * 86_400.0;
+    const MAX_RESET_SECS_I64: i64 = 10 * 365 * 86_400;
+
+    fn safe_future_date(now: DateTime<Utc>, seconds: f64) -> Option<DateTime<Utc>> {
+        if !seconds.is_finite() || !(0.0..=Self::MAX_RESET_SECS).contains(&seconds) {
+            return None;
+        }
+        let millis = (seconds * 1000.0).round() as i64;
+        chrono::Duration::try_milliseconds(millis).and_then(|d| now.checked_add_signed(d))
     }
 
     async fn fetch_cli(
@@ -982,7 +992,12 @@ impl MuseCodeProvider {
                             secs = secs.saturating_add(val);
                         }
                     }
-                    (secs > 0).then(|| now + chrono::Duration::seconds(secs))
+                    (secs > 0 && secs <= Self::MAX_RESET_SECS_I64)
+                        .then(|| {
+                            chrono::Duration::try_seconds(secs)
+                                .and_then(|d| now.checked_add_signed(d))
+                        })
+                        .flatten()
                 });
 
             let (id, kind, title, dur) = if is_weekly && !is_five_hour {

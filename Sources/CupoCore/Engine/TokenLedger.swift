@@ -74,16 +74,17 @@ public actor TokenLedger {
     public func count(for account: AgentAccount, reader: any TokenLogReader,
                       intervals: [DateInterval]) async -> TokenCountResult {
         guard let earliest = intervals.map(\.start).min() else { return .ready([]) }
-        var ledger = loadedDocument()
-        let before = ledger
+        var ledger = takeLoadedDocument()
+        defer { loadedLedger = ledger }
         let now = environment.now()
         var budget = limits.readBudget
         var keys = Set<String>()
         var backlog = false
         var readable = 0
+        var didChange = false
         for url in reader.logFiles(for: account, modifiedSince: earliest, in: environment) {
             guard keys.insert(url.path).inserted else { continue }
-            switch advance(url, reader: reader, now: now, budget: &budget, ledger: &ledger) {
+            switch advance(url, reader: reader, now: now, budget: &budget, ledger: &ledger, didChange: &didChange) {
             case .unreadable:
                 continue
             case .complete:
@@ -93,7 +94,7 @@ public actor TokenLedger {
                 backlog = true
             }
         }
-        if ledger != before {
+        if didChange {
             hasUnsavedChanges = true
         }
         let completesBacklog = backloggedAccounts.contains(account.id) && !backlog
@@ -105,7 +106,6 @@ public actor TokenLedger {
         if completesBacklog || (hasUnsavedChanges && isSaveDue(at: now)) {
             save(&ledger, now: now)
         }
-        loadedLedger = ledger
         if backlog {
             return .backlog
         }
@@ -126,8 +126,9 @@ public actor TokenLedger {
     /// Saves the ledger if it holds changes that are not saved yet. The app calls it when it quits.
     public func flush() async {
         guard hasUnsavedChanges, var ledger = loadedLedger else { return }
+        loadedLedger = nil
+        defer { loadedLedger = ledger }
         save(&ledger, now: environment.now())
-        loadedLedger = ledger
     }
 
     /// How far a call got with one log file.
@@ -142,13 +143,14 @@ public actor TokenLedger {
 
     /// Reads the new bytes of one log file into the ledger, within `budget`, and reports how far it got.
     private func advance(_ url: URL, reader: any TokenLogReader, now: Date, budget: inout Int,
-                         ledger: inout TokenLedgerDocument) -> Progress {
+                         ledger: inout TokenLedgerDocument, didChange: inout Bool) -> Progress {
         let files = environment.files
         let key = url.path
         guard let size = files.fileSize(of: url) else { return .unreadable }
         let modified = files.modificationDate(of: url)
+        let previous = ledger.files[key]
         var state: TokenLedgerFile
-        if let known = ledger.files[key], !isReplaced(known, size: size, modified: modified) {
+        if let known = previous, !isReplaced(known, size: size, modified: modified) {
             state = known
         } else {
             state = TokenLedgerFile(offset: 0, size: 0, modifiedAt: .distantPast, listedAt: .distantPast,
@@ -193,7 +195,10 @@ public actor TokenLedger {
         state.offset = scanner.committedOffset
         state.skippingLine = scanner.skipping
         state.recentRequests = requests.saved
-        ledger.files[key] = state
+        if state != previous {
+            ledger.files[key] = state
+            didChange = true
+        }
         return progress
     }
 
@@ -291,11 +296,12 @@ public actor TokenLedger {
         }
     }
 
-    /// The ledger the previous call left, or the one saved on disk when this is the first call. A saved document that cannot
-    /// be decoded is discarded, because the counts can be taken again from the logs. One that cannot be read is not overwritten.
-    private func loadedDocument() -> TokenLedgerDocument {
-        if let loadedLedger {
-            return loadedLedger
+    /// Takes ownership of the in-memory ledger so mutations happen in-place without triggering a Copy-On-Write clone of
+    /// the entire dictionary. Callers restore `loadedLedger` via `defer`. On first use, loads the saved document from disk.
+    private func takeLoadedDocument() -> TokenLedgerDocument {
+        if let existing = loadedLedger {
+            loadedLedger = nil
+            return existing
         }
         var loaded = TokenLedgerDocument()
         do {
@@ -310,7 +316,6 @@ public actor TokenLedger {
             mayPersist = false
             Self.logger.error("The saved token ledger could not be read. It is not overwritten in this run.")
         }
-        loadedLedger = loaded
         return loaded
     }
 

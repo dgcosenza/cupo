@@ -12,12 +12,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use url::Url;
 use zeroize::{Zeroize, Zeroizing};
 
 use cupo_core::models::ProviderError;
+use cupo_core::redactor::SecretRedactor;
 
 use crate::money::parse_retry_after;
 
@@ -153,6 +154,8 @@ pub struct ReqwestHttpClient {
 }
 
 impl ReqwestHttpClient {
+    const MAX_RESPONSE_BYTES: usize = 16 << 20;
+
     pub fn new() -> Result<Self, ProviderError> {
         // Note: `reqwest`'s `cookies` feature is disabled at compile time (zero cookie jar),
         // and `Policy::none()` refuses every redirect so credentials can never cross origins.
@@ -183,9 +186,18 @@ impl HttpClient for ReqwestHttpClient {
             builder = builder.body(body);
         }
 
-        let resp = builder.send().await.map_err(|_| {
+        let mut resp = builder.send().await.map_err(|_| {
             ProviderError::Network("Could not reach the provider right now.".into())
         })?;
+
+        if resp
+            .content_length()
+            .is_some_and(|len| len > Self::MAX_RESPONSE_BYTES as u64)
+        {
+            return Err(ProviderError::InvalidResponse(
+                "Provider response exceeded maximum allowed size.".into(),
+            ));
+        }
 
         let status = resp.status().as_u16();
         let mut headers = BTreeMap::new();
@@ -194,11 +206,19 @@ impl HttpClient for ReqwestHttpClient {
                 headers.insert(k.as_str().to_ascii_lowercase(), val.to_string());
             }
         }
-        let body = resp
-            .bytes()
+        let mut body = Vec::new();
+        while let Some(chunk) = resp
+            .chunk()
             .await
             .map_err(|_| ProviderError::Network("Failed reading response body.".into()))?
-            .to_vec();
+        {
+            if body.len().saturating_add(chunk.len()) > Self::MAX_RESPONSE_BYTES {
+                return Err(ProviderError::InvalidResponse(
+                    "Provider response exceeded maximum allowed size.".into(),
+                ));
+            }
+            body.extend_from_slice(&chunk);
+        }
 
         Ok(HttpResponse {
             status,
@@ -581,8 +601,16 @@ impl FileAccess for OsFileAccess {
         let mut f = File::open(path)?;
         f.seek(SeekFrom::Start(offset))?;
         let mut buf = vec![0u8; max_len];
-        let n = f.read(&mut buf)?;
-        buf.truncate(n);
+        let mut filled = 0usize;
+        while filled < max_len {
+            match f.read(&mut buf[filled..]) {
+                Ok(0) => break,
+                Ok(n) => filled += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        buf.truncate(filled);
         Ok(buf)
     }
 
@@ -642,6 +670,57 @@ pub trait ProcessRunner: Send + Sync {
 pub struct OsProcessRunner;
 
 impl OsProcessRunner {
+    /// Maximum stdout/stderr bytes captured per child process (8 MiB, matching macOS `ChildProcess`).
+    const MAX_OUTPUT_BYTES: usize = 8 << 20;
+    /// Maximum lines collected during an interactive `converse` exchange.
+    const MAX_CONVERSE_LINES: usize = 65_536;
+    /// Dynamic-loader and interpreter hook variables stripped before spawning child CLIs.
+    const STRIPPED_ENV_VARS: &'static [&'static str] = &[
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "LD_AUDIT",
+        "DYLD_INSERT_LIBRARIES",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_FRAMEWORK_PATH",
+        "DYLD_FALLBACK_LIBRARY_PATH",
+        "BASH_ENV",
+        "ENV",
+        "NODE_OPTIONS",
+        "PYTHONSTARTUP",
+        "PYTHONPATH",
+        "RUBYOPT",
+        "PERL5OPT",
+        "GCONV_PATH",
+        "HOSTALIASES",
+        "LOCALDOMAIN",
+        "RES_OPTIONS",
+    ];
+
+    fn sanitize_env(cmd: &mut Command) {
+        for key in Self::STRIPPED_ENV_VARS {
+            cmd.env_remove(key);
+        }
+    }
+
+    async fn read_bounded<R: AsyncRead + Unpin>(
+        mut reader: R,
+        limit: usize,
+    ) -> std::io::Result<Vec<u8>> {
+        let mut out = Vec::new();
+        let mut buf = [0u8; 8192];
+        loop {
+            let n = reader.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            if out.len() < limit {
+                let take = n.min(limit - out.len());
+                out.extend_from_slice(&buf[..take]);
+            }
+        }
+        Ok(out)
+    }
+
     fn search_dirs() -> Vec<PathBuf> {
         let mut dirs_list = Vec::new();
         if let Ok(path_var) = std::env::var("PATH") {
@@ -714,6 +793,7 @@ impl ProcessRunner for OsProcessRunner {
         timeout: Duration,
     ) -> Result<ProcessOutput, ProviderError> {
         let mut cmd = Command::new(executable);
+        Self::sanitize_env(&mut cmd);
         cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -723,27 +803,47 @@ impl ProcessRunner for OsProcessRunner {
             cmd.env(k, v);
         }
 
-        let child = cmd.spawn().map_err(|e| {
+        let mut child = cmd.spawn().map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 ProviderError::NotInstalled(format!(
                     "Executable {} was not found.",
                     executable.display()
                 ))
             } else {
-                ProviderError::Network(format!("Could not start process: {e}"))
+                ProviderError::Network(SecretRedactor::redact(&format!(
+                    "Could not start process: {e}"
+                )))
             }
         })?;
 
-        let output = tokio::time::timeout(timeout, child.wait_with_output())
+        let stdout_pipe = child.stdout.take();
+        let stderr_pipe = child.stderr.take();
+        let fut = async {
+            let out_fut = async {
+                match stdout_pipe {
+                    Some(p) => Self::read_bounded(p, Self::MAX_OUTPUT_BYTES).await,
+                    None => Ok(Vec::new()),
+                }
+            };
+            let err_fut = async {
+                match stderr_pipe {
+                    Some(p) => Self::read_bounded(p, Self::MAX_OUTPUT_BYTES).await,
+                    None => Ok(Vec::new()),
+                }
+            };
+            let (stdout, stderr, status) = tokio::join!(out_fut, err_fut, child.wait());
+            let status = status?;
+            Ok::<ProcessOutput, std::io::Error>(ProcessOutput {
+                exit_code: status.code().unwrap_or(-1),
+                stdout: stdout?,
+                stderr: stderr?,
+            })
+        };
+
+        tokio::time::timeout(timeout, fut)
             .await
             .map_err(|_| ProviderError::Network("The CLI timed out before answering.".into()))?
-            .map_err(|_| ProviderError::Network("Failed reading CLI output.".into()))?;
-
-        Ok(ProcessOutput {
-            exit_code: output.status.code().unwrap_or(-1),
-            stdout: output.stdout,
-            stderr: output.stderr,
-        })
+            .map_err(|_| ProviderError::Network("Failed reading CLI output.".into()))
     }
 
     async fn converse(
@@ -756,6 +856,7 @@ impl ProcessRunner for OsProcessRunner {
         is_complete: Box<dyn for<'a> Fn(&'a str) -> bool + Send + Sync>,
     ) -> Result<Vec<String>, ProviderError> {
         let mut cmd = Command::new(executable);
+        Self::sanitize_env(&mut cmd);
         cmd.args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -772,7 +873,9 @@ impl ProcessRunner for OsProcessRunner {
                     executable.display()
                 ))
             } else {
-                ProviderError::Network(format!("Could not start process: {e}"))
+                ProviderError::Network(SecretRedactor::redact(&format!(
+                    "Could not start process: {e}"
+                )))
             }
         })?;
 
@@ -792,8 +895,15 @@ impl ProcessRunner for OsProcessRunner {
 
             let mut reader = BufReader::new(stdout).lines();
             let mut collected = Vec::new();
+            let mut total_bytes = 0usize;
             while let Ok(Some(line)) = reader.next_line().await {
                 let done = is_complete(&line);
+                total_bytes = total_bytes.saturating_add(line.len());
+                if total_bytes > Self::MAX_OUTPUT_BYTES
+                    || collected.len() >= Self::MAX_CONVERSE_LINES
+                {
+                    break;
+                }
                 collected.push(line);
                 if done {
                     break;
@@ -1212,5 +1322,48 @@ mod tests {
         let secret = store.get_secret("svc", None).await.unwrap().unwrap();
         assert_eq!(format!("{secret:?}"), "SecretString([REDACTED])");
         assert_eq!(format!("{secret}"), "[REDACTED]");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn os_process_runner_strips_dangerous_loader_env_vars() {
+        let runner = OsProcessRunner;
+        // Confirm sanitize_env removes loader/interpreter variables from child processes.
+        let mut cmd = Command::new("/usr/bin/env");
+        cmd.env("LD_PRELOAD", "/tmp/evil.so")
+            .env("DYLD_INSERT_LIBRARIES", "/tmp/evil.dylib")
+            .env("NODE_OPTIONS", "--require /tmp/evil.js");
+        OsProcessRunner::sanitize_env(&mut cmd);
+        let out = cmd.output().await.unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!text.contains("LD_PRELOAD="));
+        assert!(!text.contains("DYLD_INSERT_LIBRARIES="));
+        assert!(!text.contains("NODE_OPTIONS="));
+
+        // Verify OsProcessRunner::run works and bounds output cleanly.
+        let res = runner
+            .run(
+                Path::new("/bin/echo"),
+                &["cupo-ok"],
+                &[],
+                Duration::from_secs(5),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.exit_code, 0);
+        assert_eq!(res.stdout_str().trim(), "cupo-ok");
+    }
+
+    #[test]
+    fn os_file_access_read_range_reads_exact_span() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("sample.bin");
+        let payload: Vec<u8> = (0u8..=255).cycle().take(8192).collect();
+        fs::write(&path, &payload).unwrap();
+
+        let files = OsFileAccess;
+        let slice = files.read_range(&path, 128, 4096).unwrap();
+        assert_eq!(slice.len(), 4096);
+        assert_eq!(slice, payload[128..128 + 4096]);
     }
 }
