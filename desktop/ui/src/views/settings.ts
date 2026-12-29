@@ -439,8 +439,8 @@ function renderAboutTab(state: UIState): string {
     <p class="about-legal">Cupo is open source, released under the MIT License.</p>
     <p class="about-legal">Cupo is an independent tool and is not affiliated with Anthropic, OpenAI, Google or xAI.</p>
     <div class="about-links">
-      <button type="button" class="btn btn-subtle btn-xs" data-action="open-url" data-url="https://github.com/danielcosenza/Cupo">Source Code</button>
-      <button type="button" class="btn btn-subtle btn-xs" data-action="open-url" data-url="https://github.com/danielcosenza/Cupo/issues">Support</button>
+      <button type="button" class="btn btn-subtle btn-xs" data-action="open-url" data-url="https://github.com/dgcosenza/cupo">Source Code</button>
+      <button type="button" class="btn btn-subtle btn-xs" data-action="open-url" data-url="https://github.com/dgcosenza/cupo/issues">Support</button>
     </div>
   </div>`;
 }

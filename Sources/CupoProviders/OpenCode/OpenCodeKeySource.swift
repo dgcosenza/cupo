@@ -58,9 +58,12 @@ enum OpenCodeKeySource {
         return openRouterKey(inEnvText: String(decoding: data, as: UTF8.self))
     }
 
-    /// The key of OpenCode's auth file. A file that is missing or cannot be read holds no key.
+    /// The key of OpenCode's auth file. A file that is missing, unreadable, or larger than `maximumKeysFileBytes` holds no key.
     private static func authFileKey(at file: URL, in environment: ProviderEnvironment) -> String? {
-        guard let data = try? environment.files.contents(of: file) else { return nil }
+        guard let data = try? environment.files.read(from: file, offset: 0, maxLength: maximumKeysFileBytes + 1),
+              data.count <= maximumKeysFileBytes else {
+            return nil
+        }
         return openRouterKey(inAuthData: data)
     }
 

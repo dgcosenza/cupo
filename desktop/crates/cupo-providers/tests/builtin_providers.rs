@@ -1360,3 +1360,199 @@ async fn grok_bot_supports_kblob_coexistence_crlf_malformed_guards_and_bounded_r
     assert!(matches!(err_bad, ProviderError::InvalidResponse(_)));
     assert!(!format!("{err_bad:?}").contains("FAKE-GROKBOT-SECRET"));
 }
+
+#[tokio::test]
+async fn claude_code_does_not_retry_duplicate_401_after_preflight_renewal() {
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    struct RenewingRunner {
+        secrets: Arc<FakeSecretStore>,
+        calls: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl cupo_providers::ProcessRunner for RenewingRunner {
+        fn locate(&self, tool_name: &str) -> Option<PathBuf> {
+            (tool_name == "claude").then(|| PathBuf::from("/usr/bin/claude"))
+        }
+
+        async fn run(
+            &self,
+            _executable: &Path,
+            _args: &[&str],
+            _env_overrides: &[(&str, &str)],
+            _timeout: Duration,
+        ) -> Result<cupo_providers::ProcessOutput, ProviderError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            // Simulate `claude -p /usage` refreshing credentials in keychain.
+            self.secrets.insert(
+                ClaudeCodeProvider::DEFAULT_KEYCHAIN_SERVICE,
+                None,
+                r#"{"claudeAiOauth":{"accessToken":"sk-ant-renewed","expiresAt":4102444800000}}"#,
+            );
+            Ok(cupo_providers::ProcessOutput {
+                exit_code: 0,
+                stdout: b"{}".to_vec(),
+                stderr: Vec::new(),
+            })
+        }
+
+        async fn converse(
+            &self,
+            _executable: &Path,
+            _args: &[&str],
+            _env_overrides: &[(&str, &str)],
+            _stdin_lines: &[String],
+            _timeout: Duration,
+            _is_complete: Box<dyn for<'a> Fn(&'a str) -> bool + Send + Sync>,
+        ) -> Result<Vec<String>, ProviderError> {
+            Ok(Vec::new())
+        }
+    }
+
+    let now = Utc.with_ymd_and_hms(2026, 10, 12, 15, 0, 0).unwrap();
+    let http = Arc::new(FakeHttpClient::new());
+    // Usage call with the freshly renewed token returns 401 -> must NOT retry a duplicate request.
+    http.enqueue(Ok(HttpResponse {
+        status: 401,
+        headers: BTreeMap::new(),
+        body: b"{}".to_vec(),
+    }));
+    http.enqueue(Ok(HttpResponse {
+        status: 401,
+        headers: BTreeMap::new(),
+        body: b"{}".to_vec(),
+    }));
+
+    let secrets = Arc::new(FakeSecretStore::new());
+    // expiresAt is in the past (2020) so pre-flight renewal triggers.
+    secrets.insert(
+        ClaudeCodeProvider::DEFAULT_KEYCHAIN_SERVICE,
+        None,
+        r#"{"claudeAiOauth":{"accessToken":"sk-ant-expired","expiresAt":1577836800000}}"#,
+    );
+    let runner = Arc::new(RenewingRunner {
+        secrets: secrets.clone(),
+        calls: AtomicUsize::new(0),
+    });
+
+    let env = ProviderEnv {
+        http: http.clone(),
+        secrets,
+        files: Arc::new(InMemoryFileAccess::new()),
+        processes: runner.clone(),
+        clock: Arc::new(FixedClock(now)),
+        home_dir: PathBuf::from("/Users/tester"),
+        user_agent: "Cupo/1.0".into(),
+        env_vars: BTreeMap::new(),
+    };
+    let acc = AgentAccount::new("Claude", ProviderKind::ClaudeCode);
+    let err = ClaudeCodeProvider
+        .fetch_usage(&acc, &env)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, ProviderError::NeedsAuthentication(_)));
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 1);
+    // Exactly 1 HTTP usage request (no duplicate 401 retry after pre-flight renewal).
+    assert_eq!(http.recorded_requests().len(), 1);
+}
+
+#[tokio::test]
+async fn opencode_openrouter_key_supports_last_assignment_comments_and_auth_json_fallback() {
+    let tmp = TempDir::new().unwrap();
+    let db_path = tmp.path().join("opencode.db");
+    let now = Utc.with_ymd_and_hms(2026, 10, 12, 15, 0, 0).unwrap();
+    let msg_ts = (now - chrono::Duration::minutes(30)).timestamp_millis();
+
+    let conn = Connection::open(&db_path).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE session_message (time_created INTEGER, type TEXT, data TEXT);",
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO session_message VALUES (?1, 'assistant', ?2)",
+        rusqlite::params![
+            msg_ts,
+            r#"{"model":{"providerID":"openrouter","id":"qwen"},"tokens":{"input":1000,"output":500,"cache":{"read":0,"write":0}},"cost":0.01}"#
+        ],
+    )
+    .unwrap();
+    drop(conn);
+
+    // keys.env with earlier key overridden by later export with inline comment
+    let keys_dir = tmp.path().join(".config").join("opencode");
+    std::fs::create_dir_all(&keys_dir).unwrap();
+    std::fs::write(
+        keys_dir.join("keys.env"),
+        "OPENROUTER_API_KEY=OLD-KEY\nexport OPENROUTER_API_KEY=NEW-KEY # trailing comment\n",
+    )
+    .unwrap();
+
+    let http = Arc::new(FakeHttpClient::new());
+    http.enqueue(Ok(HttpResponse {
+        status: 200,
+        headers: BTreeMap::new(),
+        body: br#"{"data":{"label":"or-new","limit":10,"limit_remaining":8,"is_free_tier":false}}"#
+            .to_vec(),
+    }));
+
+    let mut acc = AgentAccount::new("OpenCode", ProviderKind::OpenCode);
+    acc.settings.insert(
+        ProviderSettingKey::DATABASE_PATH.to_string(),
+        db_path.to_string_lossy().to_string(),
+    );
+
+    let env = ProviderEnv {
+        http: http.clone(),
+        secrets: Arc::new(FakeSecretStore::new()),
+        files: Arc::new(cupo_providers::OsFileAccess),
+        processes: Arc::new(FakeProcessRunner::new()),
+        clock: Arc::new(FixedClock(now)),
+        home_dir: tmp.path().to_path_buf(),
+        user_agent: "Cupo/1.0".into(),
+        env_vars: BTreeMap::new(),
+    };
+    let _ = OpenCodeProvider.fetch_usage(&acc, &env).await.unwrap();
+    let auth_hdr = http.recorded_requests()[0]
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("authorization"))
+        .map(|(_, v)| v.clone());
+    assert_eq!(auth_hdr.as_deref(), Some("Bearer NEW-KEY"));
+
+    // Empty last assignment clears keys.env and falls back to auth.json
+    std::fs::write(
+        keys_dir.join("keys.env"),
+        "OPENROUTER_API_KEY=STALE\nOPENROUTER_API_KEY=\n",
+    )
+    .unwrap();
+    let auth_dir = tmp.path().join(".local").join("share").join("opencode");
+    std::fs::create_dir_all(&auth_dir).unwrap();
+    std::fs::write(
+        auth_dir.join("auth.json"),
+        r#"{"openrouter":{"type":"api","key":"AUTH-JSON-KEY"}}"#,
+    )
+    .unwrap();
+
+    let http2 = Arc::new(FakeHttpClient::new());
+    http2.enqueue(Ok(HttpResponse {
+        status: 200,
+        headers: BTreeMap::new(),
+        body:
+            br#"{"data":{"label":"or-auth","limit":10,"limit_remaining":9,"is_free_tier":false}}"#
+                .to_vec(),
+    }));
+    let env2 = ProviderEnv {
+        http: http2.clone(),
+        ..env
+    };
+    let _ = OpenCodeProvider.fetch_usage(&acc, &env2).await.unwrap();
+    let auth_hdr2 = http2.recorded_requests()[0]
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("authorization"))
+        .map(|(_, v)| v.clone());
+    assert_eq!(auth_hdr2.as_deref(), Some("Bearer AUTH-JSON-KEY"));
+}

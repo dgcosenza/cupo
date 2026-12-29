@@ -991,7 +991,7 @@ impl AppEngine {
                 self.storage.load_history(acc.id).unwrap_or_default()
             };
             let acc_id = upper_uuid(acc.id);
-            let safe_name = acc.name.replace('"', "\"\"");
+            let safe_name = sanitize_csv_cell(&acc.name);
             for pt in points {
                 let ts = pt
                     .timestamp
@@ -1000,7 +1000,7 @@ impl AppEngine {
                     .resets_at
                     .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
                     .unwrap_or_default();
-                let safe_win = pt.window_id.replace('"', "\"\"");
+                let safe_win = sanitize_csv_cell(&pt.window_id);
                 rows.push(format!(
                     "\"{acc_id}\",\"{safe_name}\",\"{safe_win}\",\"{ts}\",{:.4},\"{resets}\"",
                     pt.used_fraction
@@ -1041,6 +1041,13 @@ impl AppEngine {
     /// Runs `ai-rewire` non-blockingly and returns the updated structured status DTO.
     /// Gracefully returns `available: false` ("Not installed") without crashing when absent.
     pub async fn run_ai_rewire(&self) -> Result<AiRewireStatusDto, String> {
+        self.ai_rewire_action(AiRewireActionRequest::Rebuild).await
+    }
+
+    pub async fn ai_rewire_action(
+        &self,
+        req: AiRewireActionRequest,
+    ) -> Result<AiRewireStatusDto, String> {
         if self
             .ai_rewire_running
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -1060,13 +1067,6 @@ impl AppEngine {
         }
         let _guard = RunningFlagGuard(&self.ai_rewire_running);
 
-        self.ai_rewire_action(AiRewireActionRequest::Rebuild).await
-    }
-
-    pub async fn ai_rewire_action(
-        &self,
-        req: AiRewireActionRequest,
-    ) -> Result<AiRewireStatusDto, String> {
         if self.is_demo {
             let mut st = self.state.lock().await;
             let ar = &mut st.demo_ai_rewire;
@@ -1548,6 +1548,20 @@ fn non_empty(s: &str) -> Option<String> {
     }
 }
 
+/// Neutralizes CSV spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r` — including
+/// after leading whitespace) and escapes embedded double quotes.
+fn sanitize_csv_cell(raw: &str) -> String {
+    let trimmed_start = raw.trim_start_matches([' ', '\t', '\r', '\n']);
+    let needs_prefix = raw.starts_with(['=', '+', '-', '@', '\t', '\r'])
+        || trimmed_start.starts_with(['=', '+', '-', '@']);
+    let neutralized = if needs_prefix {
+        format!("'{raw}")
+    } else {
+        raw.to_string()
+    };
+    neutralized.replace('"', "\"\"")
+}
+
 fn unavailable_ai_rewire(status_text: impl Into<String>) -> AiRewireStatusDto {
     AiRewireStatusDto {
         available: false,
@@ -1826,5 +1840,50 @@ mod tests {
         assert!(after.available);
         assert!(!after.running);
         assert!(after.status_text.contains("rebuilt"));
+    }
+
+    #[tokio::test]
+    async fn csv_export_neutralizes_spreadsheet_formula_injection() {
+        let tmp = TempDir::new().unwrap();
+        let engine = AppEngine::initialize(false, Some(tmp.path()));
+        let now = Utc::now();
+        let mw_id = Uuid::new_v4();
+        let mut acc =
+            AgentAccount::new("=HYPERLINK(\"http://evil.example\")", ProviderKind::Manual);
+        acc.manual_windows.push(ManualWindow {
+            id: mw_id,
+            title: "Daily".into(),
+            kind: WindowKind::Daily,
+            period_seconds: 86_400.0,
+            anchor: now + chrono::Duration::hours(4),
+            used_percent: 25.0,
+            used_updated_at: now,
+            follows_calendar_month: false,
+            schedule_is_placeholder: false,
+        });
+        let acc_id = upper_uuid(acc.id);
+        engine.save_account(acc).await.unwrap();
+        engine
+            .update_manual_usage(
+                &acc_id,
+                &[ManualWindowUpdate {
+                    id: mw_id,
+                    used_percent: Some(50.0),
+                    anchor: now + chrono::Duration::hours(4),
+                    schedule_is_placeholder: false,
+                }],
+            )
+            .await
+            .unwrap();
+
+        let csv = engine.export_history_csv().await.unwrap();
+        assert!(
+            csv.contains("\"'=HYPERLINK(\"\"http://evil.example\"\")\""),
+            "Formula payload must be neutralized with leading apostrophe: {csv}"
+        );
+        assert_eq!(sanitize_csv_cell("  +SUM(1,2)"), "'  +SUM(1,2)");
+        assert_eq!(sanitize_csv_cell("-1+1"), "'-1+1");
+        assert_eq!(sanitize_csv_cell("@cmd"), "'@cmd");
+        assert_eq!(sanitize_csv_cell("Normal Name"), "Normal Name");
     }
 }

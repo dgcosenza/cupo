@@ -463,8 +463,8 @@ impl UsageProvider for ClaudeCodeProvider {
         if response.status == 401 {
             if !renewed {
                 session = Self::renew_session(account, env).await?;
+                response = Self::send_usage_request(&session.access_token, env).await?;
             }
-            response = Self::send_usage_request(&session.access_token, env).await?;
             if response.status == 401 {
                 return Err(ProviderError::NeedsAuthentication(
                     "Your Claude Code session was rejected. Run `claude` to sign in again.".into(),
