@@ -49,10 +49,15 @@ impl OpenCodeProvider {
     const LOG_LEVEL: &'static str = "level=ERROR";
     const MAX_LOG_SCAN_BYTES: u64 = 16 << 20;
     const LOG_CHUNK_BYTES: usize = 1 << 20;
+    const MAX_KEYS_FILE_BYTES: usize = 1 << 20;
     const OPENROUTER_KEY_URL: &'static str = "https://openrouter.ai/api/v1/key";
 
     pub fn default_database_path(env: &ProviderEnv) -> PathBuf {
         env.home(&[".local", "share", "opencode", "opencode.db"])
+    }
+
+    pub fn default_auth_file(env: &ProviderEnv) -> PathBuf {
+        env.home(&[".local", "share", "opencode", "auth.json"])
     }
 
     pub fn default_log_path(env: &ProviderEnv) -> PathBuf {
@@ -205,6 +210,72 @@ impl OpenCodeProvider {
         })
     }
 
+    fn parse_openrouter_env_text(text: &str) -> Option<String> {
+        let mut last_key: Option<String> = None;
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let stripped = if let Some(after) = trimmed.strip_prefix("export") {
+                if after.starts_with(char::is_whitespace) {
+                    after.trim_start()
+                } else {
+                    trimmed
+                }
+            } else {
+                trimmed
+            };
+            let Some((k, raw)) = stripped.split_once('=') else {
+                continue;
+            };
+            if k.trim() != "OPENROUTER_API_KEY" {
+                continue;
+            }
+            let raw_trimmed = raw.trim();
+            let val = if let Some(quote) = raw_trimmed
+                .chars()
+                .next()
+                .filter(|&c| c == '"' || c == '\'')
+            {
+                raw_trimmed[quote.len_utf8()..]
+                    .split(quote)
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+            } else {
+                // Strip inline `#` comment when at start or preceded by whitespace.
+                let mut end = raw_trimmed.len();
+                let mut prev_ws = true;
+                for (idx, ch) in raw_trimmed.char_indices() {
+                    if ch == '#' && prev_ws {
+                        end = idx;
+                        break;
+                    }
+                    prev_ws = ch.is_whitespace();
+                }
+                raw_trimmed[..end].trim()
+            };
+            last_key = if val.is_empty() {
+                None
+            } else {
+                Some(val.to_string())
+            };
+        }
+        last_key
+    }
+
+    fn read_bounded_file(path: &Path, env: &ProviderEnv) -> Option<Vec<u8>> {
+        let bytes = env
+            .files
+            .read_range(path, 0, Self::MAX_KEYS_FILE_BYTES + 1)
+            .ok()?;
+        if bytes.len() > Self::MAX_KEYS_FILE_BYTES {
+            return None;
+        }
+        Some(bytes)
+    }
+
     fn read_openrouter_key(account: &AgentAccount, env: &ProviderEnv) -> Option<SecretString> {
         let mut candidates = Vec::new();
         if let Some(custom) = account.setting(ProviderSettingKey::KEYS_FILE_PATH) {
@@ -213,27 +284,37 @@ impl OpenCodeProvider {
         candidates.push(Self::default_keys_file(env));
 
         for path in candidates {
-            if let Ok(bytes) = env.files.read_bytes(&path) {
+            if let Some(bytes) = Self::read_bounded_file(&path, env) {
                 let text = String::from_utf8_lossy(&bytes);
-                for line in text.lines() {
-                    let trimmed = line.trim();
-                    if trimmed.is_empty() || trimmed.starts_with('#') {
-                        continue;
-                    }
-                    let stripped = trimmed.strip_prefix("export ").unwrap_or(trimmed).trim();
-                    if let Some((k, v)) = stripped.split_once('=') {
-                        if k.trim() == "OPENROUTER_API_KEY" {
-                            let val = v.trim().trim_matches('"').trim_matches('\'').trim();
-                            if !val.is_empty() {
-                                return Some(SecretString::new(val));
-                            }
-                        }
+                if let Some(key) = Self::parse_openrouter_env_text(&text) {
+                    return Some(SecretString::new(key));
+                }
+            }
+        }
+        if let Some(bytes) = Self::read_bounded_file(&Self::default_auth_file(env), env) {
+            if let Ok(root) = serde_json::from_slice::<Value>(&bytes) {
+                let entry = root.get("openrouter");
+                let is_api = entry
+                    .and_then(|e| e.get("type"))
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|t| t == "api");
+                if is_api {
+                    if let Some(key) = entry
+                        .and_then(|e| e.get("key"))
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        return Some(SecretString::new(key));
                     }
                 }
             }
         }
         if let Some(env_val) = env.env_var("OPENROUTER_API_KEY") {
-            return Some(SecretString::new(env_val.trim()));
+            let trimmed = env_val.trim();
+            if !trimmed.is_empty() {
+                return Some(SecretString::new(trimmed));
+            }
         }
         None
     }

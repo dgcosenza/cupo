@@ -493,4 +493,57 @@ import CupoTestSupport
             Issue.record("Unexpected error: \(error)")
         }
     }
+
+    @Test func detectIgnoresOpenCodeFilesWithoutOpenRouterKey() async {
+        let parts = TestEnvironment.make()
+        parts.files.setFile(
+            URL(fileURLWithPath: "/Users/tester/.config/opencode/keys.env"),
+            "OTHER_API_KEY=something\n"
+        )
+        parts.files.setFile(
+            URL(fileURLWithPath: "/Users/tester/.local/share/opencode/auth.json"),
+            #"{"anthropic":{"type":"api","key":"FAKE-OTHER"}}"#
+        )
+        let provider = OpenRouterProvider()
+        let result = await provider.detect(in: parts.environment)
+        #expect(!result.isDetected)
+    }
+
+    @Test func detectAndFetchUseEnvironmentVariableFallback() async throws {
+        let parts = TestEnvironment.make(environmentVariables: ["OPENROUTER_API_KEY": "FAKE-ENV-KEY"])
+        parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
+        {"data":{"label":"env-key","limit":20,"limit_remaining":10,"limit_reset":"monthly"}}
+        """)
+        parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/credits", status: 200, json: """
+        {"data":{"total_credits":20,"total_usage":10}}
+        """)
+        let provider = OpenRouterProvider()
+        #expect(await provider.detect(in: parts.environment).isDetected)
+        let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
+        let reading = try await provider.fetchUsage(for: account, in: parts.environment)
+        #expect(reading.accountLabel == "env-key")
+        #expect(parts.http.requests.first?.headers["Authorization"] == "Bearer FAKE-ENV-KEY")
+    }
+
+    @Test func keychainAndEnvPrecedenceOverOpenCodeFiles() async throws {
+        let parts = TestEnvironment.make(environmentVariables: ["OPENROUTER_API_KEY": "FAKE-ENV-KEY"])
+        parts.files.setFile(
+            URL(fileURLWithPath: "/Users/tester/.config/opencode/keys.env"),
+            "OPENROUTER_API_KEY=FAKE-FILE-KEY\n"
+        )
+        parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/key", status: 200, json: """
+        {"data":{"label":"k","limit":10,"limit_remaining":5}}
+        """)
+        parts.http.on("GET", urlContaining: "openrouter.ai/api/v1/credits", status: 200, json: """
+        {"data":{"total_credits":10,"total_usage":5}}
+        """)
+        let provider = OpenRouterProvider()
+        let account = AgentAccount(name: "OpenRouter", provider: .openRouter)
+        _ = try await provider.fetchUsage(for: account, in: parts.environment)
+        #expect(parts.http.requests.first?.headers["Authorization"] == "Bearer FAKE-ENV-KEY")
+
+        parts.keychain.setItem(service: "Cupo OpenRouter API key", secret: "FAKE-KEYCHAIN-KEY")
+        _ = try await provider.fetchUsage(for: account, in: parts.environment)
+        #expect(parts.http.requests.last(where: { $0.url.absoluteString.contains("/key") })?.headers["Authorization"] == "Bearer FAKE-KEYCHAIN-KEY")
+    }
 }

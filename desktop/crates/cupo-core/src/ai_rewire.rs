@@ -4,9 +4,10 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -89,6 +90,8 @@ pub struct AiRewireSkillEntry {
 impl AiRewireBridge {
     pub const DEFAULT_PROFILE_CAP_BYTES: usize = 1_375;
     pub const DEFAULT_OPERATING_MEMORY_CAP_BYTES: usize = 2_200;
+    pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
+    pub const MAX_OUTPUT_BYTES: usize = 4 << 20;
 
     /// Locates `ai-rewire` in `~/.local/bin/ai-rewire` or on `PATH`.
     pub fn discover() -> Option<Self> {
@@ -294,13 +297,51 @@ impl AiRewireBridge {
         args
     }
 
+    fn read_stream_bounded<R: Read + Send + 'static>(
+        reader: Option<R>,
+        cap: usize,
+    ) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let Some(mut r) = reader else {
+                return Vec::new();
+            };
+            let mut out = Vec::new();
+            let mut chunk = [0u8; 8192];
+            loop {
+                match r.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        if out.len() < cap {
+                            let take = n.min(cap - out.len());
+                            out.extend_from_slice(&chunk[..take]);
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+            }
+            out
+        })
+    }
+
     fn run_raw(&self, subcommand: &[&str]) -> Result<AiRewireOutput, AiRewireError> {
+        self.run_raw_with_timeout(subcommand, Self::DEFAULT_TIMEOUT)
+    }
+
+    fn run_raw_with_timeout(
+        &self,
+        subcommand: &[&str],
+        timeout: Duration,
+    ) -> Result<AiRewireOutput, AiRewireError> {
         if !self.binary.is_file() {
             return Err(AiRewireError::NotInstalled);
         }
         let args = self.build_args(subcommand);
         let mut cmd = Command::new(&self.binary);
-        cmd.args(&args);
+        cmd.args(&args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         cmd.env_clear();
         cmd.env("HOME", &self.home_dir);
         #[cfg(target_os = "windows")]
@@ -325,19 +366,54 @@ impl AiRewireBridge {
             cmd.env("LANG", "en_US.UTF-8");
         }
 
-        let output = cmd
-            .output()
+        let mut child = cmd
+            .spawn()
             .map_err(|e| AiRewireError::ExecutionFailed(SecretRedactor::redact(&e.to_string())))?;
 
-        let stdout = SecretRedactor::redact(&String::from_utf8_lossy(&output.stdout));
-        let stderr = SecretRedactor::redact(&String::from_utf8_lossy(&output.stderr));
-        if !output.status.success() {
+        let stdout_handle = Self::read_stream_bounded(child.stdout.take(), Self::MAX_OUTPUT_BYTES);
+        let stderr_handle = Self::read_stream_bounded(child.stderr.take(), Self::MAX_OUTPUT_BYTES);
+
+        let start = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(st)) => break st,
+                Ok(None) => {
+                    if start.elapsed() >= timeout {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        let _ = stdout_handle.join();
+                        let _ = stderr_handle.join();
+                        return Err(AiRewireError::ExecutionFailed(format!(
+                            "ai-rewire timed out after {}s.",
+                            timeout.as_secs()
+                        )));
+                    }
+                    std::thread::sleep(Duration::from_millis(25));
+                }
+                Err(e) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = stdout_handle.join();
+                    let _ = stderr_handle.join();
+                    return Err(AiRewireError::ExecutionFailed(SecretRedactor::redact(
+                        &e.to_string(),
+                    )));
+                }
+            }
+        };
+
+        let stdout_bytes = stdout_handle.join().unwrap_or_default();
+        let stderr_bytes = stderr_handle.join().unwrap_or_default();
+
+        let stdout = SecretRedactor::redact(&String::from_utf8_lossy(&stdout_bytes));
+        let stderr = SecretRedactor::redact(&String::from_utf8_lossy(&stderr_bytes));
+        if !status.success() {
             let combined = format!("{stdout}\n{stderr}").to_ascii_lowercase();
             if combined.contains("another ai-rewire run is active") {
                 return Err(AiRewireError::AlreadyRunning);
             }
             return Err(AiRewireError::CommandFailed {
-                code: output.status.code().unwrap_or(-1),
+                code: status.code().unwrap_or(-1),
                 stderr,
             });
         }
@@ -522,6 +598,28 @@ mod tests {
         assert_eq!(
             AiRewireBridge::find_binary_in(home, Some(OsStr::new(""))),
             Some(expected)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_raw_with_timeout_kills_hung_subprocess() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::TempDir::new().unwrap();
+        let script = tmp.path().join("hang-rewire");
+        fs::write(&script, b"#!/bin/sh\nsleep 30\n").unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+
+        let bridge = AiRewireBridge::with_paths(
+            script,
+            tmp.path().to_path_buf(),
+            tmp.path().join("AI-Brain"),
+        );
+        let started = Instant::now();
+        let res = bridge.run_raw_with_timeout(&["status"], Duration::from_millis(150));
+        assert!(started.elapsed() < Duration::from_secs(3));
+        assert!(
+            matches!(res, Err(AiRewireError::ExecutionFailed(msg)) if msg.contains("timed out"))
         );
     }
 }
