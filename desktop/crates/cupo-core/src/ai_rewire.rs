@@ -381,8 +381,11 @@ impl AiRewireBridge {
                     if start.elapsed() >= timeout {
                         let _ = child.kill();
                         let _ = child.wait();
-                        let _ = stdout_handle.join();
-                        let _ = stderr_handle.join();
+                        // Do not join reader threads on timeout: a grandchild process may
+                        // still hold the stdout/stderr write ends open (e.g. Linux /bin/sh
+                        // spawning a child), which would defeat the timeout deadline.
+                        drop(stdout_handle);
+                        drop(stderr_handle);
                         return Err(AiRewireError::ExecutionFailed(format!(
                             "ai-rewire timed out after {}s.",
                             timeout.as_secs()
@@ -393,8 +396,8 @@ impl AiRewireBridge {
                 Err(e) => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    let _ = stdout_handle.join();
-                    let _ = stderr_handle.join();
+                    drop(stdout_handle);
+                    drop(stderr_handle);
                     return Err(AiRewireError::ExecutionFailed(SecretRedactor::redact(
                         &e.to_string(),
                     )));
@@ -607,7 +610,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let tmp = tempfile::TempDir::new().unwrap();
         let script = tmp.path().join("hang-rewire");
-        fs::write(&script, b"#!/bin/sh\nsleep 30\n").unwrap();
+        fs::write(&script, b"#!/bin/sh\nsleep 5\n").unwrap();
         fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
 
         let bridge = AiRewireBridge::with_paths(
@@ -617,7 +620,7 @@ mod tests {
         );
         let started = Instant::now();
         let res = bridge.run_raw_with_timeout(&["status"], Duration::from_millis(150));
-        assert!(started.elapsed() < Duration::from_secs(3));
+        assert!(started.elapsed() < Duration::from_secs(2));
         assert!(
             matches!(res, Err(AiRewireError::ExecutionFailed(msg)) if msg.contains("timed out"))
         );
