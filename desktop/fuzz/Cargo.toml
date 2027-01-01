@@ -1,0 +1,19 @@
+[package]
+name = "cupo-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+cupo-core = { path = "../crates/cupo-core" }
+
+[[bin]]
+name = "fuzz_redactor"
+path = "fuzz_targets/fuzz_redactor.rs"
+test = false
+doc = false
+bench = false

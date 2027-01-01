@@ -6,6 +6,7 @@ members = [
     "crates/cupo-cli",
     "src-tauri",
 ]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "1.0.0"
