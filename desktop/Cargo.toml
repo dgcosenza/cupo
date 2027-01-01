@@ -19,7 +19,7 @@ cupo-core = { path = "crates/cupo-core" }
 cupo-providers = { path = "crates/cupo-providers" }
 async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
-dirs = "6"
+dirs = "7"
 fs2 = "0.4"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
