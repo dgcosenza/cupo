@@ -19,11 +19,11 @@ cupo-core = { path = "crates/cupo-core" }
 cupo-providers = { path = "crates/cupo-providers" }
 async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
-dirs = "6"
+dirs = "7"
 fs2 = "0.4"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
