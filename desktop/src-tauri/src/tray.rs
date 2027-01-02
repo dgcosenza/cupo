@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(rgba.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
 
         let green_pixels = rgba
-            .chunks_exact(4)
+            .as_chunks::<4>().0.iter()
             .filter(|px| px[0] == 0x30 && px[1] == 0xd1 && px[2] == 0x58 && px[3] > 180)
             .count();
         assert!(
@@ -255,6 +255,6 @@ mod tests {
 
         let offline = render_ring_gauge_rgba(None, None, true);
         assert_eq!(offline.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
-        assert!(offline.chunks_exact(4).any(|px| px[3] > 0));
+        assert!(offline.as_chunks::<4>().0.iter().any(|px| px[3] > 0));
     }
 }

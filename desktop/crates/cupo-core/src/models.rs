@@ -123,13 +123,12 @@ pub fn parse_flex_datetime(raw: &str) -> Option<DateTime<Utc>> {
     if let Ok(dt) = DateTime::parse_from_rfc3339(trimmed) {
         return Some(dt.with_timezone(&Utc));
     }
-    if let Ok(num) = trimmed.parse::<f64>() {
-        if num.is_finite() {
+    if let Ok(num) = trimmed.parse::<f64>()
+        && num.is_finite() {
             // Heuristic matching FlexibleDateParser: > 1e12 is milliseconds.
             let secs = if num.abs() >= 1e12 { num / 1000.0 } else { num };
             return datetime_from_unix_f64(secs);
         }
-    }
     None
 }
 
@@ -1218,11 +1217,10 @@ impl Serialize for SnapshotStatus {
 impl<'de> Deserialize<'de> for SnapshotStatus {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(deserializer)?;
-        if let Some(s) = value.as_str() {
-            if s == "ok" {
+        if let Some(s) = value.as_str()
+            && s == "ok" {
                 return Ok(Self::Ok);
             }
-        }
         let obj = value
             .as_object()
             .ok_or_else(|| serde::de::Error::custom("expected SnapshotStatus object"))?;

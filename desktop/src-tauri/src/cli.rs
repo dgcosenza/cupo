@@ -21,14 +21,13 @@ impl CliOptions {
     /// Parses CLI arguments (excluding argv[0]) and `CUPO_DEMO` environment variable.
     pub fn from_env() -> Self {
         let mut opts = Self::parse_args(std::env::args().skip(1));
-        if !opts.demo {
-            if let Ok(val) = std::env::var("CUPO_DEMO") {
+        if !opts.demo
+            && let Ok(val) = std::env::var("CUPO_DEMO") {
                 let lower = val.trim().to_ascii_lowercase();
                 if matches!(lower.as_str(), "1" | "true" | "yes" | "on") {
                     opts.demo = true;
                 }
             }
-        }
         opts
     }
 

@@ -122,12 +122,11 @@ fn spawn_refresh_loop(app: tauri::AppHandle) {
         // Brief startup delay so windows finish mounting before initial live refresh.
         tokio::time::sleep(Duration::from_secs(2)).await;
 
-        if let Some(engine) = app.try_state::<AppEngine>() {
-            if !engine.is_demo() {
+        if let Some(engine) = app.try_state::<AppEngine>()
+            && !engine.is_demo() {
                 let (payload, events) = engine.refresh_all().await;
                 commands::broadcast_state_and_notify(&app, &engine, &payload, &events);
             }
-        }
 
         while let Some(engine) = app.try_state::<AppEngine>() {
             let secs = engine.effective_refresh_interval_secs().await;

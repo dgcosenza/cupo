@@ -672,8 +672,8 @@ impl UsageProvider for GrokBotProvider {
         // 1. Real Grok Bot format: `<support_dir>/sand-client-persistence/<base32>.blob`
         //    or `<hash>.kblob` (Grok Bot 1.15.0+ keyed blob format)
         let persistence = dir.join(Self::PERSISTENCE_DIR);
-        if env.files.exists(&persistence) {
-            if let Some(entry) = Self::newest_weekly_usage_entry(&persistence, env)? {
+        if env.files.exists(&persistence)
+            && let Some(entry) = Self::newest_weekly_usage_entry(&persistence, env)? {
                 let bytes = env.files.read_bytes(&entry.path).map_err(|_| {
                     ProviderError::InvalidResponse("Could not read Grok Bot usage cache.".into())
                 })?;
@@ -687,7 +687,6 @@ impl UsageProvider for GrokBotProvider {
                 };
                 return Self::map_blob_body(payload);
             }
-        }
 
         // 2. Legacy `usage-cache.json` fallback
         let cache_file = dir.join("usage-cache.json");

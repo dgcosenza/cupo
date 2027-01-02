@@ -18,11 +18,10 @@ pub fn theme_dir_fingerprint(dir: &Path) -> Option<String> {
     let resolved = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let mut parts = vec![resolved.to_string_lossy().to_string()];
 
-    if let Some(parent) = dir.parent() {
-        if let Ok(name) = fs::read_to_string(parent.join("theme.name")) {
+    if let Some(parent) = dir.parent()
+        && let Ok(name) = fs::read_to_string(parent.join("theme.name")) {
             parts.push(name.trim().to_string());
         }
-    }
 
     for file in [
         "colors.toml",

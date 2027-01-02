@@ -50,11 +50,10 @@ impl ClaudeSession {
             .filter(|s| !s.is_empty());
         if let Some(sub) = sub {
             let pretty = title_case(sub);
-            if let Some(t) = tier {
-                if let Some(mult) = extract_tier_multiplier(t) {
+            if let Some(t) = tier
+                && let Some(mult) = extract_tier_multiplier(t) {
                     return Some(format!("{pretty} ({mult})"));
                 }
-            }
             return Some(pretty);
         }
         None
@@ -251,8 +250,8 @@ impl ClaudeCodeProvider {
                 ));
             }
         }
-        if let Some(extra) = root.get("extra_usage") {
-            if extra.get("is_enabled").and_then(Value::as_bool) == Some(true) {
+        if let Some(extra) = root.get("extra_usage")
+            && extra.get("is_enabled").and_then(Value::as_bool) == Some(true) {
                 let value = match extra.get("utilization").and_then(json_f64) {
                     Some(u) if u >= 0.0 => {
                         format!("{}% of the monthly limit used", u.round() as i64)
@@ -261,7 +260,6 @@ impl ClaudeCodeProvider {
                 };
                 facts.push(UsageFact::new("Extra usage", value));
             }
-        }
 
         Ok(ProviderReading {
             windows,
@@ -278,11 +276,10 @@ impl ClaudeCodeProvider {
         if let Some(arr) = root.get("limits").and_then(Value::as_array) {
             let mut from_limits: Vec<QuotaWindow> = Vec::new();
             for entry in arr {
-                if let Some(w) = Self::limit_window(entry, root) {
-                    if !from_limits.iter().any(|existing| existing.id == w.id) {
+                if let Some(w) = Self::limit_window(entry, root)
+                    && !from_limits.iter().any(|existing| existing.id == w.id) {
                         from_limits.push(w);
                     }
-                }
             }
             if !from_limits.is_empty() {
                 return from_limits;

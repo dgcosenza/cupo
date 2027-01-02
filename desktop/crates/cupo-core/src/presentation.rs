@@ -371,11 +371,10 @@ impl WindowRanking {
     pub fn most_constrained(windows: &[QuotaWindow]) -> Option<&QuotaWindow> {
         let mut best: Option<&QuotaWindow> = None;
         for window in windows.iter().filter(|w| Self::reports_usage(w)) {
-            if let Some(current) = best {
-                if !Self::is_more_constrained(window, current) {
+            if let Some(current) = best
+                && !Self::is_more_constrained(window, current) {
                     continue;
                 }
-            }
             best = Some(window);
         }
         best
@@ -678,14 +677,13 @@ impl Forecast {
         samples.sort_by_key(|p| p.timestamp);
 
         let min_span = Self::min_history_span(duration);
-        if samples.len() >= 2 {
-            if let Some(oldest) = samples.first() {
+        if samples.len() >= 2
+            && let Some(oldest) = samples.first() {
                 let span = (anchor - oldest.timestamp).num_milliseconds() as f64 / 1000.0;
                 if span >= min_span {
                     return Some((used - oldest.used_fraction) / (span / 3600.0));
                 }
             }
-        }
 
         let dur = duration?;
         let start = resets_at - chrono::Duration::milliseconds((dur * 1000.0).round() as i64);

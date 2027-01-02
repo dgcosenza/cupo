@@ -140,23 +140,20 @@ impl NotificationPlanner {
                 && before.is_none_or(WindowRanking::reports_usage);
 
             let mut candidates: Vec<UsageNotificationEvent> = Vec::new();
-            if is_comparable {
-                if let Some(ev) = Self::threshold_event(account, window, before, &thresholds) {
+            if is_comparable
+                && let Some(ev) = Self::threshold_event(account, window, before, &thresholds) {
                     candidates.push(ev);
                 }
-            }
             if let Some(ev) = Self::reset_event(account, window, before, settings) {
                 candidates.push(ev);
             }
-            if is_comparable {
-                if let Some(hist) = history {
-                    if let Some(ev) =
+            if is_comparable
+                && let Some(hist) = history
+                    && let Some(ev) =
                         Self::pace_event(account, window, current, hist, settings, now)
                     {
                         candidates.push(ev);
                     }
-                }
-            }
 
             for event in candidates {
                 if !ledger.delivered.contains_key(&event.id) && seen_ids.insert(event.id.clone()) {
@@ -270,11 +267,10 @@ impl NotificationPlanner {
         if window.used_fraction + Self::COMPARISON_TOLERANCE < Self::PACE_MINIMUM_USAGE {
             return None;
         }
-        if let Some(highest) = settings.normalized_warning_thresholds().into_iter().max() {
-            if window.used_fraction + Self::COMPARISON_TOLERANCE >= f64::from(highest) / 100.0 {
+        if let Some(highest) = settings.normalized_warning_thresholds().into_iter().max()
+            && window.used_fraction + Self::COMPARISON_TOLERANCE >= f64::from(highest) / 100.0 {
                 return None;
             }
-        }
         let forecast = Forecast::make(window, history, now, current.effective_data_date());
         if forecast.outlook != ForecastOutlook::WillRunOut {
             return None;

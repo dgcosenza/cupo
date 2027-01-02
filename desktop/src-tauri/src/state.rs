@@ -364,12 +364,11 @@ impl AppEngine {
                 .map(|a| a.id)
                 .collect();
             for id in enabled_ids {
-                if let Some(snap) = st.snapshots.get_mut(&id) {
-                    if snap.status.is_ok() {
+                if let Some(snap) = st.snapshots.get_mut(&id)
+                    && snap.status.is_ok() {
                         snap.fetched_at = now;
                         snap.last_success_at = Some(now);
                     }
-                }
             }
             return (self.build_payload(&st), Vec::new());
         }
@@ -424,12 +423,11 @@ impl AppEngine {
 
         if self.is_demo {
             let mut st = self.state.lock().await;
-            if let Some(snap) = st.snapshots.get_mut(&account_id) {
-                if snap.status.is_ok() {
+            if let Some(snap) = st.snapshots.get_mut(&account_id)
+                && snap.status.is_ok() {
                     snap.fetched_at = now;
                     snap.last_success_at = Some(now);
                 }
-            }
             return Ok((self.build_payload(&st), Vec::new()));
         }
 
@@ -581,11 +579,10 @@ impl AppEngine {
         if let Some(acc) = st.accounts.iter_mut().find(|a| a.id == account_id) {
             acc.is_enabled = enabled.unwrap_or(!acc.is_enabled);
         }
-        if !self.is_demo {
-            if let Err(e) = self.storage.save_accounts(&st.accounts) {
+        if !self.is_demo
+            && let Err(e) = self.storage.save_accounts(&st.accounts) {
                 st.storage_warning = Some(SecretRedactor::redact(&e.to_string()));
             }
-        }
         Ok(self.build_payload(&st))
     }
 
@@ -598,11 +595,10 @@ impl AppEngine {
             st.accounts.drain(..).map(|a| (a.id, a)).collect();
         let mut next = Vec::with_capacity(by_id.len());
         for raw_id in ordered_ids {
-            if let Ok(id) = Uuid::parse_str(raw_id) {
-                if let Some(acc) = by_id.remove(&id) {
+            if let Ok(id) = Uuid::parse_str(raw_id)
+                && let Some(acc) = by_id.remove(&id) {
                     next.push(acc);
                 }
-            }
         }
         for (_, rem) in by_id {
             next.push(rem);
@@ -612,11 +608,10 @@ impl AppEngine {
         }
         st.accounts = next;
 
-        if !self.is_demo {
-            if let Err(e) = self.storage.save_accounts(&st.accounts) {
+        if !self.is_demo
+            && let Err(e) = self.storage.save_accounts(&st.accounts) {
                 st.storage_warning = Some(SecretRedactor::redact(&e.to_string()));
             }
-        }
         Ok(self.build_payload(&st))
     }
 
@@ -704,8 +699,8 @@ impl AppEngine {
     pub async fn test_connection(&self, account: &AgentAccount) -> TestConnectionResult {
         let now = Utc::now();
         let desc = ProviderCatalog::descriptor(account.provider);
-        if self.is_demo {
-            if let Some(spec) = DemoCatalog::accounts()
+        if self.is_demo
+            && let Some(spec) = DemoCatalog::accounts()
                 .into_iter()
                 .find(|s| s.id == account.id || s.kind == account.provider)
             {
@@ -732,7 +727,6 @@ impl AppEngine {
                     }
                 }
             }
-        }
 
         if desc.is_manually_tracked {
             let snap = build_manual_snapshot(account, now);

@@ -358,16 +358,13 @@ impl FileAppStorage {
         let prefix = format!("{}.corrupt-", file_label(path));
         if let Ok(entries) = fs::read_dir(parent) {
             for entry in entries.flatten() {
-                if let Some(name) = entry.file_name().to_str() {
-                    if name.starts_with(&prefix) {
-                        if let Ok(existing) = fs::read(entry.path()) {
-                            if existing == bytes {
+                if let Some(name) = entry.file_name().to_str()
+                    && name.starts_with(&prefix)
+                        && let Ok(existing) = fs::read(entry.path())
+                            && existing == bytes {
                                 let _ = set_file_permissions_0600(&entry.path());
                                 return Ok(());
                             }
-                        }
-                    }
-                }
             }
         }
         let target = self.quarantine_path(path)?;
@@ -513,13 +510,11 @@ impl FileAppStorage {
             Self::MAX_HISTORY_POINTS_PER_ACCOUNT,
         );
 
-        if self.may_change_files {
-            if let Ok(encoded) = encode_history_jsonl(&kept) {
-                if self.write_atomic(&url, &encoded).is_ok() && had_legacy {
+        if self.may_change_files
+            && let Ok(encoded) = encode_history_jsonl(&kept)
+                && self.write_atomic(&url, &encoded).is_ok() && had_legacy {
                     let _ = fs::remove_file(&legacy_url);
                 }
-            }
-        }
         Ok(kept)
     }
 }
@@ -834,12 +829,11 @@ fn merge_history(
     // Deduplicate identical (window_id, timestamp) readings, keeping the latest value.
     let mut deduped: Vec<HistoryPoint> = Vec::with_capacity(retained.len());
     for pt in retained {
-        if let Some(last) = deduped.last_mut() {
-            if last.window_id == pt.window_id && last.timestamp == pt.timestamp {
+        if let Some(last) = deduped.last_mut()
+            && last.window_id == pt.window_id && last.timestamp == pt.timestamp {
                 *last = pt;
                 continue;
             }
-        }
         deduped.push(pt);
     }
     if deduped.len() > cap {
@@ -855,11 +849,10 @@ fn expand_tilde(path: &Path) -> PathBuf {
     if s == "~" {
         return dirs::home_dir().unwrap_or_else(|| path.to_path_buf());
     }
-    if let Some(rest) = s.strip_prefix("~/") {
-        if let Some(home) = dirs::home_dir() {
+    if let Some(rest) = s.strip_prefix("~/")
+        && let Some(home) = dirs::home_dir() {
             return home.join(rest);
         }
-    }
     path.to_path_buf()
 }
 

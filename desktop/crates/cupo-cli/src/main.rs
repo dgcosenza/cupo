@@ -66,8 +66,8 @@ async fn main() -> ExitCode {
                 }
                 return ExitCode::SUCCESS;
             };
-            if opts.run {
-                if let Err(err) = bridge.run() {
+            if opts.run
+                && let Err(err) = bridge.run() {
                     if opts.json {
                         println!(
                             "{}",
@@ -81,7 +81,6 @@ async fn main() -> ExitCode {
                     }
                     return ExitCode::from(1);
                 }
-            }
             let summary = bridge
                 .status_json()
                 .ok()

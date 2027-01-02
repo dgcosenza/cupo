@@ -284,14 +284,13 @@ fn collect_jsonl_files(root: &Path, modified_since: DateTime<Utc>) -> Vec<PathBu
             };
             if meta.is_dir() {
                 stack.push(path);
-            } else if meta.is_file() && path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
-                if let Ok(mtime) = meta.modified() {
+            } else if meta.is_file() && path.extension().and_then(|e| e.to_str()) == Some("jsonl")
+                && let Ok(mtime) = meta.modified() {
                     let dt: DateTime<Utc> = mtime.into();
                     if dt >= modified_since {
                         out.push(path);
                     }
                 }
-            }
         }
     }
     out.sort();
@@ -501,12 +500,11 @@ impl<S: AppStorage> TokenLedger<S> {
             let elapsed = (now - last).num_seconds();
             !(0..Self::SAVE_INTERVAL_SECS).contains(&elapsed)
         });
-        if completes_backlog || (inner.has_unsaved_changes && save_due) {
-            if let Some(mut ledger) = inner.loaded.take() {
+        if (completes_backlog || (inner.has_unsaved_changes && save_due))
+            && let Some(mut ledger) = inner.loaded.take() {
                 self.save_locked(&mut ledger, &mut inner, now);
                 inner.loaded = Some(ledger);
             }
-        }
 
         if backlog {
             return TokenCountResult::Backlog;
@@ -569,12 +567,11 @@ impl<S: AppStorage> TokenLedger<S> {
         if !inner.may_persist {
             return;
         }
-        if let Ok(bytes) = serde_json::to_vec(ledger) {
-            if self.storage.save_token_ledger(&bytes).is_ok() {
+        if let Ok(bytes) = serde_json::to_vec(ledger)
+            && self.storage.save_token_ledger(&bytes).is_ok() {
                 inner.last_saved_at = Some(now);
                 inner.has_unsaved_changes = false;
             }
-        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -662,8 +659,8 @@ impl<S: AppStorage> TokenLedger<S> {
 
             for (idx, &byte) in chunk.iter().enumerate() {
                 if byte == b'\n' {
-                    if !skipping {
-                        if let Ok(line_str) = std::str::from_utf8(&pending_buf) {
+                    if !skipping
+                        && let Ok(line_str) = std::str::from_utf8(&pending_buf) {
                             let trimmed = line_str.trim_end_matches('\r');
                             Self::record_line(
                                 trimmed,
@@ -673,7 +670,6 @@ impl<S: AppStorage> TokenLedger<S> {
                                 self.limits.recent_identifier_limit,
                             );
                         }
-                    }
                     pending_buf.clear();
                     skipping = false;
                     committed_offset = chunk_start + (idx as u64) + 1;

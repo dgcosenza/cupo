@@ -386,11 +386,10 @@ fn parse_waybar_css(text: &str, out: &mut HashMap<String, RgbColor>) {
         if let Some(rest) = trimmed.strip_prefix("@define-color ") {
             let rest = rest.trim_end_matches(';').trim();
             let mut parts = rest.splitn(2, char::is_whitespace);
-            if let (Some(name), Some(val)) = (parts.next(), parts.next()) {
-                if let Some(color) = RgbColor::parse(val) {
+            if let (Some(name), Some(val)) = (parts.next(), parts.next())
+                && let Some(color) = RgbColor::parse(val) {
                     out.entry(name.trim().to_lowercase()).or_insert(color);
                 }
-            }
         }
     }
 }

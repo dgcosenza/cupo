@@ -230,11 +230,10 @@ fn matches_agent_filter(account: &AgentAccount, filter: &str) -> bool {
     if f.is_empty() {
         return true;
     }
-    if let Ok(uuid) = Uuid::parse_str(f) {
-        if account.id == uuid {
+    if let Ok(uuid) = Uuid::parse_str(f)
+        && account.id == uuid {
             return true;
         }
-    }
     if account.provider.raw_value().eq_ignore_ascii_case(f) {
         return true;
     }

@@ -171,11 +171,10 @@ impl OpenCodeProvider {
             let data = env.files.read_range(log_path, start, length).ok()?;
             let text = String::from_utf8_lossy(&data);
             let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
-            if !carry.is_empty() {
-                if let Some(last) = lines.last_mut() {
+            if !carry.is_empty()
+                && let Some(last) = lines.last_mut() {
                     last.push_str(&carry);
                 }
-            }
             let partial = start > 0
                 && env
                     .files
@@ -291,15 +290,15 @@ impl OpenCodeProvider {
                 }
             }
         }
-        if let Some(bytes) = Self::read_bounded_file(&Self::default_auth_file(env), env) {
-            if let Ok(root) = serde_json::from_slice::<Value>(&bytes) {
+        if let Some(bytes) = Self::read_bounded_file(&Self::default_auth_file(env), env)
+            && let Ok(root) = serde_json::from_slice::<Value>(&bytes) {
                 let entry = root.get("openrouter");
                 let is_api = entry
                     .and_then(|e| e.get("type"))
                     .and_then(|v| v.as_str())
                     .is_some_and(|t| t == "api");
-                if is_api {
-                    if let Some(key) = entry
+                if is_api
+                    && let Some(key) = entry
                         .and_then(|e| e.get("key"))
                         .and_then(|v| v.as_str())
                         .map(str::trim)
@@ -307,9 +306,7 @@ impl OpenCodeProvider {
                     {
                         return Some(SecretString::new(key));
                     }
-                }
             }
-        }
         if let Some(env_val) = env.env_var("OPENROUTER_API_KEY") {
             let trimmed = env_val.trim();
             if !trimmed.is_empty() {
@@ -477,8 +474,8 @@ impl UsageProvider for OpenCodeProvider {
         let mut windows = Vec::new();
 
         // Check OpenCode log for a recent rate-limit failure within 24h.
-        if let Some(rl) = Self::newest_rate_limit(&Self::default_log_path(env), env) {
-            if (now - rl.date).num_seconds() <= 86_400 {
+        if let Some(rl) = Self::newest_rate_limit(&Self::default_log_path(env), env)
+            && (now - rl.date).num_seconds() <= 86_400 {
                 let model = rl.model_id.unwrap_or_else(|| "free model".to_string());
                 facts.push(UsageFact::new(
                     "Recent rate limit",
@@ -488,7 +485,6 @@ impl UsageProvider for OpenCodeProvider {
                     ),
                 ));
             }
-        }
 
         // Optional OpenRouter key check.
         if let Some(or_key) = Self::read_openrouter_key(account, env) {
@@ -503,10 +499,9 @@ impl UsageProvider for OpenCodeProvider {
                 .http
                 .send(HttpRequest::get(Self::OPENROUTER_KEY_URL, headers))
                 .await
-            {
-                if resp.status == 200 {
-                    if let Ok(val) = serde_json::from_slice::<Value>(&resp.body) {
-                        if let Some(data) = val.get("data") {
+                && resp.status == 200
+                    && let Ok(val) = serde_json::from_slice::<Value>(&resp.body)
+                        && let Some(data) = val.get("data") {
                             let is_free =
                                 data.get("is_free_tier").and_then(Value::as_bool) == Some(true);
                             facts.push(UsageFact::new(
@@ -553,9 +548,6 @@ impl UsageProvider for OpenCodeProvider {
                                 windows.push(w);
                             }
                         }
-                    }
-                }
-            }
         }
 
         // User-defined daily & weekly token budgets.

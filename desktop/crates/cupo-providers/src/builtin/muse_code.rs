@@ -96,14 +96,13 @@ impl MuseCodeProvider {
     }
 
     fn config_dirs(account: Option<&AgentAccount>, env: &ProviderEnv) -> Vec<PathBuf> {
-        if let Some(acc) = account {
-            if let Some(override_dir) = acc
+        if let Some(acc) = account
+            && let Some(override_dir) = acc
                 .setting(ProviderSettingKey::CONFIG_DIR)
                 .or_else(|| acc.setting(ProviderSettingKey::HOME_PATH))
             {
                 return vec![env.expand_tilde(override_dir)];
             }
-        }
         let mut dirs = Vec::new();
         let mut seen = BTreeSet::new();
         let mut push_unique = |p: PathBuf| {
@@ -130,14 +129,13 @@ impl MuseCodeProvider {
                 dirs.push(p);
             }
         };
-        if let Some(acc) = account {
-            if let Some(override_dir) = acc
+        if let Some(acc) = account
+            && let Some(override_dir) = acc
                 .setting(ProviderSettingKey::CONFIG_DIR)
                 .or_else(|| acc.setting(ProviderSettingKey::HOME_PATH))
             {
                 push_unique(env.expand_tilde(override_dir).join("sessions"));
             }
-        }
         if let Some(xdg_data) = env.env_var("XDG_DATA_HOME") {
             push_unique(env.expand_tilde(xdg_data).join("muse").join("sessions"));
         }
@@ -149,15 +147,14 @@ impl MuseCodeProvider {
     }
 
     fn locate_cli(account: Option<&AgentAccount>, env: &ProviderEnv) -> Option<PathBuf> {
-        if let Some(acc) = account {
-            if let Some(override_bin) = acc
+        if let Some(acc) = account
+            && let Some(override_bin) = acc
                 .setting(ProviderSettingKey::BINARY_PATH)
                 .or_else(|| acc.setting(ProviderSettingKey::CLI_PATH))
             {
                 let p = env.expand_tilde(override_bin);
                 return env.files.exists(&p).then_some(p);
             }
-        }
         if let Some(located) = env.processes.locate("muse") {
             return Some(located);
         }
@@ -203,24 +200,21 @@ impl MuseCodeProvider {
         for dir in Self::config_dirs(Some(account), env) {
             for name in Self::CREDENTIAL_FILES {
                 let file = dir.join(name);
-                if env.files.exists(&file) {
-                    if let Ok(bytes) = env.files.read_bytes(&file) {
-                        if let Some(cred) = Self::parse_credential_bytes(&bytes) {
+                if env.files.exists(&file)
+                    && let Ok(bytes) = env.files.read_bytes(&file)
+                        && let Some(cred) = Self::parse_credential_bytes(&bytes) {
                             candidates.push(cred);
                         }
-                    }
-                }
             }
         }
 
         let service = account
             .setting(ProviderSettingKey::KEYCHAIN_SERVICE)
             .unwrap_or(Self::DEFAULT_KEYCHAIN_SERVICE);
-        if let Ok(Some(secret)) = env.secrets.get_secret(service, None).await {
-            if let Some(cred) = Self::parse_credential_bytes(secret.expose().as_bytes()) {
+        if let Ok(Some(secret)) = env.secrets.get_secret(service, None).await
+            && let Some(cred) = Self::parse_credential_bytes(secret.expose().as_bytes()) {
                 candidates.push(cred);
             }
-        }
 
         for &key in Self::ENV_TOKEN_KEYS {
             if let Some(val) = env.env_var(key) {
@@ -246,11 +240,10 @@ impl MuseCodeProvider {
         if text.is_empty() {
             return None;
         }
-        if text.starts_with('{') {
-            if let Ok(root) = serde_json::from_str::<Value>(&text) {
+        if text.starts_with('{')
+            && let Ok(root) = serde_json::from_str::<Value>(&text) {
                 return Self::extract_credential_json(&root);
             }
-        }
         Some(MuseCodeCredential {
             token: SecretString::new(text),
             account_label: None,
@@ -328,11 +321,10 @@ impl MuseCodeProvider {
             }
         }
         for &n in nested_keys {
-            if let Some(child) = obj.get(n) {
-                if child.is_object() {
+            if let Some(child) = obj.get(n)
+                && child.is_object() {
                     Self::collect_tokens(child, token_keys, nested_keys, depth + 1, out);
                 }
-            }
         }
     }
 
@@ -429,8 +421,8 @@ impl MuseCodeProvider {
             .or_else(|| obj.get("authStatus"))
             .and_then(non_blank_str)
             .map(str::to_ascii_lowercase);
-        if let Some(ref st) = auth_status {
-            if matches!(
+        if let Some(ref st) = auth_status
+            && matches!(
                 st.as_str(),
                 "unauthenticated" | "expired" | "invalid" | "revoked"
             ) {
@@ -443,7 +435,6 @@ impl MuseCodeProvider {
                     "Your Muse Code session has expired or was rejected. Run `muse login` to sign in again.".into(),
                 ));
             }
-        }
 
         let raw_tier = obj
             .get("tier")
@@ -535,8 +526,8 @@ impl MuseCodeProvider {
                 windows.push(w);
             }
         } else {
-            if let Some(v) = obj.get("five_hour").or_else(|| obj.get("fiveHour")) {
-                if let Some(w) = Self::parse_window(
+            if let Some(v) = obj.get("five_hour").or_else(|| obj.get("fiveHour"))
+                && let Some(w) = Self::parse_window(
                     v,
                     StandardWindow::FiveHour.id(),
                     WindowKind::FiveHour,
@@ -546,13 +537,11 @@ impl MuseCodeProvider {
                 ) {
                     windows.push(w);
                 }
-            }
             if let Some(v) = obj
                 .get("weekly")
                 .or_else(|| obj.get("seven_day"))
                 .or_else(|| obj.get("weekly_usage"))
-            {
-                if let Some(w) = Self::parse_window(
+                && let Some(w) = Self::parse_window(
                     v,
                     StandardWindow::Weekly.id(),
                     WindowKind::Weekly,
@@ -562,9 +551,8 @@ impl MuseCodeProvider {
                 ) {
                     windows.push(w);
                 }
-            }
-            if windows.is_empty() {
-                if let Some(list) = obj.get("windows").and_then(Value::as_array) {
+            if windows.is_empty()
+                && let Some(list) = obj.get("windows").and_then(Value::as_array) {
                     for entry in list {
                         let hint = entry
                             .get("kind")
@@ -596,9 +584,8 @@ impl MuseCodeProvider {
                         }
                     }
                 }
-            }
-            if windows.is_empty() {
-                if let Some(w) = Self::parse_window(
+            if windows.is_empty()
+                && let Some(w) = Self::parse_window(
                     root,
                     StandardWindow::FiveHour.id(),
                     WindowKind::FiveHour,
@@ -608,7 +595,6 @@ impl MuseCodeProvider {
                 ) {
                     windows.push(w);
                 }
-            }
             if let Some(remaining) = obj
                 .get("requests_remaining")
                 .or_else(|| obj.get("requestsRemaining"))
@@ -778,11 +764,10 @@ impl MuseCodeProvider {
         if let (Some(used), Some(limit)) = (
             obj.get("used").and_then(json_f64),
             obj.get("limit").and_then(json_f64),
-        ) {
-            if limit > 0.0 {
+        )
+            && limit > 0.0 {
                 return Some(QuotaWindow::clamp(used / limit));
             }
-        }
         None
     }
 
@@ -852,9 +837,9 @@ impl MuseCodeProvider {
         }
 
         // 1. JSON payload (whole stdout or one JSON line)
-        if trimmed.starts_with('{') {
-            if let Ok(val) = serde_json::from_str::<Value>(trimmed) {
-                if let Ok(reading) = Self::map_api_reading(
+        if trimmed.starts_with('{')
+            && let Ok(val) = serde_json::from_str::<Value>(trimmed)
+                && let Ok(reading) = Self::map_api_reading(
                     &val,
                     None,
                     configured_plan,
@@ -863,13 +848,11 @@ impl MuseCodeProvider {
                 ) {
                     return Some(reading);
                 }
-            }
-        }
         for line in trimmed.lines() {
             let cand = line.trim();
-            if cand.starts_with('{') {
-                if let Ok(val) = serde_json::from_str::<Value>(cand) {
-                    if let Ok(reading) = Self::map_api_reading(
+            if cand.starts_with('{')
+                && let Ok(val) = serde_json::from_str::<Value>(cand)
+                    && let Ok(reading) = Self::map_api_reading(
                         &val,
                         None,
                         configured_plan,
@@ -878,8 +861,6 @@ impl MuseCodeProvider {
                     ) {
                         return Some(reading);
                     }
-                }
-            }
         }
 
         // 2. Human-readable CLI text
@@ -1335,12 +1316,11 @@ impl MuseCodeProvider {
 
     fn manual_fallback(account: &AgentAccount, now: DateTime<Utc>) -> ProviderReading {
         let configured_plan = Self::normalize_tier(account.setting(ProviderSettingKey::PLAN_NAME));
-        if !account.manual_windows.is_empty() {
-            if let Ok(mut reading) = map_manual_reading(account, now) {
+        if !account.manual_windows.is_empty()
+            && let Ok(mut reading) = map_manual_reading(account, now) {
                 reading.plan_name = configured_plan;
                 return reading;
             }
-        }
         let mut five_h = QuotaWindow::new(
             StandardWindow::FiveHour.id(),
             WindowKind::FiveHour,
@@ -1423,11 +1403,10 @@ impl UsageProvider for MuseCodeProvider {
         }
 
         // 2. CLI fallback (`muse usage`) when no token could be read directly
-        if let Some(cli) = Self::locate_cli(Some(account), env) {
-            if let Some(cli_reading) = Self::fetch_cli(&cli, account, env).await {
+        if let Some(cli) = Self::locate_cli(Some(account), env)
+            && let Some(cli_reading) = Self::fetch_cli(&cli, account, env).await {
                 return Ok(cli_reading);
             }
-        }
 
         // 3. Local session log fallback (`~/.local/share/muse/sessions/`)
         if let Some(session_reading) = Self::read_local_sessions(account, env) {

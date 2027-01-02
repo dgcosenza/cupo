@@ -207,11 +207,10 @@ impl UsageProvider for OpenRouterProvider {
                 bearer_headers(&key, &env.user_agent),
             ))
             .await
-        {
-            if cred_resp.status == 200 {
-                if let Ok(cval) = serde_json::from_slice::<Value>(&cred_resp.body) {
-                    if let Some(cdata) = cval.get("data") {
-                        if let (Some(total), Some(usage)) = (
+            && cred_resp.status == 200
+                && let Ok(cval) = serde_json::from_slice::<Value>(&cred_resp.body)
+                    && let Some(cdata) = cval.get("data")
+                        && let (Some(total), Some(usage)) = (
                             cdata.get("total_credits").and_then(json_f64),
                             cdata.get("total_usage").and_then(json_f64),
                         ) {
@@ -220,10 +219,6 @@ impl UsageProvider for OpenRouterProvider {
                                 MoneyFormat::dollars(total - usage),
                             ));
                         }
-                    }
-                }
-            }
-        }
 
         Ok(ProviderReading {
             windows,
@@ -457,13 +452,12 @@ impl UsageProvider for MoonshotProvider {
         }
 
         let mut windows = Vec::new();
-        if let Some(avail) = available {
-            if avail <= 0.0 {
+        if let Some(avail) = available
+            && avail <= 0.0 {
                 let mut w = QuotaWindow::new("balance", WindowKind::Custom, "Balance", 1.0);
                 w.note = Some("The available balance is not positive.".to_string());
                 windows.push(w);
             }
-        }
 
         Ok(ProviderReading {
             windows,

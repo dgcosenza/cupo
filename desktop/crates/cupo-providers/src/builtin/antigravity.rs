@@ -30,9 +30,9 @@ impl AntigravityProvider {
         output: &ProcessOutput,
         now: DateTime<Utc>,
     ) -> Result<ProviderReading, ProviderError> {
-        if output.exit_code == 0 {
-            if let Some(doc) = extract_json_object(&output.stdout_str()) {
-                if doc.get("status").and_then(Value::as_str) == Some("SUCCESS")
+        if output.exit_code == 0
+            && let Some(doc) = extract_json_object(&output.stdout_str())
+                && doc.get("status").and_then(Value::as_str) == Some("SUCCESS")
                     && doc
                         .get("command")
                         .and_then(|c| c.get("data"))
@@ -42,8 +42,6 @@ impl AntigravityProvider {
                 {
                     return Self::map_document(&doc, now);
                 }
-            }
-        }
 
         let combined =
             format!("{}\n{}", output.stdout_str(), output.stderr_str()).to_ascii_lowercase();
@@ -80,14 +78,12 @@ impl AntigravityProvider {
             }
             if let (Some(gname), Some(desc)) =
                 (group_name, group.get("description").and_then(Value::as_str))
-            {
-                if let Some(models) = desc.strip_prefix(Self::MODELS_PREFIX) {
+                && let Some(models) = desc.strip_prefix(Self::MODELS_PREFIX) {
                     let trimmed = models.trim();
                     if !trimmed.is_empty() {
                         facts.push(UsageFact::new(gname, trimmed));
                     }
                 }
-            }
         }
 
         if windows.is_empty() {

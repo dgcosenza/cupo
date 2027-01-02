@@ -69,8 +69,8 @@ impl CodexProvider {
                 "~/.codex/auth.json is not a JSON object.".into(),
             ));
         }
-        if let Some(tokens) = doc.get("tokens") {
-            if let Some(access) = tokens.get("access_token").and_then(non_blank_str) {
+        if let Some(tokens) = doc.get("tokens")
+            && let Some(access) = tokens.get("access_token").and_then(non_blank_str) {
                 let account_id = tokens
                     .get("account_id")
                     .and_then(non_blank_str)
@@ -80,7 +80,6 @@ impl CodexProvider {
                     account_id,
                 });
             }
-        }
         if doc.get("OPENAI_API_KEY").and_then(non_blank_str).is_some() {
             return Ok(CodexSignIn::ApiKeyOnly);
         }
@@ -125,15 +124,14 @@ impl CodexProvider {
         if let Some(credits) = doc.get("credits") {
             if credits.get("unlimited").and_then(Value::as_bool) == Some(true) {
                 facts.push(UsageFact::new("Credits", "Unlimited"));
-            } else if credits.get("has_credits").and_then(Value::as_bool) == Some(true) {
-                if let Some(bal) = credits.get("balance") {
+            } else if credits.get("has_credits").and_then(Value::as_bool) == Some(true)
+                && let Some(bal) = credits.get("balance") {
                     if let Some(s) = non_blank_str(bal) {
                         facts.push(UsageFact::new("Credits", s));
                     } else if let Some(n) = json_f64(bal) {
                         facts.push(UsageFact::new("Credits", format!("{n}")));
                     }
                 }
-            }
         }
 
         Ok(ProviderReading {
@@ -241,15 +239,14 @@ impl CodexProvider {
         w.duration = Some(len);
         w.resets_at = report.resets_at;
 
-        if report.used_percent <= 0.0 {
-            if let Some(r) = w.resets_at {
+        if report.used_percent <= 0.0
+            && let Some(r) = w.resets_at {
                 let delta = (r - now).num_milliseconds() as f64 / 1000.0;
                 if (delta - len).abs() <= Self::NOT_STARTED_TOLERANCE_SECS {
                     w.resets_at = None;
                     w.note = Some(WindowNotes::NOT_STARTED.to_string());
                 }
             }
-        }
         w
     }
 
@@ -318,13 +315,12 @@ impl CodexProvider {
         reply: &Value,
         now: DateTime<Utc>,
     ) -> Result<ProviderReading, ProviderError> {
-        if let Some(err) = reply.get("error") {
-            if !err.is_null() {
+        if let Some(err) = reply.get("error")
+            && !err.is_null() {
                 return Err(ProviderError::NeedsAuthentication(
                     "Run `codex login` to sign in again.".into(),
                 ));
             }
-        }
         let result = reply
             .get("result")
             .and_then(Value::as_object)

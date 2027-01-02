@@ -135,14 +135,13 @@ impl GeminiCliProvider {
         }
 
         // 2. Inline client_id / client_secret inside oauth_creds.json (some builds include them)
-        if let Some(doc) = creds {
-            if let (Some(id), Some(secret)) = (
+        if let Some(doc) = creds
+            && let (Some(id), Some(secret)) = (
                 doc.get("client_id").and_then(non_blank_str),
                 doc.get("client_secret").and_then(non_blank_str),
             ) {
                 return Some((id.to_string(), secret.to_string()));
             }
-        }
 
         // 3. Locate `gemini` executable (explicit cliPath or PATH/nvm/npm/scoop)
         let mut search_roots: Vec<PathBuf> = Vec::new();
@@ -241,11 +240,10 @@ impl GeminiCliProvider {
         entries.sort();
         for child in entries {
             let ext = child.extension().and_then(|e| e.to_str());
-            if matches!(ext, Some("js" | "mjs" | "cjs")) {
-                if let Some(pair) = Self::extract_oauth_client(&child, env) {
+            if matches!(ext, Some("js" | "mjs" | "cjs"))
+                && let Some(pair) = Self::extract_oauth_client(&child, env) {
                     return Some(pair);
                 }
-            }
         }
         None
     }
@@ -557,15 +555,12 @@ fn extract_js_string_constant(data: &[u8], name: &[u8]) -> Option<String> {
         let start = cursor + 1;
         let end = (start + 512).min(data.len());
         let slice = &data[start..end];
-        if let Some(close) = slice.iter().position(|&b| b == quote) {
-            if close > 0 {
-                if let Ok(val) = String::from_utf8(slice[..close].to_vec()) {
-                    if !val.trim().is_empty() {
+        if let Some(close) = slice.iter().position(|&b| b == quote)
+            && close > 0
+                && let Ok(val) = String::from_utf8(slice[..close].to_vec())
+                    && !val.trim().is_empty() {
                         return Some(val);
                     }
-                }
-            }
-        }
         offset = start;
     }
     None
@@ -640,21 +635,18 @@ impl UsageProvider for GeminiCliProvider {
         env: &ProviderEnv,
     ) -> Result<ProviderReading, ProviderError> {
         let home = Self::gemini_home(account, env);
-        if let Some(settings) = Self::read_json_object(&home.join("settings.json"), env) {
-            if let Some(selected) = settings
+        if let Some(settings) = Self::read_json_object(&home.join("settings.json"), env)
+            && let Some(selected) = settings
                 .get("security")
                 .and_then(|s| s.get("auth"))
                 .and_then(|a| a.get("selectedType"))
                 .or_else(|| settings.get("selectedAuthType"))
                 .and_then(Value::as_str)
-            {
-                if !matches!(selected, "oauth-personal" | "login-with-google") {
+                && !matches!(selected, "oauth-personal" | "login-with-google") {
                     return Err(ProviderError::Unavailable(
                         "Gemini CLI is not using personal Google sign-in.".into(),
                     ));
                 }
-            }
-        }
 
         let creds_path = home.join("oauth_creds.json");
         if !env.files.exists(&creds_path) {

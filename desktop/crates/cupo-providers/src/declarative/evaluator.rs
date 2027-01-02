@@ -719,14 +719,13 @@ fn resolve_fact(
         FactValue::Text(s.to_string())
     };
 
-    if let Some(minus_src) = &fact.minus {
-        if let (Some(minus_val), FactValue::Number(num)) = (
+    if let Some(minus_src) = &fact.minus
+        && let (Some(minus_val), FactValue::Number(num)) = (
             numeric_value(minus_src, responses, settings, default_req_id),
             &val,
         ) {
             val = FactValue::Number(num - minus_val);
         }
-    }
 
     let rendered = match fact.style.as_str() {
         "text" => render_text(&val),
@@ -861,8 +860,8 @@ fn resolve_used_fraction(
             fraction: QuotaWindow::clamp(1.0 - frac_rem),
         });
     }
-    if let (Some(u), Some(l)) = (used, limit) {
-        if l > 0.0 {
+    if let (Some(u), Some(l)) = (used, limit)
+        && l > 0.0 {
             let raw = u / l;
             let fraction = if raw.is_finite() {
                 QuotaWindow::clamp(raw)
@@ -883,9 +882,8 @@ fn resolve_used_fraction(
                 fraction,
             });
         }
-    }
-    if let (Some(r), Some(l)) = (remaining, limit) {
-        if l > 0.0 {
+    if let (Some(r), Some(l)) = (remaining, limit)
+        && l > 0.0 {
             let raw_rem = r / l;
             let fraction = if raw_rem.is_finite() {
                 QuotaWindow::clamp(1.0 - raw_rem)
@@ -904,7 +902,6 @@ fn resolve_used_fraction(
                 fraction,
             });
         }
-    }
     None
 }
 

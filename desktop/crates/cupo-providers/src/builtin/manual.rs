@@ -221,13 +221,11 @@ impl UsageProvider for GeminiAppProvider {
         }
 
         // 2. Live Antigravity CLI (`agy -p /usage --output-format json`) — Gemini 5-hour & Weekly
-        if env.processes.locate("agy").is_some() {
-            if let Ok(agy_reading) = AntigravityProvider.fetch_usage(account, env).await {
-                if let Some(gemini_reading) = Self::filter_antigravity_gemini_reading(agy_reading) {
+        if env.processes.locate("agy").is_some()
+            && let Ok(agy_reading) = AntigravityProvider.fetch_usage(account, env).await
+                && let Some(gemini_reading) = Self::filter_antigravity_gemini_reading(agy_reading) {
                     return Ok(gemini_reading);
                 }
-            }
-        }
 
         // 3. Respect explicit user-entered manual values if they exist
         let has_manual_entries = account
